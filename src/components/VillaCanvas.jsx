@@ -101,7 +101,7 @@ export function VillaCanvas({
       <canvas
         ref={canvasRef}
         className="villa-canvas"
-        aria-label="Interactive 3D view of Aura Villa. Drag to rotate, scroll or pinch to zoom."
+        aria-label="Interactive 3D view of Yasar Villa. Drag to rotate, scroll or pinch to zoom."
       />
     </div>
   );

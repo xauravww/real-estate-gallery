@@ -205,36 +205,16 @@ export function buildInterior(mats) {
   const upperSteps = 8;
   for (let s = 0; s < upperSteps; s++) {
     const t = s / (upperSteps - 1);
-    const sy = 2.24 + t * 1.72;
+    const sy = 2.18 + t * 1.24;
     const sz = THREE.MathUtils.lerp(-5.35, -6.95, t);
     addRounded(stairGroup, 1.12, 0.16, 0.34, 0.02, mats.woodDark, 4.42, sy, sz);
   }
-  // Glass & bronze stair balustrade touching roof slab (no top gap)
-  addBox(stairGroup, 0.05, 4.92, 4.6, mats.bronzeFrame, 3.92, gfY + 4.38, -4.55);
-  const stairGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.55, 4.86), mats.balustradeGlass);
+  // Glass & bronze stair balustrade kept strictly inside the ground floor (under y=3.58 balcony soffit)
+  addBox(stairGroup, 0.05, 3.22, 4.6, mats.bronzeFrame, 3.92, gfY + 1.61, -4.55);
+  const stairGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.55, 3.16), mats.balustradeGlass);
   stairGlass.rotation.y = Math.PI * 0.5;
-  stairGlass.position.set(3.92, gfY + 4.38, -4.55);
+  stairGlass.position.set(3.92, gfY + 1.61, -4.55);
   stairGroup.add(stairGlass);
-
-  // Top-of-stairs architectural gate (locked visual cue until user presses E)
-  const stairGateGroup = new THREE.Group();
-  stairGateGroup.name = 'StairTopGate';
-  stairGateGroup.position.set(4.42, 3.98, -6.42);
-  // Outer bronze doorframe + vertical bars so the gate reads clearly from the stairs
-  addBox(stairGateGroup, 0.08, 2.38, 0.08, mats.bronzeFrame, -0.56, 1.19, 0);
-  addBox(stairGateGroup, 0.08, 2.38, 0.08, mats.bronzeFrame, 0.56, 1.19, 0);
-  addBox(stairGateGroup, 1.2, 0.1, 0.08, mats.bronzeFrame, 0, 2.34, 0);
-  addBox(stairGateGroup, 1.2, 0.08, 0.08, mats.bronzeFrame, 0, 0.08, 0);
-  for (let b = -4; b <= 4; b++) {
-    addBox(stairGateGroup, 0.045, 2.22, 0.05, mats.woodDark, b * 0.12, 1.18, 0.02);
-  }
-  const gateGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 2.12), mats.glass);
-  gateGlass.position.set(0, 1.14, 0.04);
-  stairGateGroup.add(gateGlass);
-  // Glowing lock bar + handle indicator
-  addBox(stairGateGroup, 0.88, 0.05, 0.07, mats.soffitGlow, 0, 1.06, 0.06, { cast: false, receive: false });
-  addBox(stairGateGroup, 0.08, 0.22, 0.1, mats.brass, -0.4, 1.06, 0.07, { cast: false, receive: false });
-  stairGroup.add(stairGateGroup);
 
   // Glass Home Elevator / Lift shaft built into the Master East wing (Ground -> Master -> Rooftop)
   const lift = new THREE.Group();

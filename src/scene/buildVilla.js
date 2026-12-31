@@ -153,6 +153,23 @@ export function buildVilla(mats) {
   addBox(villa, 0.09, 0.05, 0.08, mats.soffitGlow, -3.95, gfY + 2.2, -0.8, { cast: false, receive: false });
   addBox(villa, 0.09, 0.05, 0.08, mats.soffitGlow, -3.95, gfY + 1.76, -0.8, { cast: false, receive: false });
 
+  // Smart Video Doorbell mounted beside the pivot entrance door (handle side, below wall sconce)
+  const doorbell = new THREE.Group();
+  doorbell.name = 'FrontDoorbell';
+  doorbell.position.set(-3.95, gfY + 1.24, -0.8);
+  addRounded(doorbell, 0.095, 0.19, 0.042, 0.012, mats.bronzeFrame, 0, 0, 0, { cast: false, receive: false });
+  const dbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.016, 12), mats.carGlass);
+  dbLens.rotation.x = Math.PI * 0.5;
+  dbLens.position.set(0, 0.05, 0.02);
+  const dbHalo = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 16), mats.soffitGlow);
+  dbHalo.rotation.x = Math.PI * 0.5;
+  dbHalo.position.set(0, -0.04, 0.02);
+  const dbBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.018, 16), mats.brass);
+  dbBtn.rotation.x = Math.PI * 0.5;
+  dbBtn.position.set(0, -0.04, 0.023);
+  doorbell.add(dbLens, dbHalo, dbBtn);
+  villa.add(doorbell);
+
   addGlassWall(villa, {
     x: 0.56,
     y: gfY + 1.46,
@@ -193,24 +210,47 @@ export function buildVilla(mats) {
     addDownlight(villa, mats, lx, 3.535, 0.45);
   });
 
-  // ---- 5. Frameless Glass Balcony Balustrade ----
+  // ---- 5. Frameless 4-Sided Glass Balcony Balustrade (front, back, east & west edges) ----
   const balY = 3.98;
   const balH = 1.0;
-  addBox(villa, 18.8, 0.06, 0.1, mats.bronzeFrame, -2.4, balY + 0.03, 1.48);
-  addBox(villa, 18.8, 0.04, 0.065, mats.bronzeFrame, -2.4, balY + balH, 1.48);
-  for (let sx = -11.4; sx <= 6.6; sx += 2.25) {
-    addBox(villa, 0.06, 0.16, 0.12, mats.brass, sx, balY + 0.1, 1.48, { cast: false, receive: false });
-  }
-  const fBalGlass = new THREE.Mesh(new THREE.PlaneGeometry(18.7, balH - 0.08), mats.balustradeGlass);
-  fBalGlass.position.set(-2.4, balY + 0.52, 1.48);
-  villa.add(fBalGlass);
+  const bMinX = -12.65;
+  const bMaxX = 7.05;
+  const bMinZ = -7.85;
+  const bMaxZ = 1.48;
+  const bW = bMaxX - bMinX;
+  const bD = bMaxZ - bMinZ;
+  const bCx = (bMinX + bMaxX) * 0.5;
+  const bCz = (bMinZ + bMaxZ) * 0.5;
 
-  addBox(villa, 0.1, 0.06, 9.2, mats.bronzeFrame, 7.05, balY + 0.03, -3.1);
-  addBox(villa, 0.065, 0.04, 9.2, mats.bronzeFrame, 7.05, balY + balH, -3.1);
-  const eBalGlass = new THREE.Mesh(new THREE.PlaneGeometry(9.1, balH - 0.08), mats.balustradeGlass);
-  eBalGlass.position.set(7.05, balY + 0.52, -3.1);
-  eBalGlass.rotation.y = Math.PI * 0.5;
-  villa.add(eBalGlass);
+  // Corner posts joining all 4 sides cleanly
+  [[bMinX, bMaxZ], [bMaxX, bMaxZ], [bMaxX, bMinZ], [bMinX, bMinZ]].forEach(([px, pz]) => {
+    addBox(villa, 0.075, balH + 0.02, 0.075, mats.bronzeFrame, px, balY + balH * 0.5, pz);
+  });
+
+  // South (front) & North (back) rails, brass base clamps & glass
+  [bMaxZ, bMinZ].forEach((bz) => {
+    addBox(villa, bW, 0.06, 0.1, mats.bronzeFrame, bCx, balY + 0.03, bz);
+    addBox(villa, bW, 0.04, 0.065, mats.bronzeFrame, bCx, balY + balH, bz);
+    for (let sx = bMinX + 1.1; sx <= bMaxX - 1.0; sx += 2.25) {
+      addBox(villa, 0.06, 0.16, 0.12, mats.brass, sx, balY + 0.1, bz, { cast: false, receive: false });
+    }
+    const gPane = new THREE.Mesh(new THREE.PlaneGeometry(bW - 0.08, balH - 0.08), mats.balustradeGlass);
+    gPane.position.set(bCx, balY + 0.52, bz);
+    villa.add(gPane);
+  });
+
+  // East & West rails, brass base clamps & glass
+  [bMaxX, bMinX].forEach((bx) => {
+    addBox(villa, 0.1, 0.06, bD, mats.bronzeFrame, bx, balY + 0.03, bCz);
+    addBox(villa, 0.065, 0.04, bD, mats.bronzeFrame, bx, balY + balH, bCz);
+    for (let sz = bMinZ + 1.2; sz <= bMaxZ - 1.0; sz += 2.3) {
+      addBox(villa, 0.12, 0.16, 0.06, mats.brass, bx, balY + 0.1, sz, { cast: false, receive: false });
+    }
+    const gPane = new THREE.Mesh(new THREE.PlaneGeometry(bD - 0.08, balH - 0.08), mats.balustradeGlass);
+    gPane.position.set(bx, balY + 0.52, bCz);
+    gPane.rotation.y = Math.PI * 0.5;
+    villa.add(gPane);
+  });
 
   // ---- 6. Upper Floor Structural Shell (y = 3.98..7.22, extended West for spacious Master Suite) ----
   const ufY = 3.98;

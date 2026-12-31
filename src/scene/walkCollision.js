@@ -247,9 +247,11 @@ export const SOLID_BOXES = [
   { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 7.6, maxY: 8.45 },
 
   // Upper floor master suite walls
-  // Balcony outer glass balustrade blockers (so Walk Mode stays on the balcony)
-  { minX: -12.6, maxX: 7.2, minZ: 1.38, maxZ: 1.62, minY: 3.98, maxY: 5.15 },
-  { minX: 6.95, maxX: 7.2, minZ: -7.6, maxZ: 1.6, minY: 3.98, maxY: 5.15 },
+  // Balcony outer 4-sided glass balustrade blockers (matching bMinX=-12.65..7.05, bMinZ=-7.85..1.48)
+  { minX: -12.75, maxX: 7.15, minZ: 1.38, maxZ: 1.62, minY: 3.98, maxY: 5.15 },
+  { minX: -12.75, maxX: 7.15, minZ: -7.95, maxZ: -7.72, minY: 3.98, maxY: 5.15 },
+  { minX: 6.95, maxX: 7.2, minZ: -7.95, maxZ: 1.6, minY: 3.98, maxY: 5.15 },
+  { minX: -12.78, maxX: -12.52, minZ: -7.95, maxZ: 1.6, minY: 3.98, maxY: 5.15 },
   // West wing / slat-box shell walls (bathroom interior is hollow; master door gap at z = -4.15..-3.25)
   { minX: -9.45, maxX: -9.0, minZ: -7.1, maxZ: -0.35, minY: 3.98, maxY: 7.45 },
   { minX: -9.3, maxX: -4.14, minZ: -0.75, maxZ: -0.45, minY: 3.98, maxY: 7.45 },
@@ -270,11 +272,6 @@ export const SOLID_BOXES = [
   { minX: -1.5, maxX: 1.0, minZ: -6.65, maxZ: -4.35, minY: 3.98, maxY: 5.2 },
   { minX: 1.98, maxX: 2.12, minZ: -3.55, maxZ: -2.1, minY: 3.98, maxY: 7.2 },
   { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
-
-  // Balcony glass balustrade guard blockers (at y = 3.98) so Walk Mode stays on the balcony
-  { minX: -11.8, maxX: 7.1, minZ: 1.32, maxZ: 1.65, minY: 3.98, maxY: 5.2 },
-  { minX: 6.9, maxX: 7.25, minZ: -7.3, maxZ: 1.6, minY: 3.98, maxY: 5.2 },
-  { minX: -11.8, maxX: -11.4, minZ: -7.3, maxZ: 1.6, minY: 3.98, maxY: 5.2 },
 
   // Rooftop stairwell glass guardrail blockers (East exit x=1.92 stays open)
   {

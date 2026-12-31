@@ -451,7 +451,7 @@ export function createSceneTextures(maxAnisotropy = 8) {
   pq.fillText('A–14', 256, 76);
   pq.fillStyle = '#c8a46f';
   pq.font = '600 28px system-ui, sans-serif';
-  pq.fillText('AURA VILLA', 256, 138);
+  pq.fillText('YASAR VILLA', 256, 138);
   const plaqueTex = track(finalizeTex(plaqueCanvas, { color: true, clamp: true, anisotropy: aniso }));
 
   // 14. Soft Radial Contact Shadow Disc

@@ -2,7 +2,7 @@
 // Edit this file to swap property details, prices, angles or moods without touching 3D code.
 
 export const PROPERTY = {
-  name: 'Aura Villa',
+  name: 'Yasar Villa',
   location: 'Golf Course Ext. Rd, Gurugram',
   price: '₹6.8 Cr',
   tagline: 'Private architectural residence',

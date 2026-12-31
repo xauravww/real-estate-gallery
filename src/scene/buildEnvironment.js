@@ -463,6 +463,23 @@ export function buildEnvironment(mats, textures, lighting) {
   env.add(plaque);
   addBox(env, 0.42, 0.04, 0.09, mats.soffitGlow, -3.1, 1.62, 13.35, { cast: false, receive: false });
 
+  // Matching Gate Intercom / Video Doorbell mounted below the A-14 Yasar Villa plaque
+  const gateBell = new THREE.Group();
+  gateBell.name = 'GateDoorbell';
+  gateBell.position.set(-3.1, 1.02, 13.36);
+  addRounded(gateBell, 0.1, 0.2, 0.044, 0.012, mats.bronzeFrame, 0, 0, 0, { cast: false, receive: false });
+  const gbLens = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.016, 12), mats.carGlass);
+  gbLens.rotation.x = Math.PI * 0.5;
+  gbLens.position.set(0, 0.052, 0.02);
+  const gbHalo = new THREE.Mesh(new THREE.CylinderGeometry(0.029, 0.029, 0.012, 16), mats.soffitGlow);
+  gbHalo.rotation.x = Math.PI * 0.5;
+  gbHalo.position.set(0, -0.042, 0.02);
+  const gbBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.018, 16), mats.brass);
+  gbBtn.rotation.x = Math.PI * 0.5;
+  gbBtn.position.set(0, -0.042, 0.023);
+  gateBell.add(gbLens, gbHalo, gbBtn);
+  env.add(gateBell);
+
   // Full-width driveway sliding gate spanning -12.3 .. -7.1 (closes the previous 1.6m visual gap)
   const gate = new THREE.Group();
   gate.position.set(-12.3, 0, 12.95);
