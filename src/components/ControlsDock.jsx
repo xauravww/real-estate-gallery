@@ -50,7 +50,13 @@ export function ControlsDock({
           aria-pressed={walkMode}
           onClick={onToggleWalk}
         >
-          {walkMode ? 'Exit Walk' : 'Walk Mode'}
+          {walkMode ? (
+            <>
+              Exit Walk <kbd className="dock-kbd">Esc</kbd>
+            </>
+          ) : (
+            'Walk Mode'
+          )}
         </button>
 
         <span className="dock-divider" aria-hidden="true" />

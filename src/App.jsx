@@ -4,6 +4,7 @@ import { VillaCanvas } from './components/VillaCanvas.jsx';
 import { PropertyHeader } from './components/PropertyHeader.jsx';
 import { ControlsDock } from './components/ControlsDock.jsx';
 import { VisitDrawer } from './components/VisitDrawer.jsx';
+import { VirtualJoystick } from './components/VirtualJoystick.jsx';
 
 export default function App() {
   const [activeView, setActiveView] = useState('exterior');
@@ -20,6 +21,11 @@ export default function App() {
   const [activePortal, setActivePortal] = useState(null);
   const [walkCommand, setWalkCommand] = useState(null);
   const bookBtnRef = useRef(null);
+  const cmdSeqRef = useRef(0);
+  const nextSeq = () => {
+    cmdSeqRef.current += 1;
+    return cmdSeqRef.current;
+  };
 
   const openDrawer = useCallback(() => {
     setWalkMode(false);
@@ -68,11 +74,19 @@ export default function App() {
   }, []);
 
   const handlePortalTrigger = useCallback(() => {
-    setWalkCommand({ type: 'portal', seq: Date.now() });
+    setWalkCommand({ type: 'portal', seq: nextSeq() });
   }, []);
 
   const handleJump = useCallback(() => {
-    setWalkCommand({ type: 'jump', seq: Date.now() });
+    setWalkCommand({ type: 'jump', seq: nextSeq() });
+  }, []);
+
+  const handleJoystickMove = useCallback((x, y) => {
+    setWalkCommand({ type: 'move', x, y, seq: nextSeq() });
+  }, []);
+
+  const handleSprint = useCallback((active) => {
+    setWalkCommand({ type: 'sprint', active, seq: nextSeq() });
   }, []);
 
   return (
@@ -104,19 +118,26 @@ export default function App() {
 
         <div className="hud-bottom">
           {walkMode ? (
-            <div className="walk-pad" role="group" aria-label="Walk mode actions">
-              <button type="button" className="walk-action-btn" onClick={handleJump}>
-                Jump (Space)
-              </button>
-              <button
-                type="button"
-                className="walk-action-btn"
-                onPointerDown={() => setWalkCommand({ type: 'sprint', active: true, seq: Date.now() })}
-                onPointerUp={() => setWalkCommand({ type: 'sprint', active: false, seq: Date.now() })}
-                onPointerLeave={() => setWalkCommand({ type: 'sprint', active: false, seq: Date.now() })}
-              >
-                Sprint (Shift)
-              </button>
+            <div className="walk-hud-row">
+              <div className="joystick-slot">
+                <VirtualJoystick onMove={handleJoystickMove} size={108} />
+              </div>
+
+              <div className="walk-pad" role="group" aria-label="Walk mode actions">
+                <button type="button" className="walk-action-btn" onClick={handleJump}>
+                  Jump <span className="dock-kbd-plain">(Space)</span>
+                </button>
+                <button
+                  type="button"
+                  className="walk-action-btn"
+                  onPointerDown={() => handleSprint(true)}
+                  onPointerUp={() => handleSprint(false)}
+                  onPointerCancel={() => handleSprint(false)}
+                  onPointerLeave={() => handleSprint(false)}
+                >
+                  Sprint <span className="dock-kbd-plain">(Shift)</span>
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -132,7 +153,7 @@ export default function App() {
           />
           <p className="orbit-hint">
             {walkMode
-              ? 'WASD / Arrows to walk · Drag or click canvas to look · Space to jump'
+              ? 'WASD / Arrows to walk · Drag or click canvas to look · Space to jump · Esc to exit'
               : 'Drag to orbit · Scroll to zoom · Use Walk Mode to step inside'}
           </p>
         </div>

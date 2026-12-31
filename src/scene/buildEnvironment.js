@@ -130,30 +130,58 @@ function createBotanicalTreeSlot(mats, cardGeo, x, z, scale, rng) {
 }
 
 // Background perimeter trees & hedges batched into a single fast InstancedMesh
+// Includes contact shadows, angled tapered branches, and dense overlapping crowns
+// anchored directly to the branch tips so no tree ever looks like a stick with a floating puff.
 function addBackgroundTree(parent, mats, x, z, scale, rng, cardCollector) {
   const g = new THREE.Group();
-  g.position.set(x, 0, z);
+  g.position.set(x, -0.08, z);
   g.scale.setScalar(scale);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.4, 7), mats.trunk);
-  trunk.position.y = 1.2;
+
+  // Soft ground contact shadow so trunks feel firmly planted
+  addContactShadow(g, 3.8, 3.8, mats.shadowDisc, 0, 0.015, 0);
+
+  // Tapered main trunk rising continuously into the lower canopy
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.23, 2.85, 7), mats.trunk);
+  trunk.position.y = 1.425;
   g.add(trunk);
+
+  // 3 outward/upward secondary branches anchoring the canopy organically to the trunk
+  const tips = [new THREE.Vector3(0, 3.15, 0)];
+  for (let b = 0; b < 3; b++) {
+    const ba = (b / 3) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+    const reach = 0.85 + rng() * 0.4;
+    const rise = 0.85 + rng() * 0.45;
+    const start = new THREE.Vector3(0, 1.95 + rng() * 0.35, 0);
+    const tip = new THREE.Vector3(Math.cos(ba) * reach, start.y + rise, Math.sin(ba) * reach);
+    const mid = start.clone().lerp(tip, 0.5).add(new THREE.Vector3(0, 0.14, 0));
+    const branch = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([start, mid, tip]), 5, 0.065, 5, false),
+      mats.trunk
+    );
+    g.add(branch);
+    tips.push(tip);
+  }
   parent.add(g);
 
-  for (let c = 0; c < 34; c++) {
-    const r = 0.4 + rng() * 1.5;
-    const theta = rng() * Math.PI * 2;
-    const phi = (rng() - 0.35) * Math.PI * 0.85;
-    cardCollector.push({
-      x: x + Math.cos(theta) * Math.cos(phi) * r * scale,
-      y: (3.6 + Math.sin(phi) * r * 0.85) * scale,
-      z: z + Math.sin(theta) * Math.cos(phi) * r * scale,
-      s: (1.35 + rng() * 0.8) * scale,
-      rx: (rng() - 0.5) * 1.1,
-      ry: rng() * Math.PI * 2,
-      rz: (rng() - 0.5) * 1.1,
-      lum: THREE.MathUtils.clamp(0.7 + Math.sin(phi) * 0.25 + (rng() - 0.5) * 0.2, 0.52, 1.12),
-    });
-  }
+  // Lush multi-clustered leaf cards centered directly on the trunk crown & branch tips
+  tips.forEach((tip, ti) => {
+    const count = ti === 0 ? 18 : 14;
+    for (let c = 0; c < count; c++) {
+      const r = 0.2 + rng() * (ti === 0 ? 1.15 : 0.95);
+      const theta = rng() * Math.PI * 2;
+      const phi = (rng() - 0.4) * Math.PI * 0.85;
+      cardCollector.push({
+        x: x + (tip.x + Math.cos(theta) * Math.cos(phi) * r) * scale,
+        y: -0.08 + (tip.y + Math.sin(phi) * r * 0.72) * scale,
+        z: z + (tip.z + Math.sin(theta) * Math.cos(phi) * r) * scale,
+        s: (1.2 + rng() * 0.7) * scale,
+        rx: (rng() - 0.5) * 1.1,
+        ry: rng() * Math.PI * 2,
+        rz: (rng() - 0.5) * 1.1,
+        lum: THREE.MathUtils.clamp(0.68 + Math.sin(phi) * 0.26 + (rng() - 0.5) * 0.18, 0.5, 1.12),
+      });
+    }
+  });
 }
 
 function addLeafHedge(x1, z1, x2, z2, height, rng, cardCollector) {
@@ -467,19 +495,40 @@ export function buildEnvironment(mats, textures, lighting) {
     return slot;
   });
 
+  // Neighbor villa footprints used to keep outer trees from intersecting buildings
+  const neighborSpecs = [
+    [-28, -22, 11.5, 6.8, 8.2, 0.12, 'light'],
+    [27, -20, 12.2, 7.6, 8.6, -0.18, 'light'],
+    [0, -30, 13.0, 8.2, 9.0, 0.0, 'light'],
+    [-29, 2.5, 10.0, 6.4, 11.0, Math.PI * 0.5, 'warm'],
+    [28, 1.5, 10.8, 7.2, 10.2, -Math.PI * 0.5, 'light'],
+    [-24, 34, 11.0, 6.2, 8.0, Math.PI, 'light'],
+    [22, 35, 12.5, 7.4, 8.5, Math.PI - 0.1, 'warm'],
+  ];
+  const isClearOfBuildingsAndRoad = (tx, tz, pad = 2.4) => {
+    if (tz > 12.0 && tz < 25.0) return false;
+    for (const [nx, nz, w, , d, ry] of neighborSpecs) {
+      const halfX = (Math.abs(Math.sin(ry)) > 0.7 ? d : w) * 0.5 + pad;
+      const halfZ = (Math.abs(Math.sin(ry)) > 0.7 ? w : d) * 0.5 + pad;
+      if (Math.abs(tx - nx) < halfX && Math.abs(tz - nz) < halfZ) return false;
+    }
+    return true;
+  };
+
   // Dense mid-ground privacy tree canopy ring + hedges batched into one fast InstancedMesh
   for (let i = 0; i < 28; i++) {
     const a = (i / 28) * Math.PI * 2 + (rng() - 0.5) * 0.12;
-    const rad = 21 + rng() * 11;
+    const rad = 20.5 + rng() * 9.5;
     const tx = Math.cos(a) * rad;
     const tz = Math.sin(a) * rad - 2;
-    // Keep front roadway & driveway sightline clear
-    if (tz > 11.5 && tz < 23.0) continue;
-    addBackgroundTree(env, mats, tx, tz, 1.35 + rng() * 0.5, rng, cardCollector);
+    if (!isClearOfBuildingsAndRoad(tx, tz)) continue;
+    addBackgroundTree(env, mats, tx, tz, 1.28 + rng() * 0.42, rng, cardCollector);
   }
-  // Avenue trees lining the opposite sidewalk across the street
-  [-18, -8, 4, 14, 24].forEach((tx) => {
-    addBackgroundTree(env, mats, tx, 25.0 + (rng() - 0.5) * 1.4, 1.25 + rng() * 0.35, rng, cardCollector);
+  // Avenue trees neatly planted on the grass verge behind the opposite sidewalk (z = 26.2)
+  [-17, -7, 4, 13, 25].forEach((tx) => {
+    const tz = 26.4 + (rng() - 0.5) * 0.8;
+    if (!isClearOfBuildingsAndRoad(tx, tz, 1.8)) return;
+    addBackgroundTree(env, mats, tx, tz, 1.2 + rng() * 0.28, rng, cardCollector);
   });
 
   addLeafHedge(2.8, 12.1, 12.5, 12.1, 0.9, rng, cardCollector);
@@ -536,15 +585,9 @@ export function buildEnvironment(mats, textures, lighting) {
     addBox(g, w * 0.46, h * 0.2, 0.08, nbGlass, w * 0.05, h * 0.78, d * 0.38 + 0.01, { cast: false, receive: false });
     env.add(g);
   };
-  [
-    [-28, -22, 11.5, 6.8, 8.2, 0.12, nbLight],
-    [27, -20, 12.2, 7.6, 8.6, -0.18, nbLight],
-    [0, -30, 13.0, 8.2, 9.0, 0.0, nbLight],
-    [-29, 2.5, 10.0, 6.4, 11.0, Math.PI * 0.5, nbWarm],
-    [28, 1.5, 10.8, 7.2, 10.2, -Math.PI * 0.5, nbLight],
-    [-24, 34, 11.0, 6.2, 8.0, Math.PI, nbLight],
-    [22, 35, 12.5, 7.4, 8.5, Math.PI - 0.1, nbWarm],
-  ].forEach(([nx, nz, w, h, d, ry, wm]) => addNeighborVilla(nx, nz, w, h, d, ry, wm));
+  neighborSpecs.forEach(([nx, nz, w, h, d, ry, tone]) =>
+    addNeighborVilla(nx, nz, w, h, d, ry, tone === 'warm' ? nbWarm : nbLight)
+  );
 
   function update(elapsed) {
     water.material.uniforms.time.value = elapsed * 0.42;

@@ -56,7 +56,8 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
 
   // Smooth animated transition when entering/exiting rooms or climbing floors
   let transition = null;
-  let pointerDragging = false;
+  let activeLookPointerId = null;
+  let wasPointerLocked = false;
   let lastPointerX = 0;
   let lastPointerY = 0;
   let lastPortalId = null;
@@ -94,35 +95,49 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       e.preventDefault();
       triggerPortal(activePortal);
     }
-    if (e.code === 'Escape' && document.pointerLockElement !== domElement) {
+    if (e.code === 'Escape') {
+      e.preventDefault();
       onExitWalk?.();
     }
+  }
+
+  function onPointerLockChange() {
+    const isLocked = document.pointerLockElement === domElement;
+    if (wasPointerLocked && !isLocked && enabled) {
+      wasPointerLocked = false;
+      onExitWalk?.();
+      return;
+    }
+    wasPointerLocked = isLocked;
   }
 
   function onKeyUp(e) {
     keys.delete(e.code);
   }
 
-  function onMouseMove(e) {
+  function onPointerMove(e) {
     if (!enabled || transition) return;
     if (document.pointerLockElement === domElement) {
       yaw -= e.movementX * 0.0022;
       pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.15, 1.15);
-    } else if (pointerDragging) {
+    } else if (activeLookPointerId !== null && e.pointerId === activeLookPointerId) {
       const dx = e.clientX - lastPointerX;
       const dy = e.clientY - lastPointerY;
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
-      yaw -= dx * 0.0036;
-      pitch = THREE.MathUtils.clamp(pitch - dy * 0.0032, -1.15, 1.15);
+      const sens = e.pointerType === 'touch' ? 0.005 : 0.0036;
+      yaw -= dx * sens;
+      pitch = THREE.MathUtils.clamp(pitch - dy * sens * 0.9, -1.15, 1.15);
     }
   }
 
   function onPointerDown(e) {
     if (!enabled || transition) return;
-    pointerDragging = true;
-    lastPointerX = e.clientX;
-    lastPointerY = e.clientY;
+    if (activeLookPointerId === null) {
+      activeLookPointerId = e.pointerId;
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+    }
     if (e.pointerType === 'mouse' && domElement.requestPointerLock) {
       try {
         domElement.requestPointerLock();
@@ -132,8 +147,10 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     }
   }
 
-  function onPointerUp() {
-    pointerDragging = false;
+  function onPointerUp(e) {
+    if (e.pointerId === activeLookPointerId) {
+      activeLookPointerId = null;
+    }
   }
 
   function triggerPortal(portal) {
@@ -168,8 +185,10 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
   function removeWalkListeners() {
     window.removeEventListener('keydown', onKeyDown);
     window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
+    document.removeEventListener('pointerlockchange', onPointerLockChange);
     domElement.removeEventListener('pointerdown', onPointerDown);
   }
 
@@ -213,16 +232,21 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     applyCameraTransform(0);
     persistState();
 
+    activeLookPointerId = null;
+    wasPointerLocked = false;
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('pointerlockchange', onPointerLockChange);
     domElement.addEventListener('pointerdown', onPointerDown);
   }
 
   function disable() {
     enabled = false;
-    pointerDragging = false;
+    activeLookPointerId = null;
+    wasPointerLocked = false;
     transition = null;
     activePortal = null;
     lastPortalId = null;
