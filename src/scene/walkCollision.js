@@ -172,13 +172,13 @@ export const WALK_SURFACES = [
   { minX: 3.2, maxX: 7.2, minZ: -7.6, maxZ: 1.55, topY: 3.98 },
   // Full upper floor balcony / terrace deck slab covering every corner edge to the 4-sided balustrade (zero drop holes!)
   { minX: -12.65, maxX: 7.15, minZ: -7.85, maxZ: 1.55, topY: 3.98 },
-  // Rooftop terrace slab (split around the hanging stair opening)
-  { minX: -10.0, maxX: ROOF_STAIR.opening.minX, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
-  { minX: ROOF_STAIR.opening.maxX, maxX: 5.0, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
+  // Rooftop terrace slab (exact outer perimeter split around the hanging stair opening)
+  { minX: -10.2, maxX: ROOF_STAIR.opening.minX, minZ: -7.8, maxZ: 0.4, topY: 7.6 },
+  { minX: ROOF_STAIR.opening.maxX, maxX: 5.0, minZ: -7.8, maxZ: 0.4, topY: 7.6 },
   {
     minX: ROOF_STAIR.opening.minX,
     maxX: ROOF_STAIR.opening.maxX,
-    minZ: -7.7,
+    minZ: -7.8,
     maxZ: ROOF_STAIR.opening.minZ,
     topY: 7.6,
   },
@@ -186,7 +186,7 @@ export const WALK_SURFACES = [
     minX: ROOF_STAIR.opening.minX,
     maxX: ROOF_STAIR.opening.maxX,
     minZ: ROOF_STAIR.opening.maxZ,
-    maxZ: 0.3,
+    maxZ: 0.4,
     topY: 7.6,
   },
   // Walkable hanging stair treads (Master -> Rooftop)
@@ -246,6 +246,15 @@ export const SOLID_BOXES = [
   { minX: 3.82, maxX: 5.25, minZ: -7.25, maxZ: -2.05, minY: 0.28, maxY: 3.58 },
   // Glass home lift shaft in the Master East wing / NE living corner
   { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 0.28, maxY: 7.75 },
+  // Rooftop glass sky-railing outer perimeter blockers (code-height 1.06 m)
+  { minX: -10.25, maxX: 5.05, minZ: 0.28, maxZ: 0.46, minY: 7.6, maxY: 8.75 },
+  { minX: -10.25, maxX: 5.05, minZ: -7.86, maxZ: -7.68, minY: 7.6, maxY: 8.75 },
+  { minX: -10.26, maxX: -10.06, minZ: -7.86, maxZ: 0.46, minY: 7.6, maxY: 8.75 },
+  { minX: 4.86, maxX: 5.06, minZ: -7.86, maxZ: 0.46, minY: 7.6, maxY: 8.75 },
+  // Rooftop sky bar counter, skylight curb & solar array blockers (fire pit uses exact dynamic GLB collider)
+  { minX: 3.55, maxX: 4.65, minZ: -5.3, maxZ: -1.55, minY: 7.6, maxY: 8.7 },
+  { minX: 0.42, maxX: 1.98, minZ: -6.5, maxZ: -5.0, minY: 7.6, maxY: 8.0 },
+  { minX: -5.08, maxX: 0.35, minZ: -6.45, maxZ: -3.7, minY: 7.6, maxY: 8.2 },
   // Roof lift overrun bulkhead
   { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 7.6, maxY: 8.45 },
 

@@ -22,16 +22,16 @@ export function createAssetLoader(renderer) {
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
   const textureLoader = new THREE.TextureLoader();
-  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const loadedTextures = [];
   const loadedGeometries = new Set();
   const loadedMaterials = new Set();
   const mixers = [];
 
-  function tuneMaterialAndShadows(root, envIntensity = 1.0, mirrorGlass = false) {
+  function tuneMaterialAndShadows(root, envIntensity = 1.0, mirrorGlass = false, castShadow = true) {
     root.traverse((node) => {
       if (!node.isMesh) return;
-      node.castShadow = true;
+      node.castShadow = castShadow;
       node.receiveShadow = true;
       if (node.geometry) loadedGeometries.add(node.geometry);
       const list = Array.isArray(node.material) ? node.material : [node.material];
@@ -127,93 +127,99 @@ export function createAssetLoader(renderer) {
 
     clearDynamicBoxes();
 
-    await Promise.all(
-      entries.map(async ([key, cfg]) => {
-        const anchorTarget = anchors[cfg.anchor];
-        if (!anchorTarget) return;
+    // Yield cleanly to browser UI/paint between batches (setTimeout never stalls in background tabs)
+    const yieldFrame = () => new Promise((resolve) => setTimeout(resolve, 16));
 
-        try {
-          const gltf = await gltfLoader.loadAsync(cfg.url);
-          const baseRoot = gltf.scene;
-          tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0, Boolean(cfg.mirrorGlass));
-          if (cfg.tuneVanityMaterials) {
-            baseRoot.traverse((node) => {
-              if (!node.isMesh) return;
-              const list = Array.isArray(node.material) ? node.material : [node.material];
-              list.forEach((mat) => {
-                if (!mat) return;
-                if (/dark_wood/i.test(mat.name)) {
-                  mat.roughness = 0.48;
-                  mat.metalness = 0.04;
-                  mat.envMapIntensity = 0.9;
-                  mat.needsUpdate = true;
-                } else if (/PaletteMaterial001/i.test(mat.name)) {
-                  // Warm glazed marble countertop & ceramic basins (prevent harsh white blowout)
-                  mat.color.setHex(0xeae4dc);
-                  mat.roughness = 0.16;
-                  mat.metalness = 0.04;
-                  mat.envMapIntensity = 1.1;
-                  mat.needsUpdate = true;
-                } else if (/PaletteMaterial002/i.test(mat.name)) {
-                  // Crisp brushed chrome/brass faucets & pulls
-                  mat.color.setHex(0xd4dae0);
-                  mat.metalness = 0.9;
-                  mat.roughness = 0.14;
-                  mat.envMapIntensity = 1.35;
-                  mat.needsUpdate = true;
-                }
-              });
-            });
-          }
-          if (cfg.emissiveIntensity !== undefined) {
-            baseRoot.traverse((node) => {
-              if (!node.isMesh) return;
-              const list = Array.isArray(node.material) ? node.material : [node.material];
-              list.forEach((mat) => {
-                if (mat && 'emissiveIntensity' in mat && mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.01)) {
-                  mat.emissiveIntensity = cfg.emissiveIntensity;
-                }
-              });
-            });
-          }
+    const loadOne = async ([key, cfg]) => {
+      const anchorTarget = anchors[cfg.anchor];
+      if (!anchorTarget) return;
 
-          if (cfg.instanceAll && Array.isArray(anchorTarget)) {
-            const normalizedTemplate = normalizeModel(baseRoot, cfg);
-            anchorTarget.forEach((slot) => {
-              const clone = SkeletonUtils.clone(normalizedTemplate);
-              const treeScale = slot.userData?.scale ?? 1;
-              clone.scale.setScalar(treeScale);
-              clone.rotation.y = slot.userData?.rotY ?? 0;
-              slot.children.forEach((child) => {
-                child.visible = false;
-              });
-              slot.add(clone);
-              if (cfg.collide) addColliderFromObject(clone, cfg.collidePadding ?? 0.04);
-              if (gltf.animations?.length) {
-                const mixer = new THREE.AnimationMixer(clone);
-                mixer.clipAction(gltf.animations[0]).play();
-                mixers.push(mixer);
+      try {
+        const gltf = await gltfLoader.loadAsync(cfg.url);
+        const baseRoot = gltf.scene;
+        tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0, Boolean(cfg.mirrorGlass), cfg.castShadow !== false);
+        if (cfg.tuneVanityMaterials) {
+          baseRoot.traverse((node) => {
+            if (!node.isMesh) return;
+            const list = Array.isArray(node.material) ? node.material : [node.material];
+            list.forEach((mat) => {
+              if (!mat) return;
+              if (/dark_wood/i.test(mat.name)) {
+                mat.roughness = 0.48;
+                mat.metalness = 0.04;
+                mat.envMapIntensity = 0.9;
+                mat.needsUpdate = true;
+              } else if (/PaletteMaterial001/i.test(mat.name)) {
+                mat.color.setHex(0xeae4dc);
+                mat.roughness = 0.16;
+                mat.metalness = 0.04;
+                mat.envMapIntensity = 1.1;
+                mat.needsUpdate = true;
+              } else if (/PaletteMaterial002/i.test(mat.name)) {
+                mat.color.setHex(0xd4dae0);
+                mat.metalness = 0.9;
+                mat.roughness = 0.14;
+                mat.envMapIntensity = 1.35;
+                mat.needsUpdate = true;
               }
             });
-          } else {
-            const normalized = normalizeModel(baseRoot, cfg);
-            anchorTarget.children.forEach((child) => {
+          });
+        }
+        if (cfg.emissiveIntensity !== undefined) {
+          baseRoot.traverse((node) => {
+            if (!node.isMesh) return;
+            const list = Array.isArray(node.material) ? node.material : [node.material];
+            list.forEach((mat) => {
+              if (mat && 'emissiveIntensity' in mat && mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.01)) {
+                mat.emissiveIntensity = cfg.emissiveIntensity;
+              }
+            });
+          });
+        }
+
+        if (cfg.instanceAll && Array.isArray(anchorTarget)) {
+          const normalizedTemplate = normalizeModel(baseRoot, cfg);
+          anchorTarget.forEach((slot) => {
+            const clone = SkeletonUtils.clone(normalizedTemplate);
+            const treeScale = slot.userData?.scale ?? 1;
+            clone.scale.setScalar(treeScale);
+            clone.rotation.y = slot.userData?.rotY ?? 0;
+            slot.children.forEach((child) => {
               child.visible = false;
             });
-            anchorTarget.add(normalized);
-            if (cfg.collide) addColliderFromObject(normalized, cfg.collidePadding ?? 0.04);
+            slot.add(clone);
+            if (cfg.collide) addColliderFromObject(clone, cfg.collidePadding ?? 0.04);
             if (gltf.animations?.length) {
-              const mixer = new THREE.AnimationMixer(normalized);
+              const mixer = new THREE.AnimationMixer(clone);
               mixer.clipAction(gltf.animations[0]).play();
               mixers.push(mixer);
             }
+          });
+        } else {
+          const normalized = normalizeModel(baseRoot, cfg);
+          anchorTarget.children.forEach((child) => {
+            child.visible = false;
+          });
+          anchorTarget.add(normalized);
+          if (cfg.collide) addColliderFromObject(normalized, cfg.collidePadding ?? 0.04);
+          if (gltf.animations?.length) {
+            const mixer = new THREE.AnimationMixer(normalized);
+            mixer.clipAction(gltf.animations[0]).play();
+            mixers.push(mixer);
           }
-          results.loaded.push(key);
-        } catch (err) {
-          results.failed.push({ key, url: cfg.url, reason: err?.message || 'load failed' });
         }
-      })
-    );
+        results.loaded.push(key);
+      } catch (err) {
+        results.failed.push({ key, url: cfg.url, reason: err?.message || 'load failed' });
+      }
+    };
+
+    // Stream models in small batches (4 at a time) with frame yields so the main thread never freezes
+    const BATCH_SIZE = 4;
+    for (let i = 0; i < entries.length; i += BATCH_SIZE) {
+      await Promise.all(entries.slice(i, i + BATCH_SIZE).map(loadOne));
+      if (i + BATCH_SIZE < entries.length) await yieldFrame();
+    }
 
     return results;
   }

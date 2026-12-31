@@ -143,8 +143,8 @@ function buildPaintedPBR(size, evalFn, { normalStrength = 2.5, roughMin = 150, r
   };
 }
 
-export function createSceneTextures(maxAnisotropy = 8) {
-  const aniso = Math.min(8, maxAnisotropy);
+export function createSceneTextures(maxAnisotropy = 4) {
+  const aniso = Math.min(4, maxAnisotropy);
   const rng = createRng(90261231);
   const all = [];
   const track = (t) => { all.push(t); return t; };
@@ -195,8 +195,8 @@ export function createSceneTextures(maxAnisotropy = 8) {
     return [216 * shade, 210 * shade, 200 * shade, h, seam ? 0.92 : 0.72 + (1 - mottle) * 0.18];
   }, { normalStrength: 1.4, roughMin: 175, roughMax: 232, repeat: [2.8, 1.0], anisotropy: aniso }));
 
-  // 4. Oiled Teak Decking Planks (organic stretched FBM wood grain + bevel seams)
-  const wood = trackSet(buildPaintedPBR(512, (u, v) => {
+  // 4. Oiled Teak Decking Planks (organic stretched FBM wood grain + bevel seams; 256px for instant load)
+  const wood = trackSet(buildPaintedPBR(256, (u, v) => {
     const planks = 8;
     const py = v * planks;
     const row = Math.floor(py);
@@ -236,8 +236,8 @@ export function createSceneTextures(maxAnisotropy = 8) {
     return [148 * shade, 143 * shade, 134 * shade, h, grout ? 0.96 : 0.72 + (1 - grain) * 0.22];
   }, { normalStrength: 4.0, roughMin: 170, roughMax: 245, repeat: [2.0, 4.2], anisotropy: aniso }));
 
-  // 6. Natural Landscaped Lawn Grass (multi-scale FBM patches + blade normal + subtle mow stripes)
-  const grass = trackSet(buildPaintedPBR(512, (u, v) => {
+  // 6. Natural Landscaped Lawn Grass (multi-scale FBM patches + blade normal + subtle mow stripes; 256px for instant load)
+  const grass = trackSet(buildPaintedPBR(256, (u, v) => {
     const patch = tileFbm(u, v, 4, 4, 601);
     const clump = tileFbm(u, v, 16, 3, 619);
     const blade = tileFbm(u, v, 64, 2, 653);

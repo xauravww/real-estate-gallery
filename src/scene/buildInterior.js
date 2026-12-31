@@ -568,12 +568,7 @@ export function buildInterior(mats) {
     return g;
   });
 
-  // Subtle practical warm bedside lamp glow pools (non-shadow-casting for silky FPS)
-  [-1.98, 1.48].forEach((bx) => {
-    const glow = new THREE.PointLight(0xffcb8c, 0.65, 3.4, 2);
-    glow.position.set(bx, nsTopY + 0.28, -6.7);
-    uf.add(glow);
-  });
+  // Bedside lamp shades use warm emissive glow (saves 2 PointLights in fragment shaders)
 
   // Bedside styling micro-props (alarm clock left, scented candle & books right)
   const alarmClockAnchor = new THREE.Group();
@@ -630,9 +625,6 @@ export function buildInterior(mats) {
   floorLampAnchor.name = 'anchor_floorLamp';
   floorLampAnchor.position.set(-3.78, ufY + 0.02, -1.48);
   uf.add(floorLampAnchor);
-  const readingGlow = new THREE.PointLight(0xffcb8c, 0.62, 4.0, 2);
-  readingGlow.position.set(-3.78, ufY + 1.48, -1.48);
-  uf.add(readingGlow);
 
   // Swappable anchor for `ceiling_linear_lamp.glb` (aligned flush to ceiling bottom y = 7.04)
   const ceilingLampAnchor = new THREE.Group();

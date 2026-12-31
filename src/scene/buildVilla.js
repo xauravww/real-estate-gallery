@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { buildInterior } from './buildInterior.js';
 import { buildBathroom } from './buildBathroom.js';
 import { buildBalcony } from './buildBalcony.js';
+import { buildRooftop } from './buildRooftop.js';
 import { ROOF_STAIR } from './walkCollision.js';
 
 function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } = {}) {
@@ -462,27 +463,9 @@ export function buildVilla(mats) {
   addBox(villa, 0.08, 0.42, 8.18, mats.bronzeFrame, -10.15, 7.82, -3.7);
   addBox(villa, 0.08, 0.42, 8.18, mats.bronzeFrame, 4.95, 7.82, -3.7);
 
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < 3; col++) {
-      const px = -4.2 + col * 1.85;
-      const pz = -5.78 + row * 1.48;
-      // Short bronze mounting legs matching tilt (+0.22 rad: -Z north edge higher, +Z south edge lower)
-      [-0.55, 0.55].forEach((lx) => {
-        addBox(villa, 0.05, 0.37, 0.05, mats.bronzeFrame, px + lx, 7.785, pz - 0.34);
-        addBox(villa, 0.05, 0.22, 0.05, mats.bronzeFrame, px + lx, 7.71, pz + 0.34);
-      });
-      const frame = addBox(villa, 1.62, 0.04, 1.12, mats.bronzeFrame, px, 7.9, pz);
-      frame.rotation.x = 0.22;
-      const panel = addBox(villa, 1.54, 0.03, 1.04, mats.solarPanel, px, 7.93, pz);
-      panel.rotation.x = 0.22;
-    }
-  }
-  // Skylight sized & centered cleanly between solar array (x<=0.31), lift overrun (x>=2.1) & stair opening
-  addBox(villa, 1.5, 0.16, 1.4, mats.bronzeFrame, 1.2, 7.66, -5.75);
-  const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.14), mats.glass);
-  skyPane.rotation.x = -Math.PI * 0.5;
-  skyPane.position.set(1.2, 7.75, -5.75);
-  villa.add(skyPane);
+  // Skylight & realistic monocrystalline solar array are mounted in buildRooftop.js
+  const rooftop = buildRooftop(mats);
+  villa.add(rooftop.group);
 
   // ---- 8b. Architectural Hanging Stair (Master Suite -> Rooftop) ----
   const roofStair = new THREE.Group();
@@ -634,11 +617,12 @@ export function buildVilla(mats) {
 
   return {
     group: villa,
-    anchors: { ...interior.anchors, ...bathroom.anchors, ...balcony.anchors },
+    anchors: { ...interior.anchors, ...bathroom.anchors, ...balcony.anchors, ...rooftop.anchors },
     dispose() {
       interior.dispose();
       bathroom.dispose();
       balcony.dispose();
+      rooftop.dispose();
     },
   };
 }

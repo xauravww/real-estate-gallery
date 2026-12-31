@@ -211,9 +211,6 @@ export function buildBalcony(mats) {
   addLantern(balc, mats, lanternGlassMat, 1.15, ufY + 0.02, 0.96, 1.0);
   addLantern(balc, mats, lanternGlassMat, -2.05, ufY + 0.02, 0.96, 0.92);
   addLantern(balc, mats, lanternGlassMat, 6.28, ufY + 0.02, 0.72, 1.08);
-  const frontLanternGlow = new THREE.PointLight(0xffc985, 0.55, 4.4, 2);
-  frontLanternGlow.position.set(-2.05, ufY + 0.55, 0.85);
-  balc.add(frontLanternGlow);
 
   // ---- 6. East Pergola Warm Edison Cafe String Lights ----
   const strandZs = [-4.4, -3.1, -1.8, -0.5, 0.7];

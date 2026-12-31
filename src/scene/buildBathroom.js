@@ -226,9 +226,7 @@ export function buildBathroom(mats) {
   [-7.22, -6.14].forEach((bx) => {
     addBox(bath, 0.028, 0.028, 0.085, mats.brass, bx, ufY + 2.13, -6.61, { cast: false, receive: false });
   });
-  const vanityLight = new THREE.PointLight(0xffdfb0, 0.44, 3.8, 2);
-  vanityLight.position.set(-6.68, ufY + 1.85, -5.92);
-  bath.add(vanityLight);
+  // Backlit mirror & linear bar light provide warm emissive glow (saves a PointLight in every shader)
 
   // Soap dispenser, amber apothecary jar & rolled hand towels strictly on the DRY center counter bridge
   const soapAnchor = new THREE.Group();

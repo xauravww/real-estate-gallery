@@ -32,14 +32,6 @@ export const VIEWPOINTS = [
     target: [-0.8, 2.35, -1.5],
   },
   {
-    id: 'terrace',
-    label: 'Terrace',
-    zone: 'exterior',
-    fov: 44,
-    position: [-12.2, 9.0, 12.8],
-    target: [0.5, 3.85, -1.0],
-  },
-  {
     id: 'top',
     label: 'Top View',
     zone: 'exterior',
@@ -86,11 +78,11 @@ export const VIEWPOINTS = [
   },
   {
     id: 'rooftop',
-    label: 'Roof',
+    label: 'Terrace',
     zone: 'exterior',
-    fov: 46,
-    position: [9.5, 13.5, 11.5],
-    target: [-2.6, 7.6, -3.7],
+    fov: 48,
+    position: [5.4, 12.2, 6.2],
+    target: [-3.2, 8.2, -3.5],
   },
 ];
 
