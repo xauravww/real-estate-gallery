@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { VIEWPOINTS, LIGHTING_PRESETS } from '../config/propertyData.js';
+import { MODEL_MANIFEST, PBR_TEXTURE_OVERRIDES } from '../config/modelManifest.js';
 import { createSceneTextures } from './textures.js';
 import { createSceneMaterials } from './materials.js';
 import { createLightingRig } from './lighting.js';
 import { createCameraRig } from './cameraRig.js';
+import { createAssetLoader } from './assetLoader.js';
 import { buildVilla } from './buildVilla.js';
 import { buildEnvironment } from './buildEnvironment.js';
 
@@ -46,7 +48,16 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
   const villa = buildVilla(materials);
   const environment = buildEnvironment(materials, textures, lighting);
   scene.add(environment.group);
-  scene.add(villa);
+  scene.add(villa.group);
+
+  // Clean r188 GLTFLoader + Draco + KTX2 + Meshopt + scanned PBR override pipeline
+  const anchors = { ...environment.anchors, ...villa.anchors };
+  const assetLoader = createAssetLoader(renderer);
+  assetLoader.applyPBROverrides(PBR_TEXTURE_OVERRIDES, materials);
+  const assetPromise = assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors).then((res) => {
+    if (window.__auraVilla) window.__auraVilla.assets = res;
+    return res;
+  });
 
   function setViewpoint(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
@@ -79,6 +90,7 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
     const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
     const elapsed = timer.getElapsed();
 
+    assetLoader.update(dt);
     lighting.update(dt);
     environment.update(elapsed);
     cameraRig.update(dt);
@@ -90,6 +102,9 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
     scene,
     camera,
     controls: cameraRig.controls,
+    anchors,
+    assets: { loaded: [], failed: [] },
+    assetPromise,
     setViewpoint,
     setLightingPreset,
   };
@@ -105,6 +120,8 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
       });
+      assetLoader.dispose();
+      villa.dispose();
       environment.dispose();
       lighting.dispose();
       materials.dispose();

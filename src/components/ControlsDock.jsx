@@ -6,25 +6,39 @@ export function ControlsDock({
   activePreset,
   onSelectPreset,
 }) {
+  const exteriorViews = viewpoints.filter((vp) => vp.zone !== 'interior');
+  const interiorViews = viewpoints.filter((vp) => vp.zone === 'interior');
+
+  const renderViewBtn = (vp) => {
+    const active = vp.id === activeView;
+    return (
+      <button
+        key={vp.id}
+        type="button"
+        className={`dock-btn${vp.zone === 'interior' ? ' interior-btn' : ''}${active ? ' active' : ''}`}
+        aria-pressed={active}
+        onClick={() => onSelectView(vp.id)}
+      >
+        {vp.label}
+      </button>
+    );
+  };
+
   return (
     <nav className="dock-wrap" aria-label="Camera views and lighting">
       <div className="controls-dock">
-        <div className="dock-group" role="group" aria-label="Camera viewpoints">
-          {viewpoints.map((vp) => {
-            const active = vp.id === activeView;
-            return (
-              <button
-                key={vp.id}
-                type="button"
-                className={`dock-btn${active ? ' active' : ''}`}
-                aria-pressed={active}
-                onClick={() => onSelectView(vp.id)}
-              >
-                {vp.label}
-              </button>
-            );
-          })}
+        <div className="dock-group" role="group" aria-label="Exterior viewpoints">
+          {exteriorViews.map(renderViewBtn)}
         </div>
+
+        {interiorViews.length > 0 ? (
+          <>
+            <span className="dock-divider" aria-hidden="true" />
+            <div className="dock-group" role="group" aria-label="Interior viewpoints">
+              {interiorViews.map(renderViewBtn)}
+            </div>
+          </>
+        ) : null}
 
         <span className="dock-divider" aria-hidden="true" />
 

@@ -1,0 +1,187 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+// Shared r188 GLTFLoader + Draco + KTX2 + Meshopt pipeline.
+// Normalizes imported models by bounding box, grounds min.y to anchor y=0,
+// wires shadow flags and environment reflections, and swaps procedural placeholders cleanly.
+export function createAssetLoader(renderer) {
+  const dracoLoader = new DRACOLoader();
+  dracoLoader.setDecoderPath(DRACO_GLTF_CONFIG);
+
+  const ktx2Loader = new KTX2Loader();
+  ktx2Loader.detectSupport(renderer);
+
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setDRACOLoader(dracoLoader);
+  gltfLoader.setKTX2Loader(ktx2Loader);
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
+
+  const textureLoader = new THREE.TextureLoader();
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const loadedTextures = [];
+  const loadedGeometries = new Set();
+  const loadedMaterials = new Set();
+  const mixers = [];
+
+  function tuneMaterialAndShadows(root, envIntensity = 1.0) {
+    root.traverse((node) => {
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+      if (node.geometry) loadedGeometries.add(node.geometry);
+      const list = Array.isArray(node.material) ? node.material : [node.material];
+      list.forEach((mat) => {
+        if (!mat) return;
+        loadedMaterials.add(mat);
+        if ('envMapIntensity' in mat) {
+          mat.envMapIntensity = envIntensity;
+        }
+        if (mat.map) {
+          mat.map.colorSpace = THREE.SRGBColorSpace;
+          mat.map.anisotropy = maxAniso;
+        }
+      });
+    });
+  }
+
+  function normalizeModel(root, { targetSize, fitAxis = 'y', rotationY = 0, offsetY = 0 }) {
+    const wrapper = new THREE.Group();
+    root.rotation.y = rotationY;
+    wrapper.add(root);
+    wrapper.updateMatrixWorld(true);
+
+    const box = new THREE.Box3().setFromObject(root);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const rawDim = Math.max(0.001, size[fitAxis] || size.y);
+    const scale = targetSize ? targetSize / rawDim : 1;
+
+    root.scale.multiplyScalar(scale);
+    root.position.set(
+      -center.x * scale,
+      -box.min.y * scale + offsetY,
+      -center.z * scale
+    );
+    return wrapper;
+  }
+
+  async function loadAndAttachModels(manifest, anchors) {
+    const results = { loaded: [], failed: [] };
+    const entries = Object.entries(manifest).filter(([, cfg]) => cfg.enabled && cfg.url);
+    if (!entries.length) return results;
+
+    await Promise.all(
+      entries.map(async ([key, cfg]) => {
+        const anchorTarget = anchors[cfg.anchor];
+        if (!anchorTarget) return;
+
+        try {
+          const gltf = await gltfLoader.loadAsync(cfg.url);
+          const baseRoot = gltf.scene;
+          tuneMaterialAndShadows(baseRoot, 1.0);
+
+          if (cfg.instanceAll && Array.isArray(anchorTarget)) {
+            const normalizedTemplate = normalizeModel(baseRoot, cfg);
+            anchorTarget.forEach((slot) => {
+              const clone = SkeletonUtils.clone(normalizedTemplate);
+              const treeScale = slot.userData?.scale ?? 1;
+              clone.scale.setScalar(treeScale);
+              clone.rotation.y = slot.userData?.rotY ?? 0;
+              slot.children.forEach((child) => {
+                child.visible = false;
+              });
+              slot.add(clone);
+              if (gltf.animations?.length) {
+                const mixer = new THREE.AnimationMixer(clone);
+                mixer.clipAction(gltf.animations[0]).play();
+                mixers.push(mixer);
+              }
+            });
+          } else {
+            const normalized = normalizeModel(baseRoot, cfg);
+            anchorTarget.children.forEach((child) => {
+              child.visible = false;
+            });
+            anchorTarget.add(normalized);
+            if (gltf.animations?.length) {
+              const mixer = new THREE.AnimationMixer(normalized);
+              mixer.clipAction(gltf.animations[0]).play();
+              mixers.push(mixer);
+            }
+          }
+          results.loaded.push(key);
+        } catch (err) {
+          results.failed.push({ key, url: cfg.url, reason: err?.message || 'load failed' });
+        }
+      })
+    );
+
+    return results;
+  }
+
+  function configureTexture(tex, isColor, repeat = [1, 1]) {
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat[0], repeat[1]);
+    tex.anisotropy = maxAniso;
+    loadedTextures.push(tex);
+    return tex;
+  }
+
+  async function applyPBROverrides(overrides, materials) {
+    const entries = Object.entries(overrides).filter(([, cfg]) => cfg.enabled);
+    if (!entries.length) return;
+
+    await Promise.all(
+      entries.map(async ([matKey, cfg]) => {
+        const mat = materials[matKey];
+        if (!mat) return;
+        const repeat = cfg.repeat || [1, 1];
+        try {
+          const [colorMap, normalMap, roughMap] = await Promise.all([
+            cfg.color ? textureLoader.loadAsync(cfg.color) : Promise.resolve(null),
+            cfg.normal ? textureLoader.loadAsync(cfg.normal) : Promise.resolve(null),
+            cfg.roughness ? textureLoader.loadAsync(cfg.roughness) : Promise.resolve(null),
+          ]);
+          if (colorMap) mat.map = configureTexture(colorMap, true, repeat);
+          if (normalMap) mat.normalMap = configureTexture(normalMap, false, repeat);
+          if (roughMap) {
+            mat.roughnessMap = configureTexture(roughMap, false, repeat);
+            mat.roughness = 1.0;
+          }
+          mat.needsUpdate = true;
+        } catch {
+          // Retain procedural fallback if optional override map is missing
+        }
+      })
+    );
+  }
+
+  function update(dt) {
+    for (let i = 0; i < mixers.length; i++) {
+      mixers[i].update(dt);
+    }
+  }
+
+  function dispose() {
+    mixers.forEach((m) => m.stopAllAction());
+    mixers.length = 0;
+    loadedTextures.forEach((t) => t.dispose());
+    loadedGeometries.forEach((g) => g.dispose());
+    loadedMaterials.forEach((m) => m.dispose());
+    dracoLoader.dispose();
+    ktx2Loader.dispose();
+  }
+
+  return {
+    loadAndAttachModels,
+    applyPBROverrides,
+    update,
+    dispose,
+  };
+}
