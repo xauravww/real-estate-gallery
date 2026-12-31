@@ -22,13 +22,13 @@ export const MODEL_MANIFEST = {
     offsetY: 0,
   },
   masterBed: {
-    enabled: false,
+    enabled: true,
     url: '/models/master_bed.glb',
     anchor: 'masterBed',
     targetSize: 2.4,
     fitAxis: 'x',
     rotationY: 0,
-    offsetY: 0,
+    offsetY: 0.03,
   },
   heroTree: {
     enabled: false,
