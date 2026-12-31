@@ -48,13 +48,30 @@ export function createAssetLoader(renderer) {
     });
   }
 
-  function normalizeModel(root, { targetSize, fitAxis = 'y', rotationY = 0, offsetY = 0 }) {
+  function normalizeModel(root, { targetSize, fitAxis = 'y', rotationY = 0, offsetY = 0, alignTop = false, hideMaterialNames = null }) {
+    if (hideMaterialNames?.length) {
+      const hidden = new Set(hideMaterialNames.map((n) => n.toLowerCase()));
+      root.traverse((node) => {
+        if (!node.isMesh) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        if (mats.some((m) => m?.name && hidden.has(m.name.toLowerCase()))) {
+          node.visible = false;
+        }
+      });
+    }
+
     const wrapper = new THREE.Group();
     root.rotation.y = rotationY;
     wrapper.add(root);
     wrapper.updateMatrixWorld(true);
 
-    const box = new THREE.Box3().setFromObject(root);
+    const box = new THREE.Box3();
+    root.traverse((node) => {
+      if (!node.isMesh || !node.visible) return;
+      box.expandByObject(node);
+    });
+    if (box.isEmpty()) box.setFromObject(root);
+
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const rawDim = Math.max(0.001, size[fitAxis] || size.y);
@@ -63,7 +80,7 @@ export function createAssetLoader(renderer) {
     root.scale.multiplyScalar(scale);
     root.position.set(
       -center.x * scale,
-      -box.min.y * scale + offsetY,
+      (alignTop ? -box.max.y : -box.min.y) * scale + offsetY,
       -center.z * scale
     );
     return wrapper;
@@ -82,7 +99,18 @@ export function createAssetLoader(renderer) {
         try {
           const gltf = await gltfLoader.loadAsync(cfg.url);
           const baseRoot = gltf.scene;
-          tuneMaterialAndShadows(baseRoot, 1.0);
+          tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0);
+          if (cfg.emissiveIntensity !== undefined) {
+            baseRoot.traverse((node) => {
+              if (!node.isMesh) return;
+              const list = Array.isArray(node.material) ? node.material : [node.material];
+              list.forEach((mat) => {
+                if (mat && 'emissiveIntensity' in mat && mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.01)) {
+                  mat.emissiveIntensity = cfg.emissiveIntensity;
+                }
+              });
+            });
+          }
 
           if (cfg.instanceAll && Array.isArray(anchorTarget)) {
             const normalizedTemplate = normalizeModel(baseRoot, cfg);

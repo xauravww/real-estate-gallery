@@ -268,8 +268,9 @@ export const SOLID_BOXES = [
   { minX: -5.58, maxX: -5.52, minZ: -6.62, maxZ: -5.33, minY: 3.98, maxY: 6.1 },
   { minX: -7.6, maxX: -5.8, minZ: -2.25, maxZ: -1.35, minY: 3.98, maxY: 4.65 },
 
-  // Upper floor master bed, landing partition & wardrobe blockers
-  { minX: -1.5, maxX: 1.0, minZ: -6.65, maxZ: -4.35, minY: 3.98, maxY: 5.2 },
+  // Upper floor master bed, nightstands, landing partition & wardrobe blockers
+  { minX: -1.5, maxX: 1.0, minZ: -6.95, maxZ: -4.4, minY: 3.98, maxY: 5.35 },
+  { minX: -2.2, maxX: 1.7, minZ: -7.02, maxZ: -6.36, minY: 3.98, maxY: 4.85 },
   { minX: 1.98, maxX: 2.12, minZ: -3.55, maxZ: -2.1, minY: 3.98, maxY: 7.2 },
   { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
 

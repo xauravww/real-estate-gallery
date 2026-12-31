@@ -349,20 +349,56 @@ export function buildInterior(mats) {
   ufFloor.receiveShadow = true;
   uf.add(ufFloor);
 
-  const bedWall = new THREE.Mesh(new THREE.PlaneGeometry(7.4, ufH - 0.25), mats.interiorBedroom);
-  bedWall.position.set(-0.44, ufMid, -7.02);
-  uf.add(bedWall);
+  // Clean warm plaster north wall (replaces flat painted-slat plane) + architectural baseboard
+  const bedWallPlaster = new THREE.Mesh(new THREE.PlaneGeometry(7.4, ufH - 0.25), mats.interiorWall);
+  bedWallPlaster.position.set(-0.44, ufMid, -7.07);
+  uf.add(bedWallPlaster);
+  addBox(uf, 7.4, 0.09, 0.025, mats.bronzeFrame, -0.44, ufY + 0.065, -7.055, { cast: false, receive: true });
+
+  // 3D backlit fluted walnut headboard feature wall spanning the bed + both nightstands
+  const slatWall = new THREE.Group();
+  slatWall.name = 'HeadboardFlutedWall';
+  const feltMat = new THREE.MeshStandardMaterial({ color: 0x241f1b, roughness: 0.96, metalness: 0.0 });
+  const swW = 4.24;
+  const swH = 2.86;
+  const swCx = -0.25;
+  const swCy = ufY + 0.02 + swH * 0.5;
+  // Subtle recessed warm LED cove frame behind the slats
+  addBox(slatWall, swW + 0.04, 0.03, 0.02, mats.soffitGlow, swCx, ufY + 0.02 + swH + 0.005, -7.055, { cast: false, receive: false });
+  addBox(slatWall, 0.025, swH - 0.04, 0.02, mats.soffitGlow, swCx - swW * 0.5 - 0.01, swCy, -7.055, { cast: false, receive: false });
+  addBox(slatWall, 0.025, swH - 0.04, 0.02, mats.soffitGlow, swCx + swW * 0.5 + 0.01, swCy, -7.055, { cast: false, receive: false });
+  // Dark acoustic felt backing
+  addBox(slatWall, swW, swH, 0.03, feltMat, swCx, swCy, -7.045, { cast: false, receive: true });
+  // Crisp 3D vertical walnut slats (real depth & shadows across golden-hour light)
+  const slatCount = 34;
+  const slatPitch = (swW - 0.08) / (slatCount - 1);
+  for (let i = 0; i < slatCount; i++) {
+    const sx = swCx - (swW - 0.08) * 0.5 + i * slatPitch;
+    addRounded(slatWall, 0.072, swH - 0.02, 0.052, 0.006, mats.woodSlat, sx, swCy, -7.008, {
+      cast: true,
+      receive: true,
+      segs: 1,
+    });
+  }
+  // Thin matte-bronze top cap & bottom plinth rail framing the feature panel
+  addBox(slatWall, swW + 0.04, 0.035, 0.08, mats.bronzeFrame, swCx, ufY + 0.02 + swH, -7.02, { cast: false, receive: true });
+  addBox(slatWall, swW + 0.04, 0.08, 0.08, mats.bronzeFrame, swCx, ufY + 0.06, -7.02, { cast: false, receive: true });
+  uf.add(slatWall);
 
   // Upper-floor south privacy fin (keeps the NE glass lift bank open to the master bedroom)
   addBox(uf, 0.14, ufH - 0.16, 1.45, mats.stuccoWarm, 2.05, ufY + (ufH - 0.16) * 0.5, -2.82);
 
-  // Soft rug underneath bed
-  addRounded(uf, 3.9, 0.035, 3.1, 0.015, mats.fabricTaupe, -0.25, ufY + 0.035, -5.25, { cast: false, receive: true });
+  // Swappable anchor for `bedroom_rug.glb`
+  const bedroomRugAnchor = new THREE.Group();
+  bedroomRugAnchor.name = 'anchor_bedroomRug';
+  bedroomRugAnchor.position.set(-0.25, ufY + 0.02, -5.58);
+  addRounded(bedroomRugAnchor, 3.9, 0.026, 2.75, 0.012, mats.fabricTaupe, 0, 0.013, 0, { cast: false, receive: true });
+  uf.add(bedroomRugAnchor);
 
-  // Swappable anchor for `master_bed.glb`
+  // Swappable anchor for `master_bed.glb` (nudged slightly north against the 3D fluted wall)
   const masterBedAnchor = new THREE.Group();
   masterBedAnchor.name = 'anchor_masterBed';
-  masterBedAnchor.position.set(-0.25, ufY + 0.02, -5.5);
+  masterBedAnchor.position.set(-0.25, ufY + 0.02, -5.66);
   // Low walnut platform base
   addRounded(masterBedAnchor, 2.38, 0.28, 2.24, 0.04, mats.woodDark, 0, 0.14, 0);
   // Mattress + layered duvet + folded teal runner
@@ -376,13 +412,57 @@ export function buildInterior(mats) {
   });
   uf.add(masterBedAnchor);
 
-  // Twin floating bedside tables + warm cylindrical glowing bedside lamps
-  [-1.85, 1.35].forEach((bx) => {
-    addRounded(uf, 0.54, 0.22, 0.42, 0.02, mats.woodDark, bx, ufY + 0.44, -6.52);
-    const lShade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.26, 12), mats.interiorCeilingGlow);
-    lShade.position.set(bx, ufY + 0.72, -6.52);
-    uf.add(lShade);
+  // Swappable anchors for twin nightstands + bedside lamps + micro-props
+  const nsTopY = ufY + 0.02 + 0.48; // tuned after checking nightstand.glb real height
+  const nightstandAnchors = [-1.88, 1.38].map((bx, i) => {
+    const g = new THREE.Group();
+    g.name = `anchor_nightstand_${i}`;
+    g.position.set(bx, ufY + 0.02, -6.68);
+    g.userData = { rotY: 0 };
+    addRounded(g, 0.54, 0.44, 0.44, 0.02, mats.woodDark, 0, 0.22, 0);
+    uf.add(g);
+    return g;
   });
+
+  const bedsideLampAnchors = [-1.98, 1.48].map((bx, i) => {
+    const g = new THREE.Group();
+    g.name = `anchor_bedsideLamp_${i}`;
+    g.position.set(bx, nsTopY, -6.74);
+    g.userData = { rotY: 0 };
+    const lShade = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.26, 12), mats.interiorCeilingGlow);
+    lShade.position.set(0, 0.13, 0);
+    g.add(lShade);
+    uf.add(g);
+    return g;
+  });
+
+  // Subtle practical warm bedside lamp glow pools (non-shadow-casting for silky FPS)
+  [-1.98, 1.48].forEach((bx) => {
+    const glow = new THREE.PointLight(0xffcb8c, 0.65, 3.4, 2);
+    glow.position.set(bx, nsTopY + 0.28, -6.7);
+    uf.add(glow);
+  });
+
+  // Bedside styling micro-props (alarm clock left, scented candle & books right)
+  const alarmClockAnchor = new THREE.Group();
+  alarmClockAnchor.name = 'anchor_alarmClock';
+  alarmClockAnchor.position.set(-1.72, nsTopY, -6.58);
+  addBox(alarmClockAnchor, 0.1, 0.08, 0.05, mats.bronzeFrame, 0, 0.04, 0);
+  uf.add(alarmClockAnchor);
+
+  const scentedCandleAnchor = new THREE.Group();
+  scentedCandleAnchor.name = 'anchor_scentedCandle';
+  scentedCandleAnchor.position.set(1.21, nsTopY, -6.58);
+  const cFallback = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.09, 10), mats.fabricLinen);
+  cFallback.position.y = 0.045;
+  scentedCandleAnchor.add(cFallback);
+  uf.add(scentedCandleAnchor);
+
+  const bedsideBooksAnchor = new THREE.Group();
+  bedsideBooksAnchor.name = 'anchor_bedsideBooks';
+  bedsideBooksAnchor.position.set(1.44, nsTopY, -6.55);
+  addBox(bedsideBooksAnchor, 0.2, 0.035, 0.15, bookMats[1], 0, 0.0175, 0);
+  uf.add(bedsideBooksAnchor);
 
   // Floor-to-ceiling matte taupe wardrobe against the master suite West wall with vertical brass pulls
   addRounded(uf, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, -3.5, ufY + (ufH - 0.38) * 0.5 + 0.02, -5.9);
@@ -402,8 +482,12 @@ export function buildInterior(mats) {
   addBox(chair, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
   uf.add(chair);
 
-  // Bedroom ceiling linear glow + clean West Wing deck access
-  addBox(uf, 3.8, 0.05, 0.18, mats.interiorCeilingGlow, -0.25, ufY + ufH - 0.2, -4.2, { cast: false, receive: false });
+  // Swappable anchor for `ceiling_linear_lamp.glb` (aligned flush to ceiling bottom y = 7.04)
+  const ceilingLampAnchor = new THREE.Group();
+  ceilingLampAnchor.name = 'anchor_ceilingLinearLamp';
+  ceilingLampAnchor.position.set(-0.25, ufY + ufH - 0.18, -4.75);
+  addBox(ceilingLampAnchor, 2.2, 0.05, 0.14, mats.interiorCeilingGlow, 0, -0.025, 0, { cast: false, receive: false });
+  uf.add(ceilingLampAnchor);
 
   // Closed architectural stair-down gate flush against East wall opening (solid leaf + mullions + handle)
   const stairDownGate = new THREE.Group();
@@ -436,8 +520,16 @@ export function buildInterior(mats) {
     anchors: {
       livingSofa: livingSofaAnchor,
       masterBed: masterBedAnchor,
+      bedroomRug: bedroomRugAnchor,
+      nightstands: nightstandAnchors,
+      bedsideLamps: bedsideLampAnchors,
+      alarmClock: alarmClockAnchor,
+      scentedCandle: scentedCandleAnchor,
+      bedsideBooks: bedsideBooksAnchor,
+      ceilingLinearLamp: ceilingLampAnchor,
     },
     dispose() {
+      feltMat.dispose();
       oakFloorMat.dispose();
       marbleMat.dispose();
       oledScreenMat.dispose();
