@@ -5,11 +5,15 @@ import { createSceneTextures } from './textures.js';
 import { createSceneMaterials } from './materials.js';
 import { createLightingRig } from './lighting.js';
 import { createCameraRig } from './cameraRig.js';
+import { createWalkController } from './walkController.js';
 import { createAssetLoader } from './assetLoader.js';
 import { buildVilla } from './buildVilla.js';
 import { buildEnvironment } from './buildEnvironment.js';
 
-export function createSceneApp(canvas, { initialView = 'exterior', initialPreset = 'golden' } = {}) {
+export function createSceneApp(
+  canvas,
+  { initialView = 'exterior', initialPreset = 'golden', onPortalChange, onExitWalk } = {}
+) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -38,6 +42,17 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
 
   const startView = VIEWPOINTS.find((v) => v.id === initialView) || VIEWPOINTS[0];
   const cameraRig = createCameraRig(camera, canvas, startView);
+  let activePortalRef = null;
+  let walkMode = false;
+  let savedOrbitView = startView;
+
+  const walkController = createWalkController(camera, canvas, {
+    onPortalChange: (portal) => {
+      activePortalRef = portal;
+      onPortalChange?.(portal);
+    },
+    onExitWalk,
+  });
 
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const textures = createSceneTextures(maxAniso);
@@ -62,7 +77,43 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
   function setViewpoint(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
-    cameraRig.goToViewpoint(vp);
+    savedOrbitView = vp;
+    const zone =
+      vp.id === 'rooftop'
+        ? 'rooftop'
+        : vp.id === 'balcony'
+          ? 'balcony'
+          : vp.id === 'bedroom'
+            ? 'bedroom'
+            : vp.id === 'living'
+              ? 'living'
+              : 'exterior';
+    if (walkMode) {
+      walkController.enable(zone, { restoreSaved: false });
+    } else {
+      cameraRig.goToViewpoint(vp);
+    }
+  }
+
+  function setWalkMode(active, startZone) {
+    walkMode = Boolean(active);
+    if (walkMode) {
+      cameraRig.controls.enabled = false;
+      if (walkController.isEnabled?.()) {
+        // Already enabled (e.g. after setViewpoint synced zone): keep that position
+        return;
+      }
+      walkController.enable(startZone || 'exterior', { restoreSaved: true });
+    } else {
+      walkController.disable();
+      cameraRig.controls.enabled = true;
+      cameraRig.goToViewpoint(savedOrbitView, true);
+    }
+  }
+
+  function enterActivePortal() {
+    if (!activePortalRef) return;
+    walkController.triggerPortal(activePortalRef);
   }
 
   function setLightingPreset(presetId) {
@@ -93,7 +144,12 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
     assetLoader.update(dt);
     lighting.update(dt);
     environment.update(elapsed);
-    cameraRig.update(dt);
+
+    if (walkMode) {
+      walkController.update(dt);
+    } else {
+      cameraRig.update(dt);
+    }
     renderer.render(scene, camera);
   });
 
@@ -107,15 +163,23 @@ export function createSceneApp(canvas, { initialView = 'exterior', initialPreset
     assetPromise,
     setViewpoint,
     setLightingPreset,
+    setWalkMode,
+    enterActivePortal,
   };
 
   return {
     setViewpoint,
     setLightingPreset,
+    setWalkMode,
+    enterActivePortal,
+    setTouchMove: (x, y) => walkController.setTouchMove(x, y),
+    setTouchSprint: (s) => walkController.setTouchSprint(s),
+    triggerJump: () => walkController.triggerJump(),
     dispose() {
       renderer.setAnimationLoop(null);
       timer.dispose();
       window.removeEventListener('resize', handleResize);
+      walkController.disable();
       cameraRig.dispose();
       scene.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();

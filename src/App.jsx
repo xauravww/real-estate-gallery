@@ -9,14 +9,83 @@ export default function App() {
   const [activeView, setActiveView] = useState('exterior');
   const [activePreset, setActivePreset] = useState('golden');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [walkMode, setWalkMode] = useState(() => {
+    try {
+      return window.localStorage?.getItem('aura_villa_walk_mode_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [walkZone, setWalkZone] = useState('exterior');
+  const [activePortal, setActivePortal] = useState(null);
+  const [walkCommand, setWalkCommand] = useState(null);
   const bookBtnRef = useRef(null);
 
-  const openDrawer = useCallback(() => setDrawerOpen(true), []);
+  const openDrawer = useCallback(() => {
+    setWalkMode(false);
+    setActivePortal(null);
+    setDrawerOpen(true);
+  }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+
+  const handleSelectView = useCallback((viewId) => {
+    setActiveView(viewId);
+    const zone =
+      viewId === 'rooftop'
+        ? 'rooftop'
+        : viewId === 'balcony'
+          ? 'balcony'
+          : viewId === 'bedroom'
+            ? 'bedroom'
+            : viewId === 'living'
+              ? 'living'
+              : 'exterior';
+    setWalkZone(zone);
+    setWalkMode(false);
+    setActivePortal(null);
+    try {
+      window.localStorage?.setItem('aura_villa_walk_mode_v1', '0');
+    } catch {}
+  }, []);
+
+  const handleToggleWalk = useCallback(() => {
+    setWalkMode((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage?.setItem('aura_villa_walk_mode_v1', next ? '1' : '0');
+      } catch {}
+      if (!next) setActivePortal(null);
+      return next;
+    });
+  }, []);
+
+  const handleExitWalk = useCallback(() => {
+    try {
+      window.localStorage?.setItem('aura_villa_walk_mode_v1', '0');
+    } catch {}
+    setWalkMode(false);
+    setActivePortal(null);
+  }, []);
+
+  const handlePortalTrigger = useCallback(() => {
+    setWalkCommand({ type: 'portal', seq: Date.now() });
+  }, []);
+
+  const handleJump = useCallback(() => {
+    setWalkCommand({ type: 'jump', seq: Date.now() });
+  }, []);
 
   return (
     <main className="app-shell">
-      <VillaCanvas activeView={activeView} activePreset={activePreset} />
+      <VillaCanvas
+        activeView={activeView}
+        activePreset={activePreset}
+        walkMode={walkMode}
+        walkZone={walkZone}
+        walkCommand={walkCommand}
+        onPortalChange={setActivePortal}
+        onExitWalk={handleExitWalk}
+      />
 
       <div className="hud-layer">
         <PropertyHeader
@@ -25,16 +94,47 @@ export default function App() {
           bookBtnRef={bookBtnRef}
         />
 
+        {walkMode && activePortal ? (
+          <div className="portal-prompt-wrap">
+            <button type="button" className="portal-cta" onClick={handlePortalTrigger}>
+              {activePortal.label} <span className="portal-key">E</span>
+            </button>
+          </div>
+        ) : null}
+
         <div className="hud-bottom">
+          {walkMode ? (
+            <div className="walk-pad" role="group" aria-label="Walk mode actions">
+              <button type="button" className="walk-action-btn" onClick={handleJump}>
+                Jump (Space)
+              </button>
+              <button
+                type="button"
+                className="walk-action-btn"
+                onPointerDown={() => setWalkCommand({ type: 'sprint', active: true, seq: Date.now() })}
+                onPointerUp={() => setWalkCommand({ type: 'sprint', active: false, seq: Date.now() })}
+                onPointerLeave={() => setWalkCommand({ type: 'sprint', active: false, seq: Date.now() })}
+              >
+                Sprint (Shift)
+              </button>
+            </div>
+          ) : null}
+
           <ControlsDock
             viewpoints={VIEWPOINTS}
             activeView={activeView}
-            onSelectView={setActiveView}
+            onSelectView={handleSelectView}
             presets={LIGHTING_PRESETS}
             activePreset={activePreset}
             onSelectPreset={setActivePreset}
+            walkMode={walkMode}
+            onToggleWalk={handleToggleWalk}
           />
-          <p className="orbit-hint">Drag to orbit · Scroll to zoom</p>
+          <p className="orbit-hint">
+            {walkMode
+              ? 'WASD / Arrows to walk · Drag or click canvas to look · Space to jump'
+              : 'Drag to orbit · Scroll to zoom · Use Walk Mode to step inside'}
+          </p>
         </div>
       </div>
 

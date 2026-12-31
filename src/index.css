@@ -272,6 +272,66 @@ body,
   color: var(--accent-ink);
 }
 
+.dock-btn.walk-btn.active {
+  background: #d89b48;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.portal-prompt-wrap {
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+  margin-bottom: 6px;
+}
+
+.portal-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid rgba(200, 164, 111, 0.72);
+  border-radius: 999px;
+  padding: 10px 20px;
+  background: rgba(20, 18, 16, 0.88);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34);
+}
+
+.portal-key {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.walk-pad {
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.walk-action-btn {
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  padding: 6px 13px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+}
+
 .dock-btn.mood-btn.active {
   background: var(--accent);
   color: var(--accent-ink);

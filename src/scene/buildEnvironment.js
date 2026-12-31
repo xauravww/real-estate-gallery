@@ -178,59 +178,77 @@ function addLeafHedge(x1, z1, x2, z2, height, rng, cardCollector) {
   }
 }
 
+// Sculpted Modern Luxury Jeep / Off-Road SUV (boxed fender flares, 7-slot grille, roof rack, spare)
 function buildModernSUV(mats, tailLightMat) {
   const car = new THREE.Group();
   car.position.y = 0.04;
-  addContactShadow(car, 2.55, 5.1, mats.shadowDisc, 0, 0.025, 0);
+  addContactShadow(car, 2.65, 5.2, mats.shadowDisc, 0, 0.025, 0);
 
   const shape = new THREE.Shape();
-  shape.moveTo(-2.05, 0.28);
-  shape.lineTo(2.05, 0.28);
-  shape.quadraticCurveTo(2.18, 0.32, 2.15, 0.62);
-  shape.quadraticCurveTo(2.12, 0.86, 1.9, 0.92);
-  shape.lineTo(1.02, 0.98);
-  shape.lineTo(0.45, 1.5);
-  shape.lineTo(-1.42, 1.52);
-  shape.quadraticCurveTo(-1.72, 1.48, -1.96, 1.0);
-  shape.quadraticCurveTo(-2.14, 0.88, -2.14, 0.48);
-  shape.quadraticCurveTo(-2.14, 0.3, -2.05, 0.28);
+  shape.moveTo(-2.08, 0.34);
+  shape.lineTo(2.08, 0.34);
+  shape.quadraticCurveTo(2.22, 0.38, 2.2, 0.68);
+  shape.lineTo(2.14, 1.02);
+  shape.lineTo(1.06, 1.06); // Flat boxy Jeep hood
+  shape.lineTo(0.62, 1.62); // Upright Jeep windshield
+  shape.lineTo(-1.82, 1.64); // Flat expedition roof
+  shape.lineTo(-2.14, 1.56);
+  shape.lineTo(-2.18, 0.45);
+  shape.quadraticCurveTo(-2.18, 0.34, -2.08, 0.34);
 
   const bodyGeo = new THREE.ExtrudeGeometry(shape, {
-    depth: 1.72,
+    depth: 1.76,
     bevelEnabled: true,
-    bevelThickness: 0.09,
-    bevelSize: 0.07,
-    bevelSegments: 3,
+    bevelThickness: 0.08,
+    bevelSize: 0.06,
+    bevelSegments: 2,
   });
-  bodyGeo.translate(0, 0, -0.86);
+  bodyGeo.translate(0, 0, -0.88);
   bodyGeo.rotateY(Math.PI * 0.5);
   const body = new THREE.Mesh(bodyGeo, mats.carPaint);
   body.castShadow = true;
   body.receiveShadow = true;
   car.add(body);
 
-  addRounded(car, 1.68, 0.44, 2.02, 0.08, mats.carGlass, 0, 1.24, -0.34);
-  [-0.64, 0.64].forEach((rx) => addBox(car, 0.045, 0.045, 1.75, mats.chrome, rx, 1.61, -0.45));
-  [-1.02, 1.02].forEach((mx) => addRounded(car, 0.22, 0.11, 0.14, 0.03, mats.carPaint, mx, 1.04, 0.66));
-  addBox(car, 1.24, 0.26, 0.08, mats.rubber, 0, 0.6, 2.18);
-  addBox(car, 1.2, 0.028, 0.09, mats.chrome, 0, 0.68, 2.18);
-  addBox(car, 1.68, 0.065, 0.08, mats.interiorCeilingGlow, 0, 0.84, 2.13, { cast: false, receive: false });
-  addBox(car, 1.62, 0.065, 0.08, tailLightMat, 0, 0.9, -2.14, { cast: false, receive: false });
+  // Dark greenhouse glazing & expedition roof rack
+  addRounded(car, 1.72, 0.48, 2.15, 0.06, mats.carGlass, 0, 1.34, -0.58);
+  addBox(car, 1.56, 0.06, 1.85, mats.bronzeFrame, 0, 1.76, -0.68);
+  [-0.74, 0.74].forEach((rx) => addBox(car, 0.04, 0.08, 1.92, mats.chrome, rx, 1.79, -0.68));
+  // Front 7-slot Jeep grille & round LED headlamps
+  addBox(car, 1.28, 0.32, 0.09, mats.bronzeFrame, 0, 0.84, 2.24);
+  for (let g = -3; g <= 3; g++) {
+    addBox(car, 0.08, 0.22, 0.05, mats.chrome, g * 0.16, 0.84, 2.28, { cast: false, receive: false });
+  }
+  [-0.64, 0.64].forEach((hx) => {
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 14), mats.interiorCeilingGlow);
+    lamp.rotation.x = Math.PI * 0.5;
+    lamp.position.set(hx, 0.84, 2.27);
+    car.add(lamp);
+  });
+  // Heavy front/rear bumpers & rear LED tail lights
+  addRounded(car, 1.98, 0.22, 0.22, 0.04, mats.rubber, 0, 0.48, 2.28);
+  addRounded(car, 1.98, 0.22, 0.22, 0.04, mats.rubber, 0, 0.48, -2.28);
+  [-0.74, 0.74].forEach((tx) => {
+    addBox(car, 0.26, 0.18, 0.08, tailLightMat, tx, 0.92, -2.21, { cast: false, receive: false });
+  });
+  // Rear-mounted spare tire
+  const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 18), mats.rubber);
+  spare.rotation.x = Math.PI * 0.5;
+  spare.position.set(0, 0.98, -2.32);
+  spare.castShadow = true;
+  car.add(spare);
 
-  [[-0.93, 1.32], [0.93, 1.32], [-0.93, -1.3], [0.93, -1.3]].forEach(([wx, wz]) => {
+  // 4 chunky off-road alloy wheels + flared arches
+  [[-0.98, 1.35], [0.98, 1.35], [-0.98, -1.32], [0.98, -1.32]].forEach(([wx, wz]) => {
     const wg = new THREE.Group();
-    wg.position.set(wx, 0.37, wz);
-    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.25, 22), mats.rubber);
+    wg.position.set(wx, 0.41, wz);
+    addRounded(wg, 0.26, 0.22, 0.92, 0.05, mats.rubber, wx > 0 ? 0.04 : -0.04, 0.36, 0);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.28, 22), mats.rubber);
     tire.rotation.z = Math.PI * 0.5;
     tire.castShadow = true;
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.27, 16), mats.chrome);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.3, 14), mats.chrome);
     rim.rotation.z = Math.PI * 0.5;
     wg.add(tire, rim);
-    for (let s = 0; s < 5; s++) {
-      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.035), mats.bronzeFrame);
-      sp.rotation.x = (s * Math.PI) / 5;
-      wg.add(sp);
-    }
     car.add(wg);
   });
 

@@ -8,8 +8,8 @@ export const PROPERTY = {
   tagline: 'Private architectural residence',
   specs: [
     { label: 'Area', value: '5,400 sq.ft.' },
-    { label: 'Beds', value: '4 BHK' },
-    { label: 'Baths', value: '5 Baths' },
+    { label: 'Layout', value: 'Living + Master' },
+    { label: 'Levels', value: '3 Levels' },
     { label: 'Plot', value: '620 sq.yd.' },
   ],
 };
@@ -64,6 +64,22 @@ export const VIEWPOINTS = [
     position: [2.42, 5.52, -2.48],
     target: [-0.75, 4.95, -5.8],
     bounds: { minX: -3.45, maxX: 2.95, minY: 4.65, maxY: 6.72, minZ: -6.65, maxZ: -2.35 },
+  },
+  {
+    id: 'balcony',
+    label: 'Balcony',
+    zone: 'exterior',
+    fov: 48,
+    position: [-5.6, 5.15, -1.8],
+    target: [-1.5, 4.7, -4.4],
+  },
+  {
+    id: 'rooftop',
+    label: 'Roof',
+    zone: 'exterior',
+    fov: 46,
+    position: [9.5, 13.5, 11.5],
+    target: [-2.6, 7.6, -3.7],
   },
 ];
 

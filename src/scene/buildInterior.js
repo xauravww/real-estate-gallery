@@ -200,7 +200,7 @@ export function buildInterior(mats) {
   // ---- East Dining Zone (clear of camera at [4.35, 1.92, -1.78]) ----
   const diningAnchor = new THREE.Group();
   diningAnchor.name = 'anchor_diningSet';
-  diningAnchor.position.set(3.0, gfY + 0.02, -5.1);
+  diningAnchor.position.set(2.45, gfY + 0.02, -5.45);
   // Oak dining table
   addRounded(diningAnchor, 1.08, 0.07, 2.15, 0.025, mats.woodDark, 0, 0.74, 0);
   [[-0.38, -0.78], [0.38, -0.78], [-0.38, 0.78], [0.38, 0.78]].forEach(([lx, lz]) => {
@@ -217,18 +217,97 @@ export function buildInterior(mats) {
   gf.add(diningAnchor);
 
   // Two brass pendant lamps centered over dining table
-  [-5.55, -4.65].forEach((pz) => {
+  [-5.9, -5.0].forEach((pz) => {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 6), mats.bronzeFrame);
-    rod.position.set(3.0, gfY + gfH - 0.72, pz);
+    rod.position.set(2.45, gfY + gfH - 0.72, pz);
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.17, 0.24, 14), mats.interiorCeilingGlow);
-    shade.position.set(3.0, gfY + gfH - 1.32, pz);
+    shade.position.set(2.45, gfY + gfH - 1.32, pz);
     gf.add(rod, shade);
   });
 
-  // Ground floor linear ceiling cove light + indoor plant
+  // ---- Architectural L-Shaped Staircase + Landing + Glass Lift Shaft (Ground -> Master -> Rooftop) ----
+  const stairGroup = new THREE.Group();
+  stairGroup.name = 'VillaStairsAndLift';
+  // Lower flight: 8 steps (y = 0.28..1.98), mid-landing at y = 2.08, upper flight: 8 steps (y = 2.18..3.98)
+  const lowerSteps = 8;
+  for (let s = 0; s < lowerSteps; s++) {
+    const t = s / (lowerSteps - 1);
+    const sy = gfY + 0.14 + t * 1.72;
+    const sz = THREE.MathUtils.lerp(-2.2, -4.35, t);
+    addRounded(stairGroup, 1.12, 0.16, 0.36, 0.02, mats.woodDark, 4.52, sy, sz);
+    // Thin riser backing so stairs feel solid, not floating planks
+    addBox(stairGroup, 1.08, sy - gfY, 0.08, mats.bronzeFrame, 4.52, gfY + (sy - gfY) * 0.5, sz - 0.12, {
+      cast: false,
+      receive: true,
+    });
+  }
+  // Mid-level architectural landing with warm under-lip glow
+  addRounded(stairGroup, 1.32, 0.18, 1.12, 0.025, mats.travertine, 4.42, 2.08, -4.85);
+  addBox(stairGroup, 1.24, 0.03, 0.06, mats.soffitGlow, 4.42, 1.98, -4.29, { cast: false, receive: false });
+
+  const upperSteps = 8;
+  for (let s = 0; s < upperSteps; s++) {
+    const t = s / (upperSteps - 1);
+    const sy = 2.24 + t * 1.72;
+    const sz = THREE.MathUtils.lerp(-5.35, -6.95, t);
+    addRounded(stairGroup, 1.12, 0.16, 0.34, 0.02, mats.woodDark, 4.42, sy, sz);
+  }
+  // Glass & bronze stair balustrade touching roof slab (no top gap)
+  addBox(stairGroup, 0.05, 4.92, 4.6, mats.bronzeFrame, 3.92, gfY + 4.38, -4.55);
+  const stairGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.55, 4.86), mats.balustradeGlass);
+  stairGlass.rotation.y = Math.PI * 0.5;
+  stairGlass.position.set(3.92, gfY + 4.38, -4.55);
+  stairGroup.add(stairGlass);
+
+  // Top-of-stairs architectural gate (locked visual cue until user presses E)
+  const stairGateGroup = new THREE.Group();
+  stairGateGroup.name = 'StairTopGate';
+  stairGateGroup.position.set(4.42, 3.98, -6.42);
+  // Outer bronze doorframe + vertical bars so the gate reads clearly from the stairs
+  addBox(stairGateGroup, 0.08, 2.38, 0.08, mats.bronzeFrame, -0.56, 1.19, 0);
+  addBox(stairGateGroup, 0.08, 2.38, 0.08, mats.bronzeFrame, 0.56, 1.19, 0);
+  addBox(stairGateGroup, 1.2, 0.1, 0.08, mats.bronzeFrame, 0, 2.34, 0);
+  addBox(stairGateGroup, 1.2, 0.08, 0.08, mats.bronzeFrame, 0, 0.08, 0);
+  for (let b = -4; b <= 4; b++) {
+    addBox(stairGateGroup, 0.045, 2.22, 0.05, mats.woodDark, b * 0.12, 1.18, 0.02);
+  }
+  const gateGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 2.12), mats.glass);
+  gateGlass.position.set(0, 1.14, 0.04);
+  stairGateGroup.add(gateGlass);
+  // Glowing lock bar + handle indicator
+  addBox(stairGateGroup, 0.88, 0.05, 0.07, mats.soffitGlow, 0, 1.06, 0.06, { cast: false, receive: false });
+  addBox(stairGateGroup, 0.08, 0.22, 0.1, mats.brass, -0.4, 1.06, 0.07, { cast: false, receive: false });
+  stairGroup.add(stairGateGroup);
+
+  // Glass Home Elevator / Lift shaft on East corner
+  const liftX = 4.45;
+  const liftZ = -6.62;
+  addBox(stairGroup, 1.25, 0.06, 1.15, mats.bronzeFrame, liftX, gfY + 0.05, liftZ);
+  addBox(stairGroup, 1.25, 0.06, 1.15, mats.bronzeFrame, liftX, 3.98 + 0.05, liftZ);
+  addBox(stairGroup, 1.25, 0.06, 1.15, mats.bronzeFrame, liftX, 7.62, liftZ);
+  [[-0.58, -0.54], [0.58, -0.54], [-0.58, 0.54], [0.58, 0.54]].forEach(([dx, dz]) => {
+    addBox(stairGroup, 0.06, 7.35, 0.06, mats.bronzeFrame, liftX + dx, 3.96, liftZ + dz);
+  });
+  const liftGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 7.2), mats.glass);
+  liftGlass.position.set(liftX, 3.96, liftZ + 0.54);
+  stairGroup.add(liftGlass);
+  addBox(stairGroup, 0.08, 0.16, 0.04, mats.soffitGlow, liftX - 0.62, gfY + 1.25, liftZ + 0.56, { cast: false, receive: false });
+  addBox(stairGroup, 0.08, 0.16, 0.04, mats.soffitGlow, liftX - 0.62, 3.98 + 1.25, liftZ + 0.56, { cast: false, receive: false });
+  gf.add(stairGroup);
+
+  // Ground floor linear ceiling cove light + kitchen counter + indoor plant
   addBox(gf, 4.8, 0.05, 0.18, mats.interiorCeilingGlow, -0.1, gfY + gfH - 0.18, -3.55, { cast: false, receive: false });
-  addIndoorPlant(gf, mats, -3.05, gfY + 0.02, -2.25, 1.02);
-  addIndoorPlant(gf, mats, 4.55, gfY + 0.02, -6.55, 0.9);
+
+  // Clean NW kitchen counter along back wall (no mid-room foyer walls blocking TV/sofa)
+  addRounded(gf, 2.55, 0.88, 0.68, 0.02, mats.woodDark, -4.45, gfY + 0.44, -6.78);
+  addBox(gf, 2.6, 0.05, 0.72, mats.travertine, -4.45, gfY + 0.9, -6.78);
+  addBox(gf, 0.68, 0.02, 0.48, mats.bronzeFrame, -4.85, gfY + 0.935, -6.78, { cast: false, receive: false });
+  addBox(gf, 0.55, 0.02, 0.42, mats.brass, -3.95, gfY + 0.935, -6.78, { cast: false, receive: false });
+  addBox(gf, 1.4, 0.18, 0.56, mats.bronzeFrame, -4.45, gfY + 2.35, -6.78);
+
+  // Indoor plants clear of walls & furniture
+  addIndoorPlant(gf, mats, -5.45, gfY + 0.02, -1.75, 0.92);
+  addIndoorPlant(gf, mats, 4.65, gfY + 0.02, -6.65, 0.85);
   interior.add(gf);
 
   // =========================================================================
@@ -241,14 +320,18 @@ export function buildInterior(mats) {
   const uf = new THREE.Group();
   uf.name = 'MasterSuiteInterior';
 
-  const ufFloor = new THREE.Mesh(new THREE.BoxGeometry(7.12, 0.02, 5.0), oakFloorMat);
-  ufFloor.position.set(-0.3, ufY + 0.01, -4.58);
+  const ufFloor = new THREE.Mesh(new THREE.BoxGeometry(9.12, 0.02, 5.0), oakFloorMat);
+  ufFloor.position.set(-1.3, ufY + 0.01, -4.58);
   ufFloor.receiveShadow = true;
   uf.add(ufFloor);
 
-  const bedWall = new THREE.Mesh(new THREE.PlaneGeometry(7.2, ufH - 0.25), mats.interiorBedroom);
-  bedWall.position.set(-0.3, ufMid, -7.02);
+  const bedWall = new THREE.Mesh(new THREE.PlaneGeometry(9.2, ufH - 0.25), mats.interiorBedroom);
+  bedWall.position.set(-1.3, ufMid, -7.02);
   uf.add(bedWall);
+
+  // Upper-floor landing / lobby partition with doorway opening (separates stairs from bed)
+  addBox(uf, 0.14, ufH - 0.16, 1.55, mats.stuccoWarm, 2.05, ufY + (ufH - 0.16) * 0.5, -6.32);
+  addBox(uf, 0.14, ufH - 0.16, 1.45, mats.stuccoWarm, 2.05, ufY + (ufH - 0.16) * 0.5, -2.82);
 
   // Soft rug underneath bed
   addRounded(uf, 3.9, 0.035, 3.1, 0.015, mats.fabricTaupe, -0.25, ufY + 0.035, -5.25, { cast: false, receive: true });
@@ -278,10 +361,10 @@ export function buildInterior(mats) {
     uf.add(lShade);
   });
 
-  // Floor-to-ceiling matte taupe wardrobe on West wall with vertical brass pulls
-  addRounded(uf, 0.58, ufH - 0.38, 2.45, 0.02, wardrobeMat, -3.54, ufY + (ufH - 0.38) * 0.5 + 0.02, -4.45);
-  [-4.95, -4.45, -3.95].forEach((wz) => {
-    addBox(uf, 0.03, 0.85, 0.02, mats.brass, -3.23, ufY + 1.25, wz, { cast: false, receive: false });
+  // Floor-to-ceiling matte taupe wardrobe tucked on West-NW wall with vertical brass pulls
+  addRounded(uf, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, -5.54, ufY + (ufH - 0.38) * 0.5 + 0.02, -4.65);
+  [-5.15, -4.65, -4.15].forEach((wz) => {
+    addBox(uf, 0.03, 0.85, 0.02, mats.brass, -5.23, ufY + 1.25, wz, { cast: false, receive: false });
   });
 
   // Cozy accent reading armchair (tucked SW, leaving Master camera sightline clear)
@@ -296,9 +379,40 @@ export function buildInterior(mats) {
   addBox(chair, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
   uf.add(chair);
 
-  // Bedroom ceiling linear glow + corner plant
+  // Bedroom ceiling linear glow + clean West Wing deck access
   addBox(uf, 3.8, 0.05, 0.18, mats.interiorCeilingGlow, -0.25, ufY + ufH - 0.2, -4.2, { cast: false, receive: false });
-  addIndoorPlant(uf, mats, 2.55, ufY + 0.02, -6.4, 0.88);
+
+  // Closed architectural stair-down gate flush against East wall opening (solid leaf + mullions + handle)
+  const stairDownGate = new THREE.Group();
+  stairDownGate.name = 'MasterStairDownGate';
+  stairDownGate.position.set(3.26, ufY, -4.65);
+  stairDownGate.rotation.y = Math.PI * 0.5;
+  addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, -0.58, 1.17, 0);
+  addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, 0.58, 1.17, 0);
+  addBox(stairDownGate, 1.24, 0.09, 0.08, mats.bronzeFrame, 0, 2.3, 0);
+  // Solid door leaf + frosted glass panel + transom & horizontal mullions so it reads as a real door
+  addBox(stairDownGate, 1.06, 2.16, 0.05, mats.woodDark, 0, 1.12, 0.01);
+  const downGateGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.65), mats.glass);
+  downGateGlass.position.set(0, 1.24, 0.042);
+  stairDownGate.add(downGateGlass);
+  [-0.24, 0.24].forEach((mx) => {
+    addBox(stairDownGate, 0.035, 1.66, 0.04, mats.bronzeFrame, mx, 1.24, 0.048, { cast: false, receive: false });
+  });
+  addBox(stairDownGate, 1.04, 0.05, 0.06, mats.bronzeFrame, 0, 1.24, 0.05, { cast: false, receive: false });
+  addBox(stairDownGate, 0.88, 0.05, 0.07, mats.soffitGlow, 0, 1.02, 0.055, { cast: false, receive: false });
+  addBox(stairDownGate, 0.06, 0.24, 0.11, mats.brass, -0.44, 1.02, 0.075, { cast: false, receive: false });
+  uf.add(stairDownGate);
+
+  // Closed roof hatch frame at Roof Access Hatch trigger (x: 1.45, z: -3.45)
+  const roofHatchFrame = new THREE.Group();
+  roofHatchFrame.name = 'MasterRoofHatchFrame';
+  roofHatchFrame.position.set(1.45, ufY + ufH - 0.12, -3.45);
+  addBox(roofHatchFrame, 1.25, 0.08, 1.25, mats.bronzeFrame, 0, 0, 0);
+  addBox(roofHatchFrame, 1.05, 0.04, 1.05, mats.soffitGlow, 0, -0.04, 0, { cast: false, receive: false });
+  uf.add(roofHatchFrame);
+  addRounded(uf, 1.65, 0.22, 1.35, 0.02, mats.woodDeck, -4.35, ufY + 0.11, -4.35);
+  addIndoorPlant(uf, mats, -3.48, ufY + 0.02, -2.38, 0.78);
+  addIndoorPlant(uf, mats, 2.85, ufY + 0.02, -6.55, 0.82);
   interior.add(uf);
 
   return {

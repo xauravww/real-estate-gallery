@@ -5,12 +5,14 @@ export function ControlsDock({
   presets,
   activePreset,
   onSelectPreset,
+  walkMode,
+  onToggleWalk,
 }) {
   const exteriorViews = viewpoints.filter((vp) => vp.zone !== 'interior');
   const interiorViews = viewpoints.filter((vp) => vp.zone === 'interior');
 
   const renderViewBtn = (vp) => {
-    const active = vp.id === activeView;
+    const active = !walkMode && vp.id === activeView;
     return (
       <button
         key={vp.id}
@@ -39,6 +41,17 @@ export function ControlsDock({
             </div>
           </>
         ) : null}
+
+        <span className="dock-divider" aria-hidden="true" />
+
+        <button
+          type="button"
+          className={`dock-btn walk-btn${walkMode ? ' active' : ''}`}
+          aria-pressed={walkMode}
+          onClick={onToggleWalk}
+        >
+          {walkMode ? 'Exit Walk' : 'Walk Mode'}
+        </button>
 
         <span className="dock-divider" aria-hidden="true" />
 

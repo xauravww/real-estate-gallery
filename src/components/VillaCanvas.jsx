@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { createSceneApp } from '../scene/createSceneApp.js';
 
-export function VillaCanvas({ activeView, activePreset }) {
+export function VillaCanvas({
+  activeView,
+  activePreset,
+  walkMode,
+  walkZone,
+  walkCommand,
+  onPortalChange,
+  onExitWalk,
+}) {
   const canvasRef = useRef(null);
   const appRef = useRef(null);
   const [error, setError] = useState(null);
+  const [errorStack, setErrorStack] = useState('');
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -14,6 +23,8 @@ export function VillaCanvas({ activeView, activePreset }) {
       const app = createSceneApp(canvas, {
         initialView: activeView,
         initialPreset: activePreset,
+        onPortalChange,
+        onExitWalk,
       });
       appRef.current = app;
       return () => {
@@ -22,25 +33,56 @@ export function VillaCanvas({ activeView, activePreset }) {
       };
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to initialize 3D view.');
+      setErrorStack(err instanceof Error && err.stack ? err.stack : '');
       return undefined;
     }
-    // Mount scene once; view & lighting updates flow through refs below.
+  // Mount scene once; view, lighting & walk mode sync via effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hasSyncedInitialWalkRef = useRef(false);
   useEffect(() => {
+    if (!hasSyncedInitialWalkRef.current) {
+      hasSyncedInitialWalkRef.current = true;
+      if (walkMode) {
+        appRef.current?.setWalkMode(true, walkZone);
+      }
+      return;
+    }
+    if (walkMode) {
+      appRef.current?.setWalkMode(true);
+    } else {
+      appRef.current?.setWalkMode(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkMode]);
+
+  const hasSyncedInitialViewRef = useRef(false);
+  useEffect(() => {
+    if (!hasSyncedInitialViewRef.current) {
+      hasSyncedInitialViewRef.current = true;
+      if (walkMode) return;
+    }
     appRef.current?.setViewpoint(activeView);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView]);
 
   useEffect(() => {
-    appRef.current?.setLightingPreset(activePreset);
-  }, [activePreset]);
+    if (!walkCommand) return;
+    if (walkCommand.type === 'portal') appRef.current?.enterActivePortal();
+    if (walkCommand.type === 'jump') appRef.current?.triggerJump();
+    if (walkCommand.type === 'sprint') appRef.current?.setTouchSprint(walkCommand.active);
+    if (walkCommand.type === 'move') appRef.current?.setTouchMove(walkCommand.x, walkCommand.y);
+  }, [walkCommand]);
 
   if (error) {
     return (
       <div className="canvas-fallback" role="alert">
         <p className="fallback-title">3D preview unavailable</p>
         <p className="fallback-sub">{error}</p>
+        {errorStack ? (
+          <pre className="fallback-stack">{errorStack}</pre>
+        ) : null}
       </div>
     );
   }

@@ -4,8 +4,8 @@
 
 export const MODEL_MANIFEST = {
   suv: {
-    enabled: false,
-    url: '/models/suv.glb',
+    enabled: true,
+    url: '/models/low_poly_off-road_suv__game_ready_vehicle.glb',
     anchor: 'suv',
     targetSize: 4.5,
     fitAxis: 'z',
