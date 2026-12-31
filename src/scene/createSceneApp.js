@@ -1,0 +1,116 @@
+import * as THREE from 'three';
+import { VIEWPOINTS, LIGHTING_PRESETS } from '../config/propertyData.js';
+import { createSceneTextures } from './textures.js';
+import { createSceneMaterials } from './materials.js';
+import { createLightingRig } from './lighting.js';
+import { createCameraRig } from './cameraRig.js';
+import { buildVilla } from './buildVilla.js';
+import { buildEnvironment } from './buildEnvironment.js';
+
+export function createSceneApp(canvas, { initialView = 'exterior', initialPreset = 'golden' } = {}) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setSize(
+    canvas.clientWidth || window.innerWidth,
+    canvas.clientHeight || window.innerHeight,
+    false
+  );
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+  const scene = new THREE.Scene();
+
+  // Far plane widened to 12000 so Three.js r188 Sky dome (scale 4500) never clips
+  const camera = new THREE.PerspectiveCamera(
+    44,
+    (canvas.clientWidth || window.innerWidth) /
+      Math.max(1, canvas.clientHeight || window.innerHeight),
+    0.2,
+    12000
+  );
+
+  const startView = VIEWPOINTS.find((v) => v.id === initialView) || VIEWPOINTS[0];
+  const cameraRig = createCameraRig(camera, canvas, startView);
+
+  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const textures = createSceneTextures(maxAniso);
+  const materials = createSceneMaterials(textures);
+  const startPreset = LIGHTING_PRESETS.find((p) => p.id === initialPreset) || LIGHTING_PRESETS[1];
+  const lighting = createLightingRig(scene, renderer, materials, startPreset);
+
+  const villa = buildVilla(materials);
+  const environment = buildEnvironment(materials, textures, lighting);
+  scene.add(environment.group);
+  scene.add(villa);
+
+  function setViewpoint(viewId) {
+    const vp = VIEWPOINTS.find((v) => v.id === viewId);
+    if (!vp) return;
+    cameraRig.goToViewpoint(vp);
+  }
+
+  function setLightingPreset(presetId) {
+    const preset = LIGHTING_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    lighting.applyPreset(preset, false);
+  }
+
+  function handleResize() {
+    const parent = canvas.parentElement;
+    const width = parent ? parent.clientWidth : window.innerWidth;
+    const height = Math.max(1, parent ? parent.clientHeight : window.innerHeight);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+  }
+  window.addEventListener('resize', handleResize);
+  handleResize();
+
+  const timer = new THREE.Timer();
+  timer.connect(document);
+
+  renderer.setAnimationLoop(() => {
+    timer.update();
+    const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+    const elapsed = timer.getElapsed();
+
+    lighting.update(dt);
+    environment.update(elapsed);
+    cameraRig.update(dt);
+    renderer.render(scene, camera);
+  });
+
+  window.__auraVilla = {
+    renderer,
+    scene,
+    camera,
+    controls: cameraRig.controls,
+    setViewpoint,
+    setLightingPreset,
+  };
+
+  return {
+    setViewpoint,
+    setLightingPreset,
+    dispose() {
+      renderer.setAnimationLoop(null);
+      timer.dispose();
+      window.removeEventListener('resize', handleResize);
+      cameraRig.dispose();
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+      });
+      environment.dispose();
+      lighting.dispose();
+      materials.dispose();
+      textures.dispose();
+      renderer.dispose();
+      if (window.__auraVilla) delete window.__auraVilla;
+    },
+  };
+}

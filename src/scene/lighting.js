@@ -1,0 +1,231 @@
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+
+function sunVecFromAngles(elevDeg, azimDeg, target) {
+  const phi = THREE.MathUtils.degToRad(90 - elevDeg);
+  const theta = THREE.MathUtils.degToRad(azimDeg);
+  return target.setFromSphericalCoords(1, phi, theta).normalize();
+}
+
+export function createLightingRig(scene, renderer, materials, initialPreset) {
+  // Real Preetham atmospheric scattering sky with volumetric clouds (Three.js r188)
+  const sky = new Sky();
+  sky.scale.setScalar(4500);
+  const skyUniforms = sky.material.uniforms;
+  scene.add(sky);
+
+  // Dedicated environment-bake scene (Sky with sun disc off + warm ground hemisphere)
+  // so glass, water, chrome & car paint reflect actual outdoor sky & horizon — not grey studio panels!
+  const envScene = new THREE.Scene();
+  const envSky = new Sky();
+  envSky.scale.setScalar(200);
+  envSky.material.uniforms.showSunDisc.value = 0;
+  envScene.add(envSky);
+
+  const groundBounce = new THREE.Mesh(
+    new THREE.CircleGeometry(195, 24),
+    new THREE.MeshBasicMaterial({ color: 0x625848 })
+  );
+  groundBounce.rotation.x = -Math.PI * 0.5;
+  groundBounce.position.y = -1;
+  envScene.add(groundBounce);
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  let currentEnvRT = null;
+
+  function applySkyUniforms(targetUniforms, preset, sunDirVec, showDisc) {
+    targetUniforms.turbidity.value = preset.skyTurbidity;
+    targetUniforms.rayleigh.value = preset.skyRayleigh;
+    targetUniforms.mieCoefficient.value = preset.skyMieCoeff;
+    targetUniforms.mieDirectionalG.value = preset.skyMieG;
+    targetUniforms.cloudCoverage.value = preset.cloudCoverage;
+    targetUniforms.cloudDensity.value = preset.cloudDensity;
+    targetUniforms.cloudElevation.value = preset.cloudElevation;
+    targetUniforms.sunPosition.value.copy(sunDirVec);
+    targetUniforms.showSunDisc.value = showDisc;
+  }
+
+  function bakeEnvironment(preset, sunDirVec) {
+    applySkyUniforms(envSky.material.uniforms, preset, sunDirVec, 0);
+    // Tint lower hemisphere bounce subtly per time of day
+    if (preset.id === 'evening') groundBounce.material.color.setHex(0x181c26);
+    else if (preset.id === 'golden') groundBounce.material.color.setHex(0x6e5942);
+    else groundBounce.material.color.setHex(0x6c7560);
+
+    const prevRT = currentEnvRT;
+    currentEnvRT = pmrem.fromScene(envScene, 0.03);
+    scene.environment = currentEnvRT.texture;
+    scene.environmentIntensity = preset.envIntensity;
+    if (prevRT) prevRT.dispose();
+  }
+
+  // Linear aerial perspective fog matched to horizon mood
+  const fog = new THREE.Fog(initialPreset.fogColor, initialPreset.fogNear, initialPreset.fogFar);
+  scene.fog = fog;
+  scene.background = new THREE.Color(initialPreset.background);
+
+  // Subtle hemisphere bounce (kept restrained per r188 IBL rule)
+  const hemiLight = new THREE.HemisphereLight(
+    initialPreset.hemiSky,
+    initialPreset.hemiGround,
+    initialPreset.hemiIntensity
+  );
+  scene.add(hemiLight);
+
+  // Primary shadow-casting DirectionalLight with tightly fitted frustum
+  const sunLight = new THREE.DirectionalLight(initialPreset.sunColor, initialPreset.sunIntensity);
+  sunLight.position.set(...initialPreset.sunPos);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.bias = -0.00028;
+  sunLight.shadow.normalBias = 0.022;
+  const sc = sunLight.shadow.camera;
+  sc.near = 2;
+  sc.far = 96;
+  sc.left = -25;
+  sc.right = 25;
+  sc.top = 22;
+  sc.bottom = -22;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+  sunLight.target.position.set(0, 1.8, 0);
+
+  // Non-shadow warm practical architectural lights (zero point-light shadow cost)
+  const interiorLightL = new THREE.PointLight(0xffc97e, initialPreset.exteriorLightIntensity * 1.4, 15, 1.7);
+  interiorLightL.position.set(-1.0, 2.7, -3.5);
+  const interiorLightU = new THREE.PointLight(0xffca82, initialPreset.exteriorLightIntensity * 1.1, 13, 1.7);
+  interiorLightU.position.set(0.4, 6.2, -3.8);
+  const soffitLight = new THREE.PointLight(0xffba68, initialPreset.exteriorLightIntensity * 0.9, 13, 1.8);
+  soffitLight.position.set(-2.5, 3.3, 0.4);
+  const entryLight = new THREE.PointLight(0xffbe74, initialPreset.exteriorLightIntensity * 0.85, 9, 1.9);
+  entryLight.position.set(-4.6, 2.4, -0.1);
+  const poolGlowLight = new THREE.PointLight(0x28d7ee, initialPreset.poolLightIntensity * 1.2, 15, 1.5);
+  poolGlowLight.position.set(5.5, 0.45, 5.2);
+  scene.add(interiorLightL, interiorLightU, soffitLight, entryLight, poolGlowLight);
+
+  // Transition targets
+  let target = initialPreset;
+  const targetSunPos = new THREE.Vector3(...initialPreset.sunPos);
+  const currentSunDir = new THREE.Vector3();
+  const targetSunDir = new THREE.Vector3();
+  sunVecFromAngles(initialPreset.skyElevation, initialPreset.skyAzimuth, currentSunDir);
+  targetSunDir.copy(currentSunDir);
+
+  const cBg = new THREE.Color(initialPreset.background);
+  const cFog = new THREE.Color(initialPreset.fogColor);
+  const cSun = new THREE.Color(initialPreset.sunColor);
+  const cHemiSky = new THREE.Color(initialPreset.hemiSky);
+  const cHemiGround = new THREE.Color(initialPreset.hemiGround);
+  const cWater = new THREE.Color(initialPreset.waterColor);
+
+  renderer.toneMappingExposure = initialPreset.exposure;
+  applySkyUniforms(skyUniforms, initialPreset, currentSunDir, initialPreset.showSunDisc);
+  bakeEnvironment(initialPreset, currentSunDir);
+
+  function applyPreset(preset, instant = false) {
+    target = preset;
+    targetSunPos.set(...preset.sunPos);
+    sunVecFromAngles(preset.skyElevation, preset.skyAzimuth, targetSunDir);
+    cBg.setHex(preset.background);
+    cFog.setHex(preset.fogColor);
+    cSun.setHex(preset.sunColor);
+    cHemiSky.setHex(preset.hemiSky);
+    cHemiGround.setHex(preset.hemiGround);
+    cWater.setHex(preset.waterColor);
+
+    // Update sky shader uniforms & bake matching PMREM reflections immediately
+    applySkyUniforms(skyUniforms, preset, targetSunDir, preset.showSunDisc);
+    bakeEnvironment(preset, targetSunDir);
+
+    if (instant) {
+      update(10);
+    }
+  }
+
+  function update(dt) {
+    const t = Math.min(1, 1 - Math.exp(-4.2 * dt));
+    scene.background.lerp(cBg, t);
+    fog.color.lerp(cFog, t);
+    fog.near = THREE.MathUtils.lerp(fog.near, target.fogNear, t);
+    fog.far = THREE.MathUtils.lerp(fog.far, target.fogFar, t);
+
+    currentSunDir.lerp(targetSunDir, t).normalize();
+    skyUniforms.sunPosition.value.copy(currentSunDir);
+
+    sunLight.position.lerp(targetSunPos, t);
+    sunLight.color.lerp(cSun, t);
+    sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, target.sunIntensity, t);
+
+    hemiLight.color.lerp(cHemiSky, t);
+    hemiLight.groundColor.lerp(cHemiGround, t);
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, target.hemiIntensity, t);
+
+    scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, target.envIntensity, t);
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, target.exposure, t);
+
+    // Interior backdrops + curtains + practical lights
+    materials.interiorLiving.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.interiorLiving.emissiveIntensity,
+      target.interiorEmissive * 1.15,
+      t
+    );
+    materials.interiorBedroom.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.interiorBedroom.emissiveIntensity,
+      target.interiorEmissive * 1.05,
+      t
+    );
+    materials.interiorWall.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.interiorWall.emissiveIntensity,
+      target.interiorEmissive * 0.42,
+      t
+    );
+    materials.sheerCurtain.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.sheerCurtain.emissiveIntensity,
+      target.interiorEmissive * 0.28,
+      t
+    );
+    materials.interiorCeilingGlow.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.interiorCeilingGlow.emissiveIntensity,
+      target.interiorEmissive > 0.2 ? target.interiorEmissive * 1.45 : 0.12,
+      t
+    );
+    materials.soffitGlow.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.soffitGlow.emissiveIntensity,
+      target.exteriorLightIntensity > 0.3 ? 1.85 : 0.06,
+      t
+    );
+    materials.bollardGlow.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.bollardGlow.emissiveIntensity,
+      target.bollardEmissive,
+      t
+    );
+    materials.poolLed.emissiveIntensity = THREE.MathUtils.lerp(
+      materials.poolLed.emissiveIntensity,
+      target.poolLightIntensity > 0.5 ? 1.9 : 0.15,
+      t
+    );
+
+    interiorLightL.intensity = THREE.MathUtils.lerp(interiorLightL.intensity, target.exteriorLightIntensity * 1.65, t);
+    interiorLightU.intensity = THREE.MathUtils.lerp(interiorLightU.intensity, target.exteriorLightIntensity * 1.35, t);
+    soffitLight.intensity = THREE.MathUtils.lerp(soffitLight.intensity, target.exteriorLightIntensity * 1.0, t);
+    entryLight.intensity = THREE.MathUtils.lerp(entryLight.intensity, target.exteriorLightIntensity * 0.85, t);
+    poolGlowLight.intensity = THREE.MathUtils.lerp(poolGlowLight.intensity, target.poolLightIntensity * 1.5, t);
+  }
+
+  return {
+    applyPreset,
+    update,
+    getSunDirection: () => currentSunDir,
+    getSunColor: () => sunLight.color,
+    getWaterColor: () => cWater,
+    dispose() {
+      sky.dispose();
+      envSky.dispose();
+      groundBounce.geometry.dispose();
+      groundBounce.material.dispose();
+      if (currentEnvRT) currentEnvRT.dispose();
+      pmrem.dispose();
+    },
+  };
+}
