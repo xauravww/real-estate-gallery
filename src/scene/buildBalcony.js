@@ -187,19 +187,19 @@ export function buildBalcony(mats) {
     addRounded(balc, w + 0.06, 0.016, d + 0.06, 0.01, mats.bronzeFrame, x, ufY + 0.026, z, { cast: false, receive: true });
     addRounded(balc, w, 0.018, d, 0.008, outdoorRugMat, x, ufY + 0.03, z, { cast: false, receive: true });
   };
-  // West side front lounge rug (completely clear of bedroom exit at x=-1.2 & pergola path to east!)
-  addWovenRug(1.92, 1.44, -3.05, -0.32);
+  // West recessed corner lounge rug (leaves ~1.9m open promenade to the bathroom-side gallery!)
+  addWovenRug(1.92, 1.18, -3.08, -1.12);
   addWovenRug(2.38, 1.72, 5.8, -2.55);
 
-  // Side table styling (2 frosted tumblers + amber candle on balcony side table at -2.42, -0.78)
+  // Side table styling (2 frosted tumblers + amber candle on balcony side table at -2.35, -1.28)
   const stTopY = ufY + 0.02 + 0.518;
   [-0.06, 0.065].forEach((ox, i) => {
     const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, i === 0 ? 0.095 : 0.082, 12), lanternGlassMat);
-    gl.position.set(-2.42 + ox, stTopY + (i === 0 ? 0.048 : 0.041), -0.78 + (i === 0 ? -0.04 : 0.05));
+    gl.position.set(-2.35 + ox, stTopY + (i === 0 ? 0.048 : 0.041), -1.28 + (i === 0 ? -0.04 : 0.05));
     balc.add(gl);
   });
   const miniCandle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.062, 12), mats.soffitGlow);
-  miniCandle.position.set(-2.48, stTopY + 0.031, -0.7);
+  miniCandle.position.set(-2.41, stTopY + 0.031, -1.2);
   balc.add(miniCandle);
 
   // ---- 4. Architectural Dark-Slate Trough Planters + Lush Greenery ----

@@ -497,7 +497,7 @@ export function buildEnvironment(mats, textures, lighting) {
   const heroTreeSpecs = [
     [11.6, 0.4, 1.18],
     [11.5, -7.8, 1.08],
-    [-11.6, -8.5, 1.24],
+    [-15.8, -9.8, 1.28],
     [8.6, -9.6, 0.95],
     [11.6, 10.6, 0.92],
     [-17.5, 5.5, 1.35],

@@ -606,10 +606,11 @@ export function buildInterior(mats) {
   });
   uf.add(wardrobeAnchor);
 
-  // Balcony lounge anchors tucked neatly onto the WEST bay so the bedroom exit & pergola way stay 100% open
+  // Balcony lounge vignette tucked tightly into the recessed SW corner against the glass & walnut wall
+  // so a full ~1.9m promenade stays open straight west past the bathroom-side gallery!
   const readingChairAnchor = new THREE.Group();
   readingChairAnchor.name = 'anchor_readingChair';
-  readingChairAnchor.position.set(-3.18, ufY + 0.02, -0.22);
+  readingChairAnchor.position.set(-3.15, ufY + 0.02, -1.12);
   addRounded(readingChairAnchor, 0.76, 0.34, 0.74, 0.06, mats.fabricLinen, 0, 0.28, 0);
   addRounded(readingChairAnchor, 0.76, 0.4, 0.16, 0.05, mats.fabricLinen, 0, 0.56, -0.32);
   addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, -0.26);
@@ -618,19 +619,19 @@ export function buildInterior(mats) {
   addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
   uf.add(readingChairAnchor);
 
-  // Round oak side table beside the west-bay balcony armchair
+  // Round oak side table tucked cleanly beside the recessed armchair
   const sideTableAnchor = new THREE.Group();
   sideTableAnchor.name = 'anchor_sideTable';
-  sideTableAnchor.position.set(-2.42, ufY + 0.02, -0.78);
+  sideTableAnchor.position.set(-2.35, ufY + 0.02, -1.28);
   uf.add(sideTableAnchor);
 
-  // Drum tripod floor lamp tucked cleanly in the corner beside the armchair
+  // Drum tripod floor lamp tucked cleanly in the corner behind the armchair
   const floorLampAnchor = new THREE.Group();
   floorLampAnchor.name = 'anchor_floorLamp';
-  floorLampAnchor.position.set(-3.78, ufY + 0.02, -0.92);
+  floorLampAnchor.position.set(-3.78, ufY + 0.02, -1.48);
   uf.add(floorLampAnchor);
   const readingGlow = new THREE.PointLight(0xffcb8c, 0.62, 4.0, 2);
-  readingGlow.position.set(-3.78, ufY + 1.48, -0.92);
+  readingGlow.position.set(-3.78, ufY + 1.48, -1.48);
   uf.add(readingGlow);
 
   // Swappable anchor for `ceiling_linear_lamp.glb` (aligned flush to ceiling bottom y = 7.04)

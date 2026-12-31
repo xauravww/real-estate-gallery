@@ -170,8 +170,8 @@ export const WALK_SURFACES = [
   // Mid-slab balcony & East pergola terrace deck (y = 3.98)
   { minX: -12.6, maxX: 7.2, minZ: -2.15, maxZ: 1.55, topY: 3.98 },
   { minX: 3.2, maxX: 7.2, minZ: -7.6, maxZ: 1.55, topY: 3.98 },
-  // Upper floor balcony / terrace deck slab (front & west balcony so stepping out stays at 3.98)
-  { minX: -11.5, maxX: 7.1, minZ: -7.2, maxZ: 1.55, topY: 3.98 },
+  // Full upper floor balcony / terrace deck slab covering every corner edge to the 4-sided balustrade (zero drop holes!)
+  { minX: -12.65, maxX: 7.15, minZ: -7.85, maxZ: 1.55, topY: 3.98 },
   // Rooftop terrace slab (split around the hanging stair opening)
   { minX: -10.0, maxX: ROOF_STAIR.opening.minX, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
   { minX: ROOF_STAIR.opening.maxX, maxX: 5.0, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
@@ -314,7 +314,7 @@ export const SOLID_BOXES = [
   // Hero trees (plot bounds) collision blockers
   { minX: 10.6, maxX: 12.6, minZ: -0.6, maxZ: 1.4, minY: 0, maxY: 5.5 },
   { minX: 10.5, maxX: 12.5, minZ: -8.8, maxZ: -6.8, minY: 0, maxY: 5.5 },
-  { minX: -12.6, maxX: -10.6, minZ: -9.5, maxZ: -7.5, minY: 0, maxY: 5.5 },
+  { minX: -16.8, maxX: -14.8, minZ: -10.8, maxZ: -8.8, minY: 0, maxY: 5.5 },
   { minX: 7.6, maxX: 9.6, minZ: -10.6, maxZ: -8.6, minY: 0, maxY: 5.5 },
   { minX: 10.6, maxX: 12.6, minZ: 9.6, maxZ: 11.6, minY: 0, maxY: 5.5 },
 
