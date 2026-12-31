@@ -52,6 +52,73 @@ function addBarStool(parent, mats, x, y, z) {
   parent.add(g);
 }
 
+function addWallPlate(parent, mats, x, y, z, rotY = 0, type = 'switch') {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0xebe6dc, roughness: 0.42, metalness: 0.08 });
+  if (type === 'thermostat') {
+    addRounded(g, 0.125, 0.125, 0.018, 0.012, mats.bronzeFrame, 0, 0, 0, { cast: false, receive: false });
+    addBox(g, 0.095, 0.095, 0.008, mats.oledScreenMat ?? mats.bronzeFrame, 0, 0, 0.01, { cast: false, receive: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.024, 0.031, 24), mats.soffitGlow);
+    ring.position.set(0, 0, 0.0155);
+    g.add(ring);
+  } else if (type === 'outlet') {
+    addRounded(g, 0.125, 0.08, 0.012, 0.005, mats.brass, 0, 0, 0, { cast: false, receive: false });
+    addBox(g, 0.112, 0.068, 0.012, plateMat, 0, 0, 0.003, { cast: false, receive: false });
+    [-0.028, 0.028].forEach((sx) => {
+      addBox(g, 0.028, 0.028, 0.008, mats.bronzeFrame, sx, 0, 0.009, { cast: false, receive: false });
+    });
+  } else {
+    addRounded(g, 0.088, 0.088, 0.012, 0.005, mats.brass, 0, 0, 0, { cast: false, receive: false });
+    addBox(g, 0.076, 0.076, 0.012, plateMat, 0, 0, 0.003, { cast: false, receive: false });
+    [-0.015, 0.015].forEach((rx) => {
+      addBox(g, 0.022, 0.044, 0.01, plateMat, rx, 0, 0.009, { cast: false, receive: false });
+    });
+  }
+  parent.add(g);
+  return plateMat;
+}
+
+function createMinimalistArtTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 680;
+  const ctx = canvas.getContext('2d');
+  // Warm linen paper ground
+  ctx.fillStyle = '#efe9de';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // Subtle organic paper grain
+  for (let i = 0; i < 3200; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(90,74,58,0.035)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(Math.random() * 512, Math.random() * 680, 2, 2);
+  }
+  // Minimalist terracotta architectural arch
+  ctx.fillStyle = '#b47452';
+  ctx.beginPath();
+  ctx.arc(240, 290, 145, Math.PI, 0);
+  ctx.lineTo(385, 565);
+  ctx.lineTo(95, 565);
+  ctx.closePath();
+  ctx.fill();
+  // Soft sage balance circle
+  ctx.fillStyle = '#5c726b';
+  ctx.beginPath();
+  ctx.arc(345, 225, 68, 0, Math.PI * 2);
+  ctx.fill();
+  // Bold charcoal linework overlay
+  ctx.strokeStyle = '#24201c';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(255, 420, 130, 0.15 * Math.PI, 1.35 * Math.PI);
+  ctx.stroke();
+  ctx.fillStyle = '#24201c';
+  ctx.fillRect(110, 520, 290, 10);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Dedicated modular interior architecture & furnishings for both floors.
 // Exposes named anchor groups (`livingSofa`, `masterBed`) so real .glb files
 // can auto-replace the procedural placeholders without modifying room geometry.
@@ -59,18 +126,38 @@ export function buildInterior(mats) {
   const interior = new THREE.Group();
   interior.name = 'AuraVillaInterior';
 
-  // Subtle dedicated interior materials (cleaned up in dispose())
+  // Scanned CC0 Poly Haven engineered oak floor PBR maps (warm indoor planks vs outdoor teak deck)
+  const texLoader = new THREE.TextureLoader();
+  const oakMaps = [];
+  const loadOakMap = (url, isColor) => {
+    const t = texLoader.load(url);
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3.2, 2.2);
+    t.anisotropy = 8;
+    oakMaps.push(t);
+    return t;
+  };
+  const oakColor = loadOakMap('/textures/oak_floor_color.jpg', true);
+  const oakNormal = loadOakMap('/textures/oak_floor_normal.jpg', false);
+  const oakRough = loadOakMap('/textures/oak_floor_roughness.jpg', false);
+
   const oakFloorMat = new THREE.MeshStandardMaterial({
-    color: 0xc2a17d,
-    map: mats.woodDeck.map,
-    normalMap: mats.woodDeck.normalMap,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    roughness: 0.56,
+    color: 0xe6d7c3,
+    map: oakColor,
+    normalMap: oakNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: oakRough,
+    roughness: 0.92,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
+  const artTex = createMinimalistArtTexture();
+  const artMat = new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.82, metalness: 0.0 });
+  const extraPlateMats = [];
   const marbleMat = new THREE.MeshStandardMaterial({
     color: 0xeee9e0,
     map: mats.stucco.map,
@@ -529,6 +616,71 @@ export function buildInterior(mats) {
   addBox(stairDownGate, 0.06, 0.24, 0.11, mats.brass, -0.44, 1.02, 0.075, { cast: false, receive: false });
   uf.add(stairDownGate);
 
+  // Full-perimeter matte-bronze baseboards + framed minimalist art + MEP micro-details
+  addBox(uf, 0.025, 0.09, 4.95, mats.bronzeFrame, 3.255, ufY + 0.065, -4.55, { cast: false, receive: true });
+  addBox(uf, 0.025, 0.09, 2.75, mats.bronzeFrame, -4.02, ufY + 0.065, -5.58, { cast: false, receive: true });
+  addBox(uf, 0.025, 0.09, 1.15, mats.bronzeFrame, -4.02, ufY + 0.065, -2.62, { cast: false, receive: true });
+
+  // Nightstand dual switches & USB/AC power outlets flanking the fluted slat wall
+  extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.74, -7.056, 0, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.58, -7.056, 0, 'outlet'));
+  extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.74, -7.056, 0, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.58, -7.056, 0, 'outlet'));
+  // Doorway switches + smart climate thermostat beside glass lift
+  extraPlateMats.push(addWallPlate(uf, mats, -4.01, 5.2, -4.34, Math.PI * 0.5, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, 3.245, 5.2, -3.86, -Math.PI * 0.5, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, 3.245, 5.38, -5.56, -Math.PI * 0.5, 'thermostat'));
+
+  // Flush ceiling linear AC supply/return diffuser grille + 4 recessed downlights
+  const acGroup = new THREE.Group();
+  acGroup.position.set(-0.25, ufY + ufH - 0.186, -6.5);
+  addBox(acGroup, 1.48, 0.016, 0.13, mats.bronzeFrame, 0, 0, 0, { cast: false, receive: false });
+  [-0.036, 0, 0.036].forEach((vz) => {
+    addBox(acGroup, 1.42, 0.012, 0.014, feltMat, 0, -0.006, vz, { cast: false, receive: false });
+  });
+  uf.add(acGroup);
+  [[-2.15, -4.65], [1.65, -4.65], [-2.15, -6.1], [1.65, -6.1]].forEach(([dx, dz]) => {
+    const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.02, 16), mats.bronzeFrame);
+    bezel.position.set(dx, ufY + ufH - 0.185, dz);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.024, 14), mats.soffitGlow);
+    lens.position.set(dx, ufY + ufH - 0.19, dz);
+    uf.add(bezel, lens);
+  });
+
+  // Framed minimalist earth-tone artwork mounted on the bedroom-facing side of the east privacy fin
+  const artFrame = new THREE.Group();
+  artFrame.position.set(1.97, 5.62, -2.82);
+  artFrame.rotation.y = -Math.PI * 0.5;
+  addRounded(artFrame, 0.88, 1.14, 0.036, 0.006, mats.woodDark, 0, 0, 0, { cast: false, receive: true });
+  const artCanvas = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 1.03), artMat);
+  artCanvas.position.set(0, 0, 0.02);
+  artFrame.add(artCanvas);
+  uf.add(artFrame);
+
+  // Clean leaning floor mirror on East wall beside stair-down door (dark bronze frame + real reflective glass)
+  const mirrorAnchor = new THREE.Group();
+  mirrorAnchor.name = 'anchor_fullLengthMirror';
+  mirrorAnchor.position.set(2.86, ufY + 0.02, -3.55);
+  mirrorAnchor.rotation.y = -Math.PI * 0.62;
+  const mirrorGroup = new THREE.Group();
+  mirrorGroup.rotation.x = -0.11;
+  addRounded(mirrorGroup, 0.56, 1.68, 0.036, 0.008, mats.bronzeFrame, 0, 0.84, 0, { cast: true, receive: true });
+  const realMirrorMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcfd7de,
+    metalness: 0.96,
+    roughness: 0.03,
+    reflectivity: 1.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 1.85,
+  });
+  extraPlateMats.push(realMirrorMat);
+  const mirrorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.49, 1.61), realMirrorMat);
+  mirrorPane.position.set(0, 0.84, 0.021);
+  mirrorGroup.add(mirrorPane);
+  mirrorAnchor.add(mirrorGroup);
+  uf.add(mirrorAnchor);
+
   // Swappable anchors for two distinct potted indoor plants (monstera SW, corner monstera SE)
   const plantMonsteraAnchor = new THREE.Group();
   plantMonsteraAnchor.name = 'anchor_plantMonstera';
@@ -561,8 +713,13 @@ export function buildInterior(mats) {
       floorLamp: floorLampAnchor,
       plantMonstera: plantMonsteraAnchor,
       plantFiddle: plantFiddleAnchor,
+      fullLengthMirror: mirrorAnchor,
     },
     dispose() {
+      oakMaps.forEach((t) => t.dispose());
+      artTex.dispose();
+      artMat.dispose();
+      extraPlateMats.forEach((m) => m.dispose());
       feltMat.dispose();
       oakFloorMat.dispose();
       marbleMat.dispose();

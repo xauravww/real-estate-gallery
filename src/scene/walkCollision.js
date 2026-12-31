@@ -273,6 +273,7 @@ export const SOLID_BOXES = [
   { minX: -2.2, maxX: 1.7, minZ: -7.02, maxZ: -6.36, minY: 3.98, maxY: 4.85 },
   { minX: 1.98, maxX: 2.12, minZ: -3.55, maxZ: -2.1, minY: 3.98, maxY: 7.2 },
   { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
+  { minX: 2.58, maxX: 3.22, minZ: -3.88, maxZ: -3.22, minY: 3.98, maxY: 5.75 },
 
   // Rooftop stairwell glass guardrail blockers (East exit x=1.92 stays open)
   {

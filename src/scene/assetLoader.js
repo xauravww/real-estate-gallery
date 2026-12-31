@@ -28,7 +28,7 @@ export function createAssetLoader(renderer) {
   const loadedMaterials = new Set();
   const mixers = [];
 
-  function tuneMaterialAndShadows(root, envIntensity = 1.0) {
+  function tuneMaterialAndShadows(root, envIntensity = 1.0, mirrorGlass = false) {
     root.traverse((node) => {
       if (!node.isMesh) return;
       node.castShadow = true;
@@ -38,6 +38,14 @@ export function createAssetLoader(renderer) {
       list.forEach((mat) => {
         if (!mat) return;
         loadedMaterials.add(mat);
+        if (mirrorGlass && /mirror|glass|reflect|crystal/i.test(`${node.name} ${mat.name}`)) {
+          mat.color.setHex(0xd4dce2);
+          mat.metalness = 0.96;
+          mat.roughness = 0.04;
+          mat.envMapIntensity = 2.0;
+          mat.needsUpdate = true;
+          return;
+        }
         if ('envMapIntensity' in mat) {
           mat.envMapIntensity = envIntensity;
         }
@@ -120,7 +128,7 @@ export function createAssetLoader(renderer) {
         try {
           const gltf = await gltfLoader.loadAsync(cfg.url);
           const baseRoot = gltf.scene;
-          tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0);
+          tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0, Boolean(cfg.mirrorGlass));
           if (cfg.emissiveIntensity !== undefined) {
             baseRoot.traverse((node) => {
               if (!node.isMesh) return;
