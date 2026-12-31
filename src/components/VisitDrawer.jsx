@@ -110,15 +110,7 @@ export function VisitDrawer({ open, propertyName, onClose, returnFocusRef }) {
 
         {submitted ? (
           <div className="drawer-confirm">
-            <p className="confirm-title">Visit request saved</p>
-            <p className="confirm-copy">
-              Thank you, {submitted.name}. Your preferred window ({submitted.slot}) is saved with{' '}
-              {submitted.contact}.
-            </p>
-            <p className="confirm-note">
-              Saved locally in this browser — connect a backend or CRM endpoint when ready for live
-              callbacks.
-            </p>
+            <p className="confirm-title">Query submitted</p>
             <div className="drawer-actions">
               <button type="button" className="submit-btn" onClick={onClose}>
                 Back to 3D view

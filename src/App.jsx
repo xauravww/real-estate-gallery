@@ -5,6 +5,7 @@ import { PropertyHeader } from './components/PropertyHeader.jsx';
 import { ControlsDock } from './components/ControlsDock.jsx';
 import { VisitDrawer } from './components/VisitDrawer.jsx';
 import { VirtualJoystick } from './components/VirtualJoystick.jsx';
+import { SceneLoader } from './components/SceneLoader.jsx';
 
 export default function App() {
   const [activeView, setActiveView] = useState('exterior');
@@ -20,6 +21,7 @@ export default function App() {
   const [walkZone, setWalkZone] = useState('exterior');
   const [activePortal, setActivePortal] = useState(null);
   const [walkCommand, setWalkCommand] = useState(null);
+  const [loadPhase, setLoadPhase] = useState('loading');
   const bookBtnRef = useRef(null);
   const cmdSeqRef = useRef(0);
   const nextSeq = () => {
@@ -89,6 +91,13 @@ export default function App() {
     setWalkCommand({ type: 'sprint', active, seq: nextSeq() });
   }, []);
 
+  const loaderStatus =
+    loadPhase === 'ready'
+      ? 'Ready'
+      : loadPhase === 'hydrating'
+        ? 'Finishing details…'
+        : 'Preparing architectural model…';
+
   return (
     <main className="app-shell">
       <VillaCanvas
@@ -99,6 +108,13 @@ export default function App() {
         walkCommand={walkCommand}
         onPortalChange={setActivePortal}
         onExitWalk={handleExitWalk}
+        onLoadPhase={setLoadPhase}
+      />
+
+      <SceneLoader
+        property={PROPERTY}
+        ready={loadPhase === 'ready'}
+        statusText={loaderStatus}
       />
 
       <div className="hud-layer">

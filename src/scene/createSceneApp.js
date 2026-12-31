@@ -13,7 +13,7 @@ import { buildEnvironment } from './buildEnvironment.js';
 
 export function createSceneApp(
   canvas,
-  { initialView = 'exterior', initialPreset = 'golden', onPortalChange, onExitWalk } = {}
+  { initialView = 'exterior', initialPreset = 'golden', onPortalChange, onExitWalk, onFirstFrame } = {}
 ) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -156,6 +156,7 @@ export function createSceneApp(
 
   const timer = new THREE.Timer();
   timer.connect(document);
+  let reportedFirstFrame = false;
 
   renderer.setAnimationLoop(() => {
     timer.update();
@@ -172,6 +173,11 @@ export function createSceneApp(
       cameraRig.update(dt);
     }
     renderer.render(scene, camera);
+
+    if (!reportedFirstFrame) {
+      reportedFirstFrame = true;
+      onFirstFrame?.();
+    }
   });
 
   window.__auraVilla = {
@@ -189,6 +195,7 @@ export function createSceneApp(
   };
 
   return {
+    assetPromise,
     setViewpoint,
     setLightingPreset,
     setWalkMode,

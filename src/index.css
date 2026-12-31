@@ -23,7 +23,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #141210;
+  background: radial-gradient(circle at 65% 28%, #3c3125 0%, #211c17 52%, #15120f 100%);
   color: var(--text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -86,6 +86,133 @@ body,
 .fallback-sub {
   font-size: 0.9rem;
   color: var(--text-muted);
+}
+
+/* Editorial Startup Loader with Instant Blur-Up Hero Poster */
+.scene-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    linear-gradient(160deg, rgba(22, 18, 14, 0.58) 0%, rgba(16, 13, 10, 0.72) 100%),
+    url('/poster.jpg') center / cover no-repeat,
+    #1b1611;
+  transition: opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.58s ease;
+}
+
+.scene-loader::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.scene-loader.exiting {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loader-card {
+  position: relative;
+  z-index: 1;
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 26px;
+  border-radius: 18px;
+  background: rgba(18, 16, 13, 0.56);
+  border: 1px solid rgba(244, 236, 222, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+  transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.scene-loader.exiting .loader-card {
+  transform: translateY(-8px) scale(0.985);
+}
+
+.loader-eyebrow {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.loader-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.15rem, 6vw, 3rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  color: var(--text-primary);
+}
+
+.loader-location {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.loader-track {
+  position: relative;
+  width: min(220px, 72%);
+  height: 2px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: rgba(244, 236, 222, 0.16);
+  overflow: hidden;
+}
+
+.loader-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(200, 164, 111, 0.4), #e2c596, rgba(200, 164, 111, 0.4));
+  animation: loader-sweep 1.25s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.loader-bar.complete {
+  width: 100%;
+  animation: none;
+  background: var(--accent);
+  transition: width 0.28s ease;
+}
+
+.loader-status {
+  margin-top: 4px;
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
+  color: rgba(247, 243, 236, 0.62);
+}
+
+@keyframes loader-sweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(240%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-loader,
+  .loader-card,
+  .loader-bar.complete {
+    transition-duration: 0.01ms;
+  }
+
+  .loader-bar {
+    width: 65%;
+    animation: none;
+  }
 }
 
 /* Non-Blocking Safe-Area HUD Layer */
