@@ -472,8 +472,24 @@ export function buildInterior(mats) {
   addBox(slatWall, swW + 0.04, 0.08, 0.08, mats.bronzeFrame, swCx, ufY + 0.06, -7.02, { cast: false, receive: true });
   uf.add(slatWall);
 
-  // Upper-floor south privacy fin (keeps the NE glass lift bank open to the master bedroom)
-  addBox(uf, 0.14, ufH - 0.16, 1.45, mats.stuccoWarm, 2.05, ufY + (ufH - 0.16) * 0.5, -2.82);
+  // Architectural east privacy partition wall beside the hanging stair (grounded floor-to-ceiling
+  // with matte-bronze steel channel trim + baseboard; stopped short of south glass curtain to avoid flicker)
+  const finGroup = new THREE.Group();
+  finGroup.name = 'EastPrivacyPartition';
+  const finX = 2.05;
+  const finZ = -2.88;
+  const finD = 1.32;
+  const finTop = ufY + ufH - 0.185;
+  const finBot = ufY + 0.02;
+  const finH = finTop - finBot;
+  const finMidY = finBot + finH * 0.5;
+  addBox(finGroup, 0.14, finH, finD, mats.interiorWall, finX, finMidY, finZ);
+  // Matte-bronze floor baseboard shoe, ceiling head channel & vertical steel edge trims
+  addBox(finGroup, 0.175, 0.095, finD + 0.03, mats.bronzeFrame, finX, finBot + 0.0475, finZ, { cast: false, receive: true });
+  addBox(finGroup, 0.17, 0.045, finD + 0.03, mats.bronzeFrame, finX, finTop - 0.0225, finZ, { cast: false, receive: true });
+  addBox(finGroup, 0.165, finH, 0.032, mats.bronzeFrame, finX, finMidY, finZ - finD * 0.5, { cast: false, receive: true });
+  addBox(finGroup, 0.165, finH, 0.032, mats.bronzeFrame, finX, finMidY, finZ + finD * 0.5, { cast: false, receive: true });
+  uf.add(finGroup);
 
   // Swappable anchor for `bedroom_rug.glb`
   const bedroomRugAnchor = new THREE.Group();
@@ -561,10 +577,10 @@ export function buildInterior(mats) {
   });
   uf.add(wardrobeAnchor);
 
-  // Swappable anchor for `reading_chair.glb` (tufted leather lounge chair + ottoman)
+  // Balcony lounge anchors (moved out of the Master stair landing so descending the stairs is 100% clear)
   const readingChairAnchor = new THREE.Group();
   readingChairAnchor.name = 'anchor_readingChair';
-  readingChairAnchor.position.set(-2.38, ufY + 0.02, -2.68);
+  readingChairAnchor.position.set(1.35, ufY + 0.005, 0.25);
   addRounded(readingChairAnchor, 0.76, 0.34, 0.74, 0.06, mats.fabricLinen, 0, 0.28, 0);
   addRounded(readingChairAnchor, 0.76, 0.4, 0.16, 0.05, mats.fabricLinen, 0, 0.56, -0.32);
   addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, -0.26);
@@ -573,19 +589,19 @@ export function buildInterior(mats) {
   addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
   uf.add(readingChairAnchor);
 
-  // Swappable anchor for `side_table.glb` beside the reading lounge chair
+  // Round oak side table beside the balcony lounge chair
   const sideTableAnchor = new THREE.Group();
   sideTableAnchor.name = 'anchor_sideTable';
-  sideTableAnchor.position.set(-3.08, ufY + 0.02, -2.36);
+  sideTableAnchor.position.set(2.32, ufY + 0.005, -0.15);
   uf.add(sideTableAnchor);
 
-  // Swappable anchor for `floor_lamp.glb` in the reading corner + soft warm light pool
+  // Drum tripod floor lamp completing the evening balcony lounge corner
   const floorLampAnchor = new THREE.Group();
   floorLampAnchor.name = 'anchor_floorLamp';
-  floorLampAnchor.position.set(-3.62, ufY + 0.02, -2.92);
+  floorLampAnchor.position.set(2.75, ufY + 0.005, -0.82);
   uf.add(floorLampAnchor);
-  const readingGlow = new THREE.PointLight(0xffcb8c, 0.55, 3.2, 2);
-  readingGlow.position.set(-3.62, ufY + 1.48, -2.92);
+  const readingGlow = new THREE.PointLight(0xffcb8c, 0.55, 3.6, 2);
+  readingGlow.position.set(2.75, ufY + 1.48, -0.82);
   uf.add(readingGlow);
 
   // Swappable anchor for `ceiling_linear_lamp.glb` (aligned flush to ceiling bottom y = 7.04)
@@ -595,10 +611,10 @@ export function buildInterior(mats) {
   addBox(ceilingLampAnchor, 2.2, 0.05, 0.14, mats.interiorCeilingGlow, 0, -0.025, 0, { cast: false, receive: false });
   uf.add(ceilingLampAnchor);
 
-  // Closed architectural stair-down gate flush against East wall opening (solid leaf + mullions + handle)
+  // Closed architectural stair-down gate flush against East wall paneling (solid leaf + mullions + handle)
   const stairDownGate = new THREE.Group();
   stairDownGate.name = 'MasterStairDownGate';
-  stairDownGate.position.set(3.26, ufY, -4.65);
+  stairDownGate.position.set(3.225, ufY, -4.65);
   stairDownGate.rotation.y = Math.PI * 0.5;
   addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, -0.58, 1.17, 0);
   addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, 0.58, 1.17, 0);
@@ -616,20 +632,20 @@ export function buildInterior(mats) {
   addBox(stairDownGate, 0.06, 0.24, 0.11, mats.brass, -0.44, 1.02, 0.075, { cast: false, receive: false });
   uf.add(stairDownGate);
 
-  // Full-perimeter matte-bronze baseboards + framed minimalist art + MEP micro-details
-  addBox(uf, 0.025, 0.09, 4.95, mats.bronzeFrame, 3.255, ufY + 0.065, -4.55, { cast: false, receive: true });
-  addBox(uf, 0.025, 0.09, 2.75, mats.bronzeFrame, -4.02, ufY + 0.065, -5.58, { cast: false, receive: true });
-  addBox(uf, 0.025, 0.09, 1.15, mats.bronzeFrame, -4.02, ufY + 0.065, -2.62, { cast: false, receive: true });
+  // Full-perimeter matte-bronze baseboards (spaced cleanly in front of plaster walls -> zero Z-fighting)
+  addBox(uf, 0.024, 0.09, 3.74, mats.bronzeFrame, 3.225, ufY + 0.065, -4.0, { cast: false, receive: true });
+  addBox(uf, 0.025, 0.09, 2.75, mats.bronzeFrame, -4.01, ufY + 0.065, -5.58, { cast: false, receive: true });
+  addBox(uf, 0.025, 0.09, 1.15, mats.bronzeFrame, -4.01, ufY + 0.065, -2.62, { cast: false, receive: true });
 
   // Nightstand dual switches & USB/AC power outlets flanking the fluted slat wall
-  extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.74, -7.056, 0, 'switch'));
-  extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.58, -7.056, 0, 'outlet'));
-  extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.74, -7.056, 0, 'switch'));
-  extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.58, -7.056, 0, 'outlet'));
-  // Doorway switches + smart climate thermostat beside glass lift
-  extraPlateMats.push(addWallPlate(uf, mats, -4.01, 5.2, -4.34, Math.PI * 0.5, 'switch'));
-  extraPlateMats.push(addWallPlate(uf, mats, 3.245, 5.2, -3.86, -Math.PI * 0.5, 'switch'));
-  extraPlateMats.push(addWallPlate(uf, mats, 3.245, 5.38, -5.56, -Math.PI * 0.5, 'thermostat'));
+  extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.74, -7.05, 0, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.58, -7.05, 0, 'outlet'));
+  extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.74, -7.05, 0, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.58, -7.05, 0, 'outlet'));
+  // Doorway switches + smart climate thermostat mounted cleanly on the East wall paneling
+  extraPlateMats.push(addWallPlate(uf, mats, -4.0, 5.2, -4.34, Math.PI * 0.5, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.2, -3.86, -Math.PI * 0.5, 'switch'));
+  extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.38, -5.56, -Math.PI * 0.5, 'thermostat'));
 
   // Flush ceiling linear AC supply/return diffuser grille + 4 recessed downlights
   const acGroup = new THREE.Group();
@@ -657,7 +673,57 @@ export function buildInterior(mats) {
   artFrame.add(artCanvas);
   uf.add(artFrame);
 
-  // Clean leaning floor mirror on East wall beside stair-down door (dark bronze frame + real reflective glass)
+  // Architectural east wall paneling (luxury recessed shadow-gap plaster molding + crown trim +
+  // slim brass inlay strips behind the thermostat, stair-down door, switch & leaning mirror).
+  // Strictly offset >= 1.5 cm forward of the structural stucco wall (x=3.27) and stopped at z=-2.14
+  // to guarantee zero Z-fighting against the south column & balcony corner.
+  const eastPanelGroup = new THREE.Group();
+  eastPanelGroup.name = 'EastWallArchitecturalPaneling';
+  const eastPanelMat = new THREE.MeshStandardMaterial({
+    color: 0xe7ddd0,
+    map: mats.stucco.map,
+    normalMap: mats.stucco.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.86,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  extraPlateMats.push(eastPanelMat);
+  // Subtle recessed architectural backing plaster across the visible east wall (strictly below ceiling 7.04)
+  addBox(eastPanelGroup, 0.02, ufH - 0.22, 3.72, eastPanelMat, 3.245, ufY + 0.02 + (ufH - 0.22) * 0.5, -4.0, {
+    cast: false,
+    receive: true,
+  });
+  // Framed wainscoting panel boxes (front face at x=3.209 -> crisp 2.6 cm physical reveal)
+  [
+    { z: -3.48, w: 0.9, h: 2.08, y: ufY + 1.24 },
+    { z: -5.6, w: 0.56, h: 2.08, y: ufY + 1.24 },
+  ].forEach(({ z, w, h, y }) => {
+    addBox(eastPanelGroup, 0.026, h, w, eastPanelMat, 3.222, y, z, { cast: false, receive: true });
+    // Slim beveled molding border
+    addBox(eastPanelGroup, 0.032, 0.032, w + 0.04, mats.woodSlat, 3.214, y + h * 0.5, z, { cast: false, receive: true });
+    addBox(eastPanelGroup, 0.032, 0.032, w + 0.04, mats.woodSlat, 3.214, y - h * 0.5, z, { cast: false, receive: true });
+    addBox(eastPanelGroup, 0.032, h + 0.03, 0.032, mats.woodSlat, 3.214, y, z - w * 0.5, { cast: false, receive: true });
+    addBox(eastPanelGroup, 0.032, h + 0.03, 0.032, mats.woodSlat, 3.214, y, z + w * 0.5, { cast: false, receive: true });
+  });
+  // Vertical slim brass accent inlay between door & mirror + subtle ceiling crown cove strip
+  addBox(eastPanelGroup, 0.016, ufH - 0.28, 0.016, mats.brass, 3.228, ufY + (ufH - 0.2) * 0.5, -3.99, {
+    cast: false,
+    receive: false,
+  });
+  addBox(eastPanelGroup, 0.045, 0.055, 3.74, mats.bronzeFrame, 3.215, ufY + ufH - 0.205, -4.0, {
+    cast: false,
+    receive: true,
+  });
+  addBox(eastPanelGroup, 0.02, 0.02, 3.68, mats.soffitGlow, 3.208, ufY + ufH - 0.242, -4.0, {
+    cast: false,
+    receive: false,
+  });
+  uf.add(eastPanelGroup);
+
+  // Clean minimalist leaning floor mirror on East wall beside stair-down door (cloth removed)
   const mirrorAnchor = new THREE.Group();
   mirrorAnchor.name = 'anchor_fullLengthMirror';
   mirrorAnchor.position.set(2.86, ufY + 0.02, -3.55);
@@ -681,10 +747,10 @@ export function buildInterior(mats) {
   mirrorAnchor.add(mirrorGroup);
   uf.add(mirrorAnchor);
 
-  // Swappable anchors for two distinct potted indoor plants (monstera SW, corner monstera SE)
+  // Swappable anchors for two distinct potted indoor plants (monstera tucked neatly in SW corner clear of stairs)
   const plantMonsteraAnchor = new THREE.Group();
   plantMonsteraAnchor.name = 'anchor_plantMonstera';
-  plantMonsteraAnchor.position.set(-3.64, ufY + 0.02, -2.32);
+  plantMonsteraAnchor.position.set(-3.72, ufY + 0.02, -2.35);
   addIndoorPlant(plantMonsteraAnchor, mats, 0, 0, 0, 0.74);
   uf.add(plantMonsteraAnchor);
 

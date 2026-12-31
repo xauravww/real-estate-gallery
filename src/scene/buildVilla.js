@@ -62,7 +62,7 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
     const curH = height - frameT * 2 - 0.04;
     const panelW = 0.78;
     // Matte-bronze ceiling curtain track spanning the full glass wall
-    addBox(group, innerW - 0.04, 0.032, 0.042, mats.bronzeFrame, 0, curH * 0.5 + 0.016, -0.17, {
+    addBox(group, innerW - 0.04, 0.032, 0.042, mats.bronzeFrame, 0, curH * 0.5 + 0.016, -0.11, {
       cast: false,
       receive: false,
     });
@@ -86,7 +86,7 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mats.sheerCurtain);
       const baseX = side * (innerW * 0.5 - panelW * 0.5 - 0.06);
-      mesh.position.set(baseX, -0.01, -0.17);
+      mesh.position.set(baseX, -0.01, -0.11);
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -277,17 +277,19 @@ export function buildVilla(mats) {
   const ufH = 3.24;
   const ufMid = ufY + ufH * 0.5;
 
+  // Butt-jointed upper walls & ceiling slabs so zero coplanar faces overlap near the East wall / balcony corner
   addBox(villa, 7.86, ufH, 0.34, mats.stucco, -0.32, ufMid, -7.25);
-  addBox(villa, 0.34, ufH, 5.6, mats.stucco, 3.44, ufMid, -4.6);
-  addBox(villa, 7.74, 0.38, 0.4, mats.stucco, -0.27, ufY + ufH - 0.19, -1.9);
+  addBox(villa, 0.34, ufH, 4.98, mats.stucco, 3.44, ufMid, -4.59);
+  // South header beam stops cleanly at the SE corner pillar's west face (x = 2.74) — zero Z-fighting
+  addBox(villa, 6.88, 0.38, 0.4, mats.stucco, -0.7, ufY + ufH - 0.19, -1.9);
   addRounded(villa, 0.88, ufH, 0.4, 0.025, mats.stuccoWarm, 3.18, ufMid, -1.9);
-  // Ceiling split around the Master -> Rooftop hanging stair opening
+  // Ceiling split around the Master -> Rooftop hanging stair opening, strictly inside inner wall faces
   const ceilY = ufY + ufH - 0.12;
   const open = ROOF_STAIR.opening;
-  addBox(villa, open.minX - -4.14, 0.12, 5.2, mats.interiorWall, (-4.14 + open.minX) * 0.5, ceilY, -4.55, { cast: false, receive: false });
-  addBox(villa, 3.3 - open.maxX, 0.12, 5.2, mats.interiorWall, (open.maxX + 3.3) * 0.5, ceilY, -4.55, { cast: false, receive: false });
-  addBox(villa, open.maxX - open.minX, 0.12, open.minZ - -7.15, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (-7.15 + open.minZ) * 0.5, { cast: false, receive: false });
-  addBox(villa, open.maxX - open.minX, 0.12, -1.95 - open.maxZ, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (open.maxZ + -1.95) * 0.5, { cast: false, receive: false });
+  addBox(villa, open.minX - -4.14, 0.12, 4.94, mats.interiorWall, (-4.14 + open.minX) * 0.5, ceilY, -4.6, { cast: false, receive: false });
+  addBox(villa, 3.26 - open.maxX, 0.12, 4.94, mats.interiorWall, (open.maxX + 3.26) * 0.5, ceilY, -4.6, { cast: false, receive: false });
+  addBox(villa, open.maxX - open.minX, 0.12, open.minZ - -7.07, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (-7.07 + open.minZ) * 0.5, { cast: false, receive: false });
+  addBox(villa, open.maxX - open.minX, 0.12, -2.13 - open.maxZ, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (open.maxZ + -2.13) * 0.5, { cast: false, receive: false });
 
   addGlassWall(villa, {
     x: -0.7,

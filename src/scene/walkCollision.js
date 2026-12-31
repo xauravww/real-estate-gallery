@@ -275,6 +275,12 @@ export const SOLID_BOXES = [
   { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
   { minX: 2.58, maxX: 3.22, minZ: -3.88, maxZ: -3.22, minY: 3.98, maxY: 5.75 },
 
+  // Master -> Rooftop hanging stair side guardrails & floor-level under-stair blocker.
+  // Keeps the West entrance (x < -1.16) open and stops blocking once feet climb onto treads (y > 4.15).
+  { minX: -1.18, maxX: 1.96, minZ: -3.48, maxZ: -3.4, minY: 3.98, maxY: 7.6 },
+  { minX: -1.18, maxX: 1.96, minZ: -2.28, maxZ: -2.2, minY: 3.98, maxY: 7.6 },
+  { minX: -0.45, maxX: 1.96, minZ: -3.38, maxZ: -2.3, minY: 3.98, maxY: 4.24 },
+
   // Rooftop stairwell glass guardrail blockers (East exit x=1.92 stays open)
   {
     minX: ROOF_STAIR.opening.minX - 0.06,
@@ -305,7 +311,7 @@ export const SOLID_BOXES = [
   { minX: 10.6, maxX: 12.6, minZ: -0.6, maxZ: 1.4, minY: 0, maxY: 5.5 },
   { minX: 10.5, maxX: 12.5, minZ: -8.8, maxZ: -6.8, minY: 0, maxY: 5.5 },
   { minX: -12.6, maxX: -10.6, minZ: -9.5, maxZ: -7.5, minY: 0, maxY: 5.5 },
-  { minX: 1.8, maxX: 3.8, minZ: -10.2, maxZ: -8.2, minY: 0, maxY: 5.5 },
+  { minX: 7.6, maxX: 9.6, minZ: -10.6, maxZ: -8.6, minY: 0, maxY: 5.5 },
   { minX: 10.6, maxX: 12.6, minZ: 9.6, maxZ: 11.6, minY: 0, maxY: 5.5 },
 
   // Outdoor hedges collision blockers
@@ -314,11 +320,9 @@ export const SOLID_BOXES = [
   { minX: 12.5, maxX: 13.5, minZ: -6.1, maxZ: -0.7, minY: 0, maxY: 1.6 },
   { minX: -2.7, maxX: 2.8, minZ: 8.35, maxZ: 9.35, minY: 0, maxY: 1.4 },
 
-  // Indoor potted plants collision blockers
+  // Indoor potted plants collision blockers (upper suite plants use exact dynamic GLB colliders)
   { minX: -5.95, maxX: -4.95, minZ: -2.25, maxZ: -1.25, minY: 0.28, maxY: 2.4 },
   { minX: -0.5, maxX: 0.5, minZ: -7.2, maxZ: -6.1, minY: 0.28, maxY: 2.4 },
-  { minX: -4.15, maxX: -3.15, minZ: -2.88, maxZ: -1.88, minY: 3.98, maxY: 6.0 },
-  { minX: 2.35, maxX: 3.35, minZ: -3.0, maxZ: -2.0, minY: 3.98, maxY: 6.0 },
 ];
 
 export function sampleFloorY(x, z, currentY) {

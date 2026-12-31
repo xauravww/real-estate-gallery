@@ -17,10 +17,10 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   controls.rotateSpeed = initialViewpoint.zone === 'interior' ? 0.42 : 0.55;
   controls.zoomSpeed = 0.72;
   controls.panSpeed = 0.5;
-  controls.minDistance = initialViewpoint.zone === 'interior' ? 1.2 : 7.5;
+  controls.minDistance = initialViewpoint.minDistance ?? (initialViewpoint.zone === 'interior' ? 2.0 : 7.5);
   controls.maxDistance = initialViewpoint.zone === 'interior' ? 6.8 : 31.0;
   controls.minPolarAngle = 0.14;
-  controls.maxPolarAngle = initialViewpoint.zone === 'interior' ? Math.PI * 0.62 : Math.PI * 0.47;
+  controls.maxPolarAngle = initialViewpoint.zone === 'interior' ? Math.PI * 0.48 : Math.PI * 0.47;
   controls.enablePan = initialViewpoint.zone !== 'interior';
   controls.target.set(...initialViewpoint.target);
   controls.update();
@@ -53,7 +53,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, activeBounds.minX, activeBounds.maxX);
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, activeBounds.minY, activeBounds.maxY);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, activeBounds.minZ, activeBounds.maxZ);
-      resolveCameraCollision(camera.position, 0.28);
+      resolveCameraCollision(camera.position, 0.48);
       // Re-clamp to room walls after furniture push-out so camera never pops outside a wall
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, activeBounds.minX, activeBounds.maxX);
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, activeBounds.minY, activeBounds.maxY);
@@ -66,7 +66,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, EXTERIOR_CAM_BOUNDS.minX, EXTERIOR_CAM_BOUNDS.maxX);
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, EXTERIOR_CAM_BOUNDS.minY, EXTERIOR_CAM_BOUNDS.maxY);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, EXTERIOR_CAM_BOUNDS.minZ, EXTERIOR_CAM_BOUNDS.maxZ);
-      resolveCameraCollision(camera.position, 0.28);
+      resolveCameraCollision(camera.position, 0.42);
     }
   }
 
@@ -78,9 +78,9 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     desiredFov = viewpoint.fov ?? 44;
 
     const isInterior = activeZone === 'interior';
-    controls.minDistance = isInterior ? 1.2 : 7.5;
+    controls.minDistance = viewpoint.minDistance ?? (isInterior ? 2.0 : 7.5);
     controls.maxDistance = isInterior ? 6.8 : 31.0;
-    controls.maxPolarAngle = isInterior ? Math.PI * 0.62 : Math.PI * 0.47;
+    controls.maxPolarAngle = isInterior ? Math.PI * 0.48 : Math.PI * 0.47;
     controls.rotateSpeed = isInterior ? 0.42 : 0.55;
     controls.enablePan = !isInterior;
 
@@ -118,6 +118,9 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     controls.update();
     if (!transitioning) {
       clampToConstraints();
+    } else {
+      // Never allow even preset transitions to clip inside the bed or furniture
+      resolveCameraCollision(camera.position, 0.48);
     }
   }
 
