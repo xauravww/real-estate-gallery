@@ -54,6 +54,7 @@ export const VIEWPOINTS = [
     fov: 58,
     position: [4.35, 1.92, -1.78],
     target: [-1.1, 1.38, -4.85],
+    bounds: { minX: -5.45, maxX: 4.75, minY: 0.95, maxY: 3.12, minZ: -6.78, maxZ: -1.55 },
   },
   {
     id: 'bedroom',
@@ -62,6 +63,7 @@ export const VIEWPOINTS = [
     fov: 58,
     position: [2.42, 5.52, -2.48],
     target: [-0.75, 4.95, -5.8],
+    bounds: { minX: -3.45, maxX: 2.95, minY: 4.65, maxY: 6.72, minZ: -6.65, maxZ: -2.35 },
   },
 ];
 

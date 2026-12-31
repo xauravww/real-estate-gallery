@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // Smooth damped OrbitControls + frame-rate-independent preset & FOV transitions.
-// Dynamically widens zoom/polar limits when inspecting interior rooms vs exterior plot.
+// Enforces hard spatial bounds:
+// - Exterior: camera & target stay strictly above ground (no dipping beneath house/lawn).
+// - Interior: camera & target are clamped inside the active room's AABB walls/floor/ceiling.
 export function createCameraRig(camera, domElement, initialViewpoint) {
   camera.fov = initialViewpoint.fov ?? 44;
   camera.position.set(...initialViewpoint.position);
@@ -14,32 +16,59 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   controls.rotateSpeed = initialViewpoint.zone === 'interior' ? 0.42 : 0.55;
   controls.zoomSpeed = 0.72;
   controls.panSpeed = 0.5;
-  controls.minDistance = initialViewpoint.zone === 'interior' ? 1.6 : 8.5;
-  controls.maxDistance = 48.0;
+  controls.minDistance = initialViewpoint.zone === 'interior' ? 1.2 : 8.5;
+  controls.maxDistance = initialViewpoint.zone === 'interior' ? 6.8 : 48.0;
   controls.minPolarAngle = 0.14;
-  controls.maxPolarAngle = initialViewpoint.zone === 'interior' ? Math.PI * 0.6 : Math.PI * 0.482;
+  controls.maxPolarAngle = initialViewpoint.zone === 'interior' ? Math.PI * 0.62 : Math.PI * 0.47;
+  controls.enablePan = initialViewpoint.zone !== 'interior';
   controls.target.set(...initialViewpoint.target);
   controls.update();
 
+  let activeZone = initialViewpoint.zone || 'exterior';
+  let activeBounds = initialViewpoint.bounds || null;
   let transitioning = false;
   let desiredFov = initialViewpoint.fov ?? 44;
   const desiredPos = new THREE.Vector3(...initialViewpoint.position);
   const desiredTarget = new THREE.Vector3(...initialViewpoint.target);
+
+  const EXTERIOR_MIN_Y = 0.85;
+  const EXTERIOR_TARGET_MIN_Y = 0.4;
 
   const cancelTransition = () => {
     transitioning = false;
   };
   controls.addEventListener('start', cancelTransition);
 
+  function clampToConstraints() {
+    if (activeZone === 'interior' && activeBounds) {
+      // Keep both camera and look target strictly inside the room walls, floor & ceiling
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, activeBounds.minX + 0.35, activeBounds.maxX - 0.35);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, activeBounds.minY, activeBounds.maxY - 0.25);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, activeBounds.minZ + 0.35, activeBounds.maxZ - 0.35);
+
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, activeBounds.minX, activeBounds.maxX);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, activeBounds.minY, activeBounds.maxY);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, activeBounds.minZ, activeBounds.maxZ);
+    } else {
+      // Exterior: never go beneath the ground or house base
+      controls.target.y = Math.max(EXTERIOR_TARGET_MIN_Y, controls.target.y);
+      camera.position.y = Math.max(EXTERIOR_MIN_Y, camera.position.y);
+    }
+  }
+
   function goToViewpoint(viewpoint, instant = false) {
+    activeZone = viewpoint.zone || 'exterior';
+    activeBounds = viewpoint.bounds || null;
     desiredPos.set(...viewpoint.position);
     desiredTarget.set(...viewpoint.target);
     desiredFov = viewpoint.fov ?? 44;
 
-    const isInterior = viewpoint.zone === 'interior';
-    controls.minDistance = isInterior ? 1.6 : 8.5;
-    controls.maxPolarAngle = isInterior ? Math.PI * 0.6 : Math.PI * 0.482;
+    const isInterior = activeZone === 'interior';
+    controls.minDistance = isInterior ? 1.2 : 8.5;
+    controls.maxDistance = isInterior ? 6.8 : 48.0;
+    controls.maxPolarAngle = isInterior ? Math.PI * 0.62 : Math.PI * 0.47;
     controls.rotateSpeed = isInterior ? 0.42 : 0.55;
+    controls.enablePan = !isInterior;
 
     if (instant) {
       transitioning = false;
@@ -47,6 +76,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       camera.updateProjectionMatrix();
       camera.position.copy(desiredPos);
       controls.target.copy(desiredTarget);
+      clampToConstraints();
       controls.update();
     } else {
       transitioning = true;
@@ -72,6 +102,9 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       }
     }
     controls.update();
+    if (!transitioning) {
+      clampToConstraints();
+    }
   }
 
   function dispose() {
