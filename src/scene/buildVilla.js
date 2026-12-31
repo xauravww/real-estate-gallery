@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildInterior } from './buildInterior.js';
+import { buildBathroom } from './buildBathroom.js';
 import { ROOF_STAIR } from './walkCollision.js';
 
 function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } = {}) {
@@ -330,12 +331,73 @@ export function buildVilla(mats) {
   addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -5.525);
   addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -1.875);
   addBox(slatBox, sbT, sbH - 2.2, 0.9, mats.woodDark, sbX1 - sbT / 2, ufY + 2.2 + (sbH - 2.2) / 2, -3.7);
-  // Door frame, open leaf & brass pull
-  addBox(slatBox, sbT + 0.04, 2.2, 0.07, mats.bronzeFrame, sbX1 - sbT / 2, ufY + 1.1, -4.15);
-  addBox(slatBox, sbT + 0.04, 2.2, 0.07, mats.bronzeFrame, sbX1 - sbT / 2, ufY + 1.1, -3.25);
-  addBox(slatBox, sbT + 0.04, 0.08, 0.97, mats.bronzeFrame, sbX1 - sbT / 2, ufY + 2.2, -3.7);
-  addBox(slatBox, 0.88, 2.12, 0.045, mats.woodDark, -4.8, ufY + 1.06, -4.17);
-  addBox(slatBox, 0.05, 0.3, 0.09, mats.brass, -5.16, ufY + 1.05, -4.14, { cast: false, receive: false });
+  // Real architectural en-suite bathroom door frame, architraves, hinges, inner/outer lever handles & privacy lock
+  const bathDoor = new THREE.Group();
+  bathDoor.name = 'EnSuiteBathroomDoor';
+  const djX = sbX1 - sbT / 2; // -4.25 center of shared wall
+  // Wrap casing strictly proud of BOTH bedroom wood wall (-4.14) and bathroom tile lining (-4.39)
+  // and butt-joint side jambs cleanly beneath the header -> zero coplanar Z-fighting anywhere
+  const casingW = sbT + 0.09; // x = -4.405..-4.095 (1.5 cm proud of tile, 4.5 cm proud of wood)
+  addBox(bathDoor, casingW, 2.165, 0.068, mats.bronzeFrame, djX, ufY + 1.0825, -4.15);
+  addBox(bathDoor, casingW, 2.165, 0.068, mats.bronzeFrame, djX, ufY + 1.0825, -3.25);
+  addBox(bathDoor, casingW, 0.07, 0.968, mats.bronzeFrame, djX, ufY + 2.2, -3.7);
+  // Subtle recessed brass strike plate on the latch jamb (z = -3.288)
+  addBox(bathDoor, 0.04, 0.14, 0.01, mats.brass, djX, ufY + 1.04, -3.288, { cast: false, receive: false });
+
+  // Open walnut door leaf (hinged at north jamb, swung cleanly inward into the bathroom so walkway stays open)
+  const leafX = -4.8;
+  const leafZ = -4.19;
+  addRounded(bathDoor, 0.84, 2.13, 0.048, 0.005, mats.woodDark, leafX, ufY + 1.08, leafZ, { cast: true, receive: true });
+  // Vertical slim matte-bronze decorative door inlay lines on both faces
+  [-0.025, 0.025].forEach((fz) => {
+    addBox(bathDoor, 0.012, 1.92, 0.006, mats.bronzeFrame, leafX + 0.28, ufY + 1.08, leafZ + fz, { cast: false, receive: false });
+    addBox(bathDoor, 0.012, 1.92, 0.006, mats.bronzeFrame, leafX - 0.14, ufY + 1.08, leafZ + fz, { cast: false, receive: false });
+  });
+  // 3 brushed-brass butt hinges connecting door leaf to north jamb
+  [0.32, 1.08, 1.84].forEach((hy) => {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.088, 10), mats.brass);
+    hinge.position.set(-4.395, ufY + hy, -4.165);
+    bathDoor.add(hinge);
+  });
+  // Free-edge recessed brass mortise lock faceplate & latch bolt
+  addBox(bathDoor, 0.008, 0.2, 0.024, mats.brass, leafX - 0.422, ufY + 1.04, leafZ, { cast: false, receive: false });
+  addBox(bathDoor, 0.016, 0.028, 0.014, mats.brass, leafX - 0.43, ufY + 1.06, leafZ, { cast: false, receive: false });
+
+  // Outer (bedroom-facing +Z side) & inner (bathroom-facing -Z side) lever handles + privacy lock rosettes
+  const hX = leafX - 0.31; // near latch edge
+  const hY = ufY + 1.04;
+  const lockY = ufY + 0.94;
+  [1, -1].forEach((side) => {
+    const faceZ = leafZ + side * 0.026;
+    // Lever handle rosette + spindle neck + sleek horizontal brushed-brass lever bar
+    const esc = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.01, 14), mats.brass);
+    esc.rotation.x = Math.PI * 0.5;
+    esc.position.set(hX, hY, faceZ);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.042, 10), mats.brass);
+    neck.rotation.x = Math.PI * 0.5;
+    neck.position.set(hX, hY, faceZ + side * 0.022);
+    const lever = addRounded(bathDoor, 0.125, 0.02, 0.016, 0.005, mats.brass, hX + 0.052, hY, faceZ + side * 0.044, {
+      cast: false,
+      receive: false,
+    });
+    // Privacy lock escutcheon: inside (-1) has vertical thumb-turn knob; outside (+1) has emergency coin slot
+    const lockEsc = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.01, 14), mats.brass);
+    lockEsc.rotation.x = Math.PI * 0.5;
+    lockEsc.position.set(hX, lockY, faceZ);
+    bathDoor.add(esc, neck, lever, lockEsc);
+    if (side < 0) {
+      // Inner privacy deadbolt thumb-turn bar
+      addBox(bathDoor, 0.012, 0.036, 0.02, mats.bronzeFrame, hX, lockY, faceZ - 0.012, { cast: false, receive: false });
+    } else {
+      // Outer emergency coin-release slot (horizontal dark line)
+      addBox(bathDoor, 0.022, 0.006, 0.008, mats.bronzeFrame, hX, lockY, faceZ + 0.007, { cast: false, receive: false });
+    }
+  });
+  // Small matte-brass floor doorstop on the bathroom tile behind the open leaf
+  const dStop = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.042, 12), mats.brass);
+  dStop.position.set(-5.08, ufY + 0.041, -4.24);
+  bathDoor.add(dStop);
+  slatBox.add(bathDoor);
   // South glass window onto the balcony
   addGlassWall(slatBox, {
     x: -6.7,
@@ -536,44 +598,9 @@ export function buildVilla(mats) {
   const interior = buildInterior(mats);
   villa.add(interior.group);
 
-  // ---- 9. West Wing En-Suite Bath (real room inside the wood-slat box, door from master) ----
-  const westBath = new THREE.Group();
-  westBath.name = 'WestWingEnSuiteBath';
-  const bFloorY = ufY + 0.01;
-  // Tiled floor + doorway threshold
-  addBox(westBath, 4.57, 0.02, 5.96, mats.travertine, -6.645, bFloorY, -3.7, { cast: false, receive: true });
-  addBox(westBath, 0.24, 0.02, 0.9, mats.travertine, -4.25, bFloorY, -3.7, { cast: false, receive: true });
-  // Double vanity along the north wall
-  addRounded(westBath, 2.0, 0.78, 0.52, 0.03, mats.woodDark, -6.6, ufY + 0.39, -6.4);
-  addBox(westBath, 2.08, 0.06, 0.58, mats.travertine, -6.6, ufY + 0.81, -6.4);
-  [-7.05, -6.15].forEach((bx) => {
-    addBox(westBath, 0.42, 0.05, 0.3, mats.fabricLinen, bx, ufY + 0.845, -6.4, { cast: false, receive: false });
-    addBox(westBath, 0.03, 0.24, 0.03, mats.brass, bx, ufY + 0.96, -6.58, { cast: false, receive: false });
-    addBox(westBath, 0.12, 0.03, 0.03, mats.brass, bx, ufY + 1.07, -6.55, { cast: false, receive: false });
-  });
-  addBox(westBath, 2.0, 0.95, 0.02, mats.woodDark, -6.55, ufY + 1.65, -6.665, { cast: false, receive: false });
-  addBox(westBath, 1.94, 0.89, 0.02, mats.glass, -6.55, ufY + 1.65, -6.65, { cast: false, receive: false });
-  // Toilet in the north-west corner
-  addRounded(westBath, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -8.55, ufY + 0.21, -6.15);
-  addBox(westBath, 0.42, 0.36, 0.18, mats.fabricLinen, -8.55, ufY + 0.55, -6.56);
-  // Walk-in shower in the north-east corner (glass screen, open entry from south)
-  addBox(westBath, 1.19, 0.02, 1.38, mats.concreteDark, -4.955, ufY + 0.03, -5.99, { cast: false, receive: true });
-  addBox(westBath, 0.035, 2.05, 1.25, mats.balustradeGlass, -5.55, ufY + 1.045, -5.975, { cast: false, receive: false });
-  addBox(westBath, 0.035, 0.35, 0.035, mats.brass, -4.7, ufY + 2.05, -6.58, { cast: false, receive: false });
-  const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14), mats.brass);
-  showerHead.position.set(-4.7, ufY + 2.02, -6.45);
-  westBath.add(showerHead);
-  addBox(westBath, 0.28, 0.05, 0.08, mats.brass, -4.7, ufY + 1.12, -6.64, { cast: false, receive: false });
-  // Freestanding soaking tub by the south window + floor-mounted filler
-  addRounded(westBath, 1.7, 0.58, 0.8, 0.22, mats.fabricLinen, -6.7, ufY + 0.3, -1.8);
-  const tubWater = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.5), mats.balustradeGlass);
-  tubWater.rotation.x = -Math.PI * 0.5;
-  tubWater.position.set(-6.7, ufY + 0.575, -1.8);
-  westBath.add(tubWater);
-  addBox(westBath, 0.04, 0.72, 0.04, mats.brass, -5.95, ufY + 0.36, -2.05, { cast: false, receive: false });
-  addBox(westBath, 0.22, 0.04, 0.04, mats.brass, -6.04, ufY + 0.72, -2.05, { cast: false, receive: false });
-  addBox(westBath, 0.7, 0.02, 0.42, mats.fabricTaupe, -6.7, ufY + 0.03, -2.8, { cast: false, receive: true });
-  villa.add(westBath);
+  // ---- 9. West Wing En-Suite Bath (complete luxury spa finishing + swappable GLB anchors) ----
+  const bathroom = buildBathroom(mats);
+  villa.add(bathroom.group);
 
   // ---- 10. Ground-Floor Rear Powder Room (real hollow room with interior doorway) ----
   const gfPowderAnnex = new THREE.Group();
@@ -601,7 +628,10 @@ export function buildVilla(mats) {
 
   return {
     group: villa,
-    anchors: interior.anchors,
-    dispose: interior.dispose,
+    anchors: { ...interior.anchors, ...bathroom.anchors },
+    dispose() {
+      interior.dispose();
+      bathroom.dispose();
+    },
   };
 }

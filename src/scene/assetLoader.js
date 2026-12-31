@@ -57,14 +57,21 @@ export function createAssetLoader(renderer) {
     });
   }
 
-  function normalizeModel(root, { targetSize, fitAxis = 'y', rotationY = 0, offsetY = 0, alignTop = false, hideMaterialNames = null }) {
-    if (hideMaterialNames?.length) {
-      const hidden = new Set(hideMaterialNames.map((n) => n.toLowerCase()));
+  function normalizeModel(root, { targetSize, fitAxis = 'y', rotationY = 0, offsetY = 0, alignTop = false, hideMaterialNames = null, hideMeshNames = null }) {
+    if (hideMaterialNames?.length || hideMeshNames?.length) {
+      const hiddenMats = new Set((hideMaterialNames || []).map((n) => n.toLowerCase()));
+      const hiddenMeshes = new Set((hideMeshNames || []).map((n) => n.toLowerCase()));
       root.traverse((node) => {
         if (!node.isMesh) return;
-        const mats = Array.isArray(node.material) ? node.material : [node.material];
-        if (mats.some((m) => m?.name && hidden.has(m.name.toLowerCase()))) {
+        if (hiddenMeshes.size && node.name && hiddenMeshes.has(node.name.toLowerCase())) {
           node.visible = false;
+          return;
+        }
+        if (hiddenMats.size) {
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          if (mats.some((m) => m?.name && hiddenMats.has(m.name.toLowerCase()))) {
+            node.visible = false;
+          }
         }
       });
     }
@@ -129,6 +136,35 @@ export function createAssetLoader(renderer) {
           const gltf = await gltfLoader.loadAsync(cfg.url);
           const baseRoot = gltf.scene;
           tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0, Boolean(cfg.mirrorGlass));
+          if (cfg.tuneVanityMaterials) {
+            baseRoot.traverse((node) => {
+              if (!node.isMesh) return;
+              const list = Array.isArray(node.material) ? node.material : [node.material];
+              list.forEach((mat) => {
+                if (!mat) return;
+                if (/dark_wood/i.test(mat.name)) {
+                  mat.roughness = 0.48;
+                  mat.metalness = 0.04;
+                  mat.envMapIntensity = 0.9;
+                  mat.needsUpdate = true;
+                } else if (/PaletteMaterial001/i.test(mat.name)) {
+                  // Warm glazed marble countertop & ceramic basins (prevent harsh white blowout)
+                  mat.color.setHex(0xeae4dc);
+                  mat.roughness = 0.16;
+                  mat.metalness = 0.04;
+                  mat.envMapIntensity = 1.1;
+                  mat.needsUpdate = true;
+                } else if (/PaletteMaterial002/i.test(mat.name)) {
+                  // Crisp brushed chrome/brass faucets & pulls
+                  mat.color.setHex(0xd4dae0);
+                  mat.metalness = 0.9;
+                  mat.roughness = 0.14;
+                  mat.envMapIntensity = 1.35;
+                  mat.needsUpdate = true;
+                }
+              });
+            });
+          }
           if (cfg.emissiveIntensity !== undefined) {
             baseRoot.traverse((node) => {
               if (!node.isMesh) return;

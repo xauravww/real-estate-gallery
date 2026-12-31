@@ -67,6 +67,16 @@ export const VIEWPOINTS = [
     minDistance: 2.2,
   },
   {
+    id: 'bathroom',
+    label: 'Bath',
+    zone: 'interior',
+    fov: 60,
+    position: [-5.15, 5.55, -2.95],
+    target: [-7.0, 4.95, -5.65],
+    bounds: { minX: -8.45, maxX: -4.75, minY: 5.0, maxY: 6.65, minZ: -5.85, maxZ: -1.65 },
+    minDistance: 1.6,
+  },
+  {
     id: 'balcony',
     label: 'Balcony',
     zone: 'exterior',

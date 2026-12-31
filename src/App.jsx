@@ -43,11 +43,13 @@ export default function App() {
         ? 'rooftop'
         : viewId === 'balcony'
           ? 'balcony'
-          : viewId === 'bedroom'
-            ? 'bedroom'
-            : viewId === 'living'
-              ? 'living'
-              : 'exterior';
+          : viewId === 'bathroom'
+            ? 'bathroom'
+            : viewId === 'bedroom'
+              ? 'bedroom'
+              : viewId === 'living'
+                ? 'living'
+                : 'exterior';
     setWalkZone(zone);
     setWalkMode(false);
     setActivePortal(null);

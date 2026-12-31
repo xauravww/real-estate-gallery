@@ -40,6 +40,34 @@ function addIndoorPlant(parent, mats, x, y, z, scale = 1.0) {
   parent.add(g);
 }
 
+function addSplitAC(parent, mats, x, y, z, rotY = 0, width = 1.0) {
+  const ac = new THREE.Group();
+  ac.name = 'SplitAirConditioner';
+  ac.position.set(x, y, z);
+  ac.rotation.y = rotY;
+  const acWhite = new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.3, metalness: 0.05 });
+  const acLed = new THREE.MeshStandardMaterial({
+    color: 0xdff5ff,
+    emissive: 0x7fd4ff,
+    emissiveIntensity: 1.15,
+    roughness: 0.2,
+  });
+  // Shadow-gap rear mounting plate + sculpted matte-white curved body
+  addBox(ac, width - 0.06, 0.23, 0.025, mats.bronzeFrame, 0, 0, -0.095, { cast: false, receive: false });
+  addRounded(ac, width, 0.285, 0.205, 0.042, acWhite, 0, 0, 0.01, { cast: true, receive: true });
+  // Recessed dark air-outlet plenum + angled louvered vane
+  addBox(ac, width - 0.1, 0.042, 0.06, mats.bronzeFrame, 0, -0.105, 0.088, { cast: false, receive: false });
+  const vane = addBox(ac, width - 0.12, 0.012, 0.05, acWhite, 0, -0.118, 0.112, { cast: false, receive: false });
+  vane.rotation.x = 0.45;
+  // Minimalist glowing temperature indicator strip on right-front corner
+  addBox(ac, 0.085, 0.028, 0.01, mats.bronzeFrame, width * 0.34, 0.015, 0.112, { cast: false, receive: false });
+  addBox(ac, 0.046, 0.012, 0.008, acLed, width * 0.34, 0.015, 0.116, { cast: false, receive: false });
+  // Top intake grille line
+  addBox(ac, width - 0.14, 0.01, 0.09, mats.bronzeFrame, 0, 0.14, -0.01, { cast: false, receive: false });
+  parent.add(ac);
+  return [acWhite, acLed];
+}
+
 function addBarStool(parent, mats, x, y, z) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
@@ -249,10 +277,11 @@ export function buildInterior(mats) {
   lampShade.position.set(1.75, gfY + 1.72, -5.25);
   gf.add(lampBase, lampStem, lampShade);
 
-  // West Wall Media Console & Flat OLED TV (shortened slightly so stools & kitchen stay spacious)
+  // West Wall Media Console & Flat OLED TV + Inverter Split AC mounted cleanly above the TV
   addRounded(gf, 0.44, 0.46, 2.0, 0.02, cabinetMat, -5.66, gfY + 0.25, -2.95);
   addBox(gf, 0.05, 0.96, 1.62, mats.bronzeFrame, -5.85, gfY + 1.38, -2.95, { cast: false, receive: false });
   addBox(gf, 0.055, 0.9, 1.56, oledScreenMat, -5.84, gfY + 1.38, -2.95, { cast: false, receive: false });
+  extraPlateMats.push(...addSplitAC(gf, mats, -5.84, gfY + 2.74, -2.95, Math.PI * 0.5, 1.15));
 
   // Vertical wood slat privacy screen east of the bathroom doorway (keeps a 1.3m wide corridor to the door)
   for (let i = 0; i < 4; i++) {
@@ -646,6 +675,8 @@ export function buildInterior(mats) {
   extraPlateMats.push(addWallPlate(uf, mats, -4.0, 5.2, -4.34, Math.PI * 0.5, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.2, -3.86, -Math.PI * 0.5, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.38, -5.56, -Math.PI * 0.5, 'thermostat'));
+  // Master Bedroom Split Inverter AC mounted cleanly above the en-suite bathroom doorway
+  extraPlateMats.push(...addSplitAC(uf, mats, -4.04, ufY + 2.66, -3.7, Math.PI * 0.5, 0.98));
 
   // Flush ceiling linear AC supply/return diffuser grille + 4 recessed downlights
   const acGroup = new THREE.Group();

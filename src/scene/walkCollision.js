@@ -42,6 +42,7 @@ export const WALK_SPAWNS = {
   exterior: { x: 11.2, y: 0.0, z: 12.2, yaw: 0.58 },
   living: { x: 1.2, y: 0.28, z: -2.2, yaw: 0.9 },
   bedroom: { x: 0.0, y: 3.98, z: -3.1, yaw: 0.15 },
+  bathroom: { x: -5.05, y: 3.98, z: -3.7, yaw: 0.72 },
   balcony: { x: -1.2, y: 3.98, z: -0.5, yaw: 0 },
   rooftop: { x: -2.2, y: 7.6, z: -2.4, yaw: 0.35 },
 };
@@ -262,11 +263,10 @@ export const SOLID_BOXES = [
   { minX: 3.24, maxX: 3.64, minZ: -7.25, maxZ: -1.75, minY: 3.98, maxY: 7.3 },
   { minX: -4.2, maxX: 3.6, minZ: -2.18, maxZ: -1.72, minY: 3.98, maxY: 7.3 },
 
-  // En-suite bathroom fixtures (toilet, vanity, glass shower screen, freestanding tub)
-  { minX: -8.95, maxX: -8.25, minZ: -6.7, maxZ: -5.8, minY: 3.98, maxY: 4.8 },
-  { minX: -7.65, maxX: -5.55, minZ: -6.7, maxZ: -6.08, minY: 3.98, maxY: 5.2 },
-  { minX: -5.58, maxX: -5.52, minZ: -6.62, maxZ: -5.33, minY: 3.98, maxY: 6.1 },
-  { minX: -7.6, maxX: -5.8, minZ: -2.25, maxZ: -1.35, minY: 3.98, maxY: 4.65 },
+  // En-suite bathroom structural dividers + spa stool (vanity, tub, toilet & plant use exact dynamic GLB colliders)
+  { minX: -5.62, maxX: -5.48, minZ: -6.66, maxZ: -5.28, minY: 3.98, maxY: 6.15 },
+  { minX: -7.94, maxX: -7.82, minZ: -6.66, maxZ: -5.7, minY: 3.98, maxY: 6.05 },
+  { minX: -8.16, maxX: -7.74, minZ: -1.96, maxZ: -1.6, minY: 3.98, maxY: 4.58 },
 
   // Upper floor master bed, nightstands, landing partition & wardrobe blockers
   { minX: -1.5, maxX: 1.0, minZ: -6.95, maxZ: -4.4, minY: 3.98, maxY: 5.35 },
@@ -352,6 +352,88 @@ export function sampleFloorY(x, z, currentY) {
     }
   }
   return bestStairY !== null ? bestStairY : bestY;
+}
+
+// Hard interior/exterior room envelopes so pinch-pushes or lag frames can NEVER
+// teleport a player through a solid outer wall out of the house.
+export const ZONE_BOUNDS = {
+  bathroom: { minX: -8.88, maxX: -4.14, minZ: -6.62, maxZ: -0.78 },
+  bedroom: { minX: -4.12, maxX: 3.24, minZ: -7.04, maxZ: -2.14 },
+  living: { minX: -5.9, maxX: 5.08, minZ: -7.24, maxZ: -1.28 },
+  balcony: { minX: -12.48, maxX: 6.9, minZ: -7.68, maxZ: 1.34 },
+  rooftop: { minX: -9.95, maxX: 4.88, minZ: -7.68, maxZ: 0.25 },
+  exterior: { minX: -13.6, maxX: 13.6, minZ: -10.5, maxZ: 13.6 },
+};
+
+// Open walkable doorways that let the player transition seamlessly between zones.
+function isInBedroomBathDoorway(x, z) {
+  return x >= -4.7 && x <= -3.7 && z >= -4.12 && z <= -3.28;
+}
+
+function isInLivingPowderRoom(x, z) {
+  return x >= -4.1 && x <= -2.3 && z >= -9.5 && z <= -7.15;
+}
+
+export function isPointInsideZone(x, z, zone, margin = 0.0) {
+  const b = ZONE_BOUNDS[zone];
+  if (!b) return true;
+  if (zone === 'bathroom' && isInBedroomBathDoorway(x, z)) return true;
+  if (zone === 'bedroom' && isInBedroomBathDoorway(x, z)) return true;
+  if (zone === 'living' && isInLivingPowderRoom(x, z)) return true;
+  return (
+    x >= b.minX + margin &&
+    x <= b.maxX - margin &&
+    z >= b.minZ + margin &&
+    z <= b.maxZ - margin
+  );
+}
+
+// Keep a resolved walk position strictly inside the active zone's walls.
+// If a furniture-vs-wall pinch push ever tries to eject the player outside, clamp back inside.
+export function enforceZoneContainment(x, z, prevX, prevZ, zone, margin = 0.14) {
+  const b = ZONE_BOUNDS[zone];
+  if (!b) return { x, z, zone };
+
+  // Smooth open doorway transition: Master Bedroom <-> En-Suite Bathroom
+  if ((zone === 'bathroom' || zone === 'bedroom') && isInBedroomBathDoorway(x, z)) {
+    const nextZone = x < -4.25 ? 'bathroom' : x > -4.18 ? 'bedroom' : zone;
+    return { x, z, zone: nextZone };
+  }
+
+  // Allow living room access into the rear powder room via north doorway
+  if (zone === 'living' && isInLivingPowderRoom(x, z)) {
+    return { x, z, zone };
+  }
+
+  // Allow climbing the hanging stair smoothly across rooftop opening
+  if (zone === 'bedroom' && z >= -3.38 && z <= -2.3 && x >= -1.25 && x <= 2.15) {
+    return { x, z, zone };
+  }
+
+  // Never allow exterior balcony players to glitch inside the closed bathroom or bedroom box
+  if (zone === 'balcony') {
+    if (x > -9.2 && x < -4.1 && z > -6.95 && z < -0.45) {
+      return { x: prevX, z: prevZ, zone };
+    }
+    if (x > -4.14 && x < 3.55 && z > -7.35 && z < -1.8) {
+      return { x: prevX, z: prevZ, zone };
+    }
+  }
+
+  // Clamp strictly inside the active zone envelope (with small wall inset margin)
+  const cx = Math.max(b.minX + margin, Math.min(x, b.maxX - margin));
+  const cz = Math.max(b.minZ + margin, Math.min(z, b.maxZ - margin));
+
+  // If the resolver ejected far outside the allowed envelope, revert to previous safe position
+  if (Math.hypot(cx - x, cz - z) > 0.25) {
+    return {
+      x: Math.max(b.minX + margin, Math.min(prevX, b.maxX - margin)),
+      z: Math.max(b.minZ + margin, Math.min(prevZ, b.maxZ - margin)),
+      zone,
+    };
+  }
+
+  return { x: cx, z: cz, zone };
 }
 
 // Dynamic AABBs registered straight from loaded .glb meshes so players can never

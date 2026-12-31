@@ -80,6 +80,7 @@ export function createSceneApp(
     if (view.id === 'rooftop') return 'rooftop';
     if (view.id === 'balcony') return 'balcony';
     if (view.id === 'bedroom') return 'bedroom';
+    if (view.id === 'bathroom') return 'bathroom';
     if (view.id === 'living') return 'living';
     return 'exterior';
   }

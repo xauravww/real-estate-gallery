@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import { sampleFloorY, resolveWalkCollision, findNearestPortal, WALK_SPAWNS } from './walkCollision.js';
+import {
+  sampleFloorY,
+  resolveWalkCollision,
+  enforceZoneContainment,
+  isPointInsideZone,
+  findNearestPortal,
+  WALK_SPAWNS,
+} from './walkCollision.js';
 
 const EYE_HEIGHT = 1.62;
 const GRAVITY = -22.5;
@@ -200,22 +207,28 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     const zoneKey = WALK_SPAWNS[startZone] ? startZone : 'exterior';
     const spawn = WALK_SPAWNS[zoneKey];
 
-    if (startPose) {
+    if (startPose && isPointInsideZone(startPose.x, startPose.z, zoneKey, 0.08)) {
       zone = zoneKey;
       const resolved = resolveWalkCollision(startPose.x, spawn.y, startPose.z, 0.42);
-      pos.set(resolved.x, sampleFloorY(resolved.x, resolved.z, spawn.y), resolved.z);
+      const contained = enforceZoneContainment(resolved.x, resolved.z, spawn.x, spawn.z, zone, 0.14);
+      zone = contained.zone;
+      pos.set(contained.x, sampleFloorY(contained.x, contained.z, spawn.y), contained.z);
       yaw = startPose.yaw;
       pitch = typeof startPose.pitch === 'number' ? startPose.pitch : 0.04;
-    } else if (restoreSaved && validSaved) {
+    } else if (restoreSaved && validSaved && isPointInsideZone(validSaved.x, validSaved.z, validSaved.zone, 0.08)) {
       zone = validSaved.zone;
       const resolved = resolveWalkCollision(validSaved.x, validSaved.y, validSaved.z, 0.42);
-      pos.set(resolved.x, validSaved.y, resolved.z);
+      const contained = enforceZoneContainment(resolved.x, resolved.z, WALK_SPAWNS[zone].x, WALK_SPAWNS[zone].z, zone, 0.14);
+      zone = contained.zone;
+      pos.set(contained.x, validSaved.y, contained.z);
       yaw = validSaved.yaw;
       pitch = typeof validSaved.pitch === 'number' ? validSaved.pitch : 0.04;
     } else {
       zone = zoneKey;
       const resolved = resolveWalkCollision(spawn.x, spawn.y, spawn.z, 0.42);
-      pos.set(resolved.x, spawn.y, resolved.z);
+      const contained = enforceZoneContainment(resolved.x, resolved.z, spawn.x, spawn.z, zone, 0.14);
+      zone = contained.zone;
+      pos.set(contained.x, spawn.y, contained.z);
       yaw = spawn.yaw;
       pitch = 0.04;
     }
@@ -336,12 +349,24 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     const rightX = cosY;
     const rightZ = -sinY;
 
-    const nextX = pos.x + (fwdX * forward + rightX * strafe) * speed * dt;
-    const nextZ = pos.z + (fwdZ * forward + rightZ * strafe) * speed * dt;
+    // Sub-step horizontal movement so even lag frames while sprinting can never
+    // tunnel through a 0.22 m exterior wall or squeeze past a corner collider.
+    const totalDx = (fwdX * forward + rightX * strafe) * speed * dt;
+    const totalDz = (fwdZ * forward + rightZ * strafe) * speed * dt;
+    const moveDist = Math.hypot(totalDx, totalDz);
+    const subSteps = Math.max(1, Math.ceil(moveDist / 0.12));
+    const stepDx = totalDx / subSteps;
+    const stepDz = totalDz / subSteps;
 
-    const resolved = resolveWalkCollision(nextX, pos.y, nextZ, 0.42);
-    pos.x = resolved.x;
-    pos.z = resolved.z;
+    for (let s = 0; s < subSteps; s++) {
+      const prevX = pos.x;
+      const prevZ = pos.z;
+      const resolved = resolveWalkCollision(prevX + stepDx, pos.y, prevZ + stepDz, 0.42);
+      const contained = enforceZoneContainment(resolved.x, resolved.z, prevX, prevZ, zone, 0.14);
+      pos.x = contained.x;
+      pos.z = contained.z;
+      zone = contained.zone;
+    }
 
     // Gravity & smooth step-up onto slabs/decks
     const floorY = sampleFloorY(pos.x, pos.z, pos.y);
