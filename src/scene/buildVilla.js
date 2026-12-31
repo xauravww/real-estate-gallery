@@ -347,11 +347,11 @@ export function buildVilla(mats) {
       panel.rotation.x = 0.22;
     }
   }
-  // Skylight shifted north so it sits cleanly clear of the new rooftop stair opening
-  addBox(villa, 2.24, 0.16, 1.64, mats.bronzeFrame, 1.55, 7.66, -5.85);
-  const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.36), mats.glass);
+  // Skylight sized & centered cleanly between solar array (x<=0.31), lift overrun (x>=2.1) & stair opening
+  addBox(villa, 1.5, 0.16, 1.4, mats.bronzeFrame, 1.2, 7.66, -5.75);
+  const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.14), mats.glass);
   skyPane.rotation.x = -Math.PI * 0.5;
-  skyPane.position.set(1.55, 7.75, -5.85);
+  skyPane.position.set(1.2, 7.75, -5.75);
   villa.add(skyPane);
 
   // ---- 8b. Architectural Hanging Stair (Master Suite -> Rooftop) ----

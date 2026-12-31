@@ -312,12 +312,18 @@ export function buildEnvironment(mats, textures, lighting) {
   outer.receiveShadow = true;
   env.add(outer);
 
-  const road = new THREE.Mesh(new THREE.BoxGeometry(120, 0.08, 7.6), mats.asphalt);
+  const road = new THREE.Mesh(new THREE.BoxGeometry(160, 0.08, 7.6), mats.asphalt);
   road.position.set(0, -0.05, 18.0);
   road.receiveShadow = true;
   env.add(road);
-  addBox(env, 120, 0.14, 0.3, mats.concrete, 0, -0.01, 14.1, { cast: false, receive: true });
-  addBox(env, 120, 0.14, 0.3, mats.concrete, 0, -0.01, 21.9, { cast: false, receive: true });
+  // Subtle road centerline dashes + finished curb edges
+  for (let dx = -56; dx <= 56; dx += 6) {
+    addBox(env, 2.6, 0.012, 0.14, mats.fabricLinen, dx, -0.004, 18.0, { cast: false, receive: false });
+  }
+  addBox(env, 160, 0.14, 0.3, mats.concrete, 0, -0.01, 14.1, { cast: false, receive: true });
+  addBox(env, 160, 0.14, 0.3, mats.concrete, 0, -0.01, 21.9, { cast: false, receive: true });
+  // Opposite street tree-belt sidewalk (softly fades into fog instead of abrupt road edge)
+  addBox(env, 160, 0.1, 2.8, mats.concrete, 0, -0.04, 23.4, { cast: false, receive: true });
   addBox(env, 5.2, 0.08, 1.3, mats.paver, -9.7, -0.02, 13.65, { cast: false, receive: true });
 
   addLawnStrip(env, -14.0, 14.0, -11.0, 3.0, mats.grass);
@@ -399,7 +405,26 @@ export function buildEnvironment(mats, textures, lighting) {
   addBox(env, 1.7, wallH, 0.34, mats.concrete, -13.15, wallH * 0.5, 13.0);
   addBox(env, 1.5, wallH, 0.34, mats.concrete, -6.35, wallH * 0.5, 13.0);
   addBox(env, 17.6, wallH, 0.34, mats.concrete, 5.2, wallH * 0.5, 13.0);
-  addBox(env, 17.7, 0.08, 0.4, mats.bronzeFrame, 5.2, wallH + 0.04, 13.0);
+  // Crisp bronze coping cap across ALL perimeter walls (was missing on north/west/east/front-west)
+  addBox(env, 28.5, 0.08, 0.42, mats.bronzeFrame, 0, wallH + 0.04, -11.0, { cast: false, receive: false });
+  addBox(env, 0.42, 0.08, 24.2, mats.bronzeFrame, -14.0, wallH + 0.04, 1.0, { cast: false, receive: false });
+  addBox(env, 0.42, 0.08, 24.2, mats.bronzeFrame, 14.0, wallH + 0.04, 1.0, { cast: false, receive: false });
+  addBox(env, 1.8, 0.08, 0.42, mats.bronzeFrame, -13.15, wallH + 0.04, 13.0, { cast: false, receive: false });
+  addBox(env, 1.6, 0.08, 0.42, mats.bronzeFrame, -6.35, wallH + 0.04, 13.0, { cast: false, receive: false });
+  addBox(env, 17.7, 0.08, 0.42, mats.bronzeFrame, 5.2, wallH + 0.04, 13.0, { cast: false, receive: false });
+
+  // Architectural privacy louver fence along the rear & side walls with crisp top bronze rail
+  for (let i = 0; i < 42; i++) {
+    addBox(env, 0.08, 0.72, 0.06, mats.woodSlat, -13.4 + i * 0.65, wallH + 0.42, -11.0, { cast: false, receive: false });
+  }
+  for (let i = 0; i < 36; i++) {
+    addBox(env, 0.06, 0.72, 0.08, mats.woodSlat, -14.0, wallH + 0.42, -10.5 + i * 0.65, { cast: false, receive: false });
+    addBox(env, 0.06, 0.72, 0.08, mats.woodSlat, 14.0, wallH + 0.42, -10.5 + i * 0.65, { cast: false, receive: false });
+  }
+  // Horizontal top rails uniting the louver slats into finished architectural screens
+  addBox(env, 27.6, 0.055, 0.1, mats.bronzeFrame, -0.05, wallH + 0.8, -11.0, { cast: false, receive: false });
+  addBox(env, 0.1, 0.055, 23.4, mats.bronzeFrame, -14.0, wallH + 0.8, 0.85, { cast: false, receive: false });
+  addBox(env, 0.1, 0.055, 23.4, mats.bronzeFrame, 14.0, wallH + 0.8, 0.85, { cast: false, receive: false });
 
   addRounded(env, 0.9, 1.98, 0.58, 0.03, mats.travertine, -6.45, 0.99, 13.05);
   addRounded(env, 0.9, 1.98, 0.58, 0.03, mats.travertine, -3.1, 0.99, 13.05);
@@ -410,12 +435,16 @@ export function buildEnvironment(mats, textures, lighting) {
   env.add(plaque);
   addBox(env, 0.42, 0.04, 0.09, mats.soffitGlow, -3.1, 1.62, 13.35, { cast: false, receive: false });
 
+  // Full-width driveway sliding gate spanning -12.3 .. -7.1 (closes the previous 1.6m visual gap)
   const gate = new THREE.Group();
   gate.position.set(-12.3, 0, 12.95);
-  addBox(gate, 0.1, 1.48, 0.08, mats.bronzeFrame, 0.05, 0.78, 0);
-  addBox(gate, 0.1, 1.48, 0.08, mats.bronzeFrame, 3.6, 0.78, 0);
+  addBox(gate, 0.1, 1.56, 0.08, mats.bronzeFrame, 0.05, 0.78, 0);
+  addBox(gate, 0.1, 1.56, 0.08, mats.bronzeFrame, 2.6, 0.78, 0);
+  addBox(gate, 0.1, 1.56, 0.08, mats.bronzeFrame, 5.15, 0.78, 0);
+  addBox(gate, 5.2, 0.09, 0.09, mats.bronzeFrame, 2.6, 1.54, 0);
+  addBox(gate, 5.2, 0.08, 0.09, mats.bronzeFrame, 2.6, 0.12, 0);
   for (let i = 0; i < 9; i++) {
-    addBox(gate, 3.55, 0.07, 0.05, mats.woodSlat, 1.82, 0.24 + i * 0.145, 0);
+    addBox(gate, 5.05, 0.07, 0.05, mats.woodSlat, 2.6, 0.24 + i * 0.145, 0);
   }
   env.add(gate);
 
@@ -438,15 +467,20 @@ export function buildEnvironment(mats, textures, lighting) {
     return slot;
   });
 
-  // Distant horizon tree ring + hedges batched into one fast InstancedMesh
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const rad = 36 + rng() * 14;
+  // Dense mid-ground privacy tree canopy ring + hedges batched into one fast InstancedMesh
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2 + (rng() - 0.5) * 0.12;
+    const rad = 21 + rng() * 11;
     const tx = Math.cos(a) * rad;
-    const tz = Math.sin(a) * rad - 4;
-    if (tz > 12 && tz < 25) continue;
-    addBackgroundTree(env, mats, tx, tz, 1.45 + rng() * 0.45, rng, cardCollector);
+    const tz = Math.sin(a) * rad - 2;
+    // Keep front roadway & driveway sightline clear
+    if (tz > 11.5 && tz < 23.0) continue;
+    addBackgroundTree(env, mats, tx, tz, 1.35 + rng() * 0.5, rng, cardCollector);
   }
+  // Avenue trees lining the opposite sidewalk across the street
+  [-18, -8, 4, 14, 24].forEach((tx) => {
+    addBackgroundTree(env, mats, tx, 25.0 + (rng() - 0.5) * 1.4, 1.25 + rng() * 0.35, rng, cardCollector);
+  });
 
   addLeafHedge(2.8, 12.1, 12.5, 12.1, 0.9, rng, cardCollector);
   addLeafHedge(13.0, 1.5, 13.0, 7.8, 0.85, rng, cardCollector);
@@ -477,15 +511,40 @@ export function buildEnvironment(mats, textures, lighting) {
     [-12.8, 8.2], [-12.8, 3.2],
   ].forEach(([bx, bz]) => env.add(buildBollard(mats, bx, bz)));
 
-  const ghostMass = new THREE.MeshStandardMaterial({ color: 0xbdb7ac, roughness: 0.96 });
-  [
-    [-38, -26, 14, 7.2, 10],
-    [36, -28, 15, 7.8, 10],
-    [-40, 29, 12, 6.2, 9],
-    [38, 28, 13, 6.6, 9],
-  ].forEach(([nx, nz, w, h, d]) => {
-    addBox(env, w, h, d, ghostMass, nx, h * 0.5 - 0.09, nz, { cast: false, receive: false });
+  // Soft architectural neighboring residences (replaces bare grey boxes with layered luxury context)
+  const nbLight = new THREE.MeshStandardMaterial({ color: 0xcbc3b7, roughness: 0.92 });
+  const nbWarm = new THREE.MeshStandardMaterial({ color: 0xbcae9a, roughness: 0.92 });
+  const nbDark = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.72 });
+  const nbGlass = new THREE.MeshStandardMaterial({
+    color: 0x26323c,
+    emissive: 0xffd59c,
+    emissiveIntensity: 0.22,
+    roughness: 0.35,
   });
+  const addNeighborVilla = (nx, nz, w, h, d, rotY, wallMat) => {
+    const g = new THREE.Group();
+    g.position.set(nx, -0.09, nz);
+    g.rotation.y = rotY;
+    // Lower mass
+    addBox(g, w, h * 0.52, d, wallMat, 0, h * 0.26, 0, { cast: false, receive: false });
+    // Slightly offset upper volume + overhanging dark roof fascia
+    addBox(g, w * 0.86, h * 0.48, d * 0.84, nbWarm, w * 0.05, h * 0.76, -d * 0.04, { cast: false, receive: false });
+    addBox(g, w * 0.94, 0.28, d * 0.92, nbDark, w * 0.05, h + 0.06, -d * 0.04, { cast: false, receive: false });
+    addBox(g, w * 1.04, 0.22, d * 1.02, nbDark, 0, h * 0.52, 0, { cast: false, receive: false });
+    // Subtle recessed window strips on both levels facing plot
+    addBox(g, w * 0.58, h * 0.22, 0.08, nbGlass, 0, h * 0.28, d * 0.5 + 0.01, { cast: false, receive: false });
+    addBox(g, w * 0.46, h * 0.2, 0.08, nbGlass, w * 0.05, h * 0.78, d * 0.38 + 0.01, { cast: false, receive: false });
+    env.add(g);
+  };
+  [
+    [-28, -22, 11.5, 6.8, 8.2, 0.12, nbLight],
+    [27, -20, 12.2, 7.6, 8.6, -0.18, nbLight],
+    [0, -30, 13.0, 8.2, 9.0, 0.0, nbLight],
+    [-29, 2.5, 10.0, 6.4, 11.0, Math.PI * 0.5, nbWarm],
+    [28, 1.5, 10.8, 7.2, 10.2, -Math.PI * 0.5, nbLight],
+    [-24, 34, 11.0, 6.2, 8.0, Math.PI, nbLight],
+    [22, 35, 12.5, 7.4, 8.5, Math.PI - 0.1, nbWarm],
+  ].forEach(([nx, nz, w, h, d, ry, wm]) => addNeighborVilla(nx, nz, w, h, d, ry, wm));
 
   function update(elapsed) {
     water.material.uniforms.time.value = elapsed * 0.42;
@@ -503,7 +562,10 @@ export function buildEnvironment(mats, textures, lighting) {
     update,
     dispose() {
       water.dispose();
-      ghostMass.dispose();
+      nbLight.dispose();
+      nbWarm.dispose();
+      nbDark.dispose();
+      nbGlass.dispose();
       tailLightMat.dispose();
     },
   };

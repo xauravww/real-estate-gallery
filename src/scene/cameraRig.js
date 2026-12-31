@@ -16,8 +16,8 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   controls.rotateSpeed = initialViewpoint.zone === 'interior' ? 0.42 : 0.55;
   controls.zoomSpeed = 0.72;
   controls.panSpeed = 0.5;
-  controls.minDistance = initialViewpoint.zone === 'interior' ? 1.2 : 8.5;
-  controls.maxDistance = initialViewpoint.zone === 'interior' ? 6.8 : 48.0;
+  controls.minDistance = initialViewpoint.zone === 'interior' ? 1.2 : 7.5;
+  controls.maxDistance = initialViewpoint.zone === 'interior' ? 6.8 : 31.0;
   controls.minPolarAngle = 0.14;
   controls.maxPolarAngle = initialViewpoint.zone === 'interior' ? Math.PI * 0.62 : Math.PI * 0.47;
   controls.enablePan = initialViewpoint.zone !== 'interior';
@@ -31,8 +31,11 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   const desiredPos = new THREE.Vector3(...initialViewpoint.position);
   const desiredTarget = new THREE.Vector3(...initialViewpoint.target);
 
-  const EXTERIOR_MIN_Y = 0.85;
+  const EXTERIOR_MIN_Y = 0.95;
   const EXTERIOR_TARGET_MIN_Y = 0.4;
+  // Tight estate bubble so users cannot orbit/pan far into unfinished outer background
+  const EXTERIOR_TARGET_BOUNDS = { minX: -11.5, maxX: 11.5, minY: 0.4, maxY: 8.5, minZ: -10.5, maxZ: 9.5 };
+  const EXTERIOR_CAM_BOUNDS = { minX: -25.0, maxX: 25.0, minY: EXTERIOR_MIN_Y, maxY: 27.5, minZ: -21.0, maxZ: 28.0 };
 
   const cancelTransition = () => {
     transitioning = false;
@@ -50,9 +53,13 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, activeBounds.minY, activeBounds.maxY);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, activeBounds.minZ, activeBounds.maxZ);
     } else {
-      // Exterior: never go beneath the ground or house base
-      controls.target.y = Math.max(EXTERIOR_TARGET_MIN_Y, controls.target.y);
-      camera.position.y = Math.max(EXTERIOR_MIN_Y, camera.position.y);
+      // Exterior: stay tightly framed around the villa estate and above ground
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, EXTERIOR_TARGET_BOUNDS.minX, EXTERIOR_TARGET_BOUNDS.maxX);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, EXTERIOR_TARGET_MIN_Y, EXTERIOR_TARGET_BOUNDS.maxY);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, EXTERIOR_TARGET_BOUNDS.minZ, EXTERIOR_TARGET_BOUNDS.maxZ);
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, EXTERIOR_CAM_BOUNDS.minX, EXTERIOR_CAM_BOUNDS.maxX);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, EXTERIOR_CAM_BOUNDS.minY, EXTERIOR_CAM_BOUNDS.maxY);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, EXTERIOR_CAM_BOUNDS.minZ, EXTERIOR_CAM_BOUNDS.maxZ);
     }
   }
 
@@ -64,8 +71,8 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     desiredFov = viewpoint.fov ?? 44;
 
     const isInterior = activeZone === 'interior';
-    controls.minDistance = isInterior ? 1.2 : 8.5;
-    controls.maxDistance = isInterior ? 6.8 : 48.0;
+    controls.minDistance = isInterior ? 1.2 : 7.5;
+    controls.maxDistance = isInterior ? 6.8 : 31.0;
     controls.maxPolarAngle = isInterior ? Math.PI * 0.62 : Math.PI * 0.47;
     controls.rotateSpeed = isInterior ? 0.42 : 0.55;
     controls.enablePan = !isInterior;

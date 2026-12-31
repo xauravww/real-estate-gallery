@@ -192,13 +192,22 @@ export const WALK_SURFACES = [
 
 // Solid AABB blockers (walls, pool basin, furniture cores, boundary walls).
 export const SOLID_BOXES = [
-  // Plot boundary walls (leaving driveway gate & pedestrian gate open)
+  // Plot boundary walls + closed driveway & pedestrian boundary stops so Walk Mode stays inside the estate
   { minX: -14.4, maxX: 14.4, minZ: -11.45, maxZ: -10.55, minY: 0, maxY: 2.8 },
   { minX: -14.4, maxX: -13.6, minZ: -11.3, maxZ: 13.4, minY: 0, maxY: 2.8 },
   { minX: 13.65, maxX: 14.35, minZ: -11.2, maxZ: 13.3, minY: 0, maxY: 2.4 },
   { minX: -14.0, maxX: -12.3, minZ: 12.68, maxZ: 13.32, minY: 0, maxY: 2.4 },
+  // Closed full-width driveway gate (-12.3 .. -7.1)
+  { minX: -12.3, maxX: -7.1, minZ: 12.78, maxZ: 13.18, minY: 0, maxY: 1.8 },
   { minX: -7.1, maxX: -5.6, minZ: 12.68, maxZ: 13.32, minY: 0, maxY: 2.4 },
+  // Soft pedestrian gate stop so Walk Mode can't wander onto the empty road
+  { minX: -5.6, maxX: -3.6, minZ: 13.6, maxZ: 14.2, minY: 0, maxY: 2.0 },
   { minX: -3.6, maxX: 14.1, minZ: 12.68, maxZ: 13.32, minY: 0, maxY: 2.4 },
+
+  // Pool deck loungers, patio umbrella pole & outdoor seating blockers
+  { minX: 3.1, maxX: 5.9, minZ: 0.3, maxZ: 2.4, minY: 0.22, maxY: 0.9 },
+  { minX: 4.3, maxX: 4.7, minZ: 0.5, maxZ: 0.9, minY: 0.22, maxY: 2.7 },
+  { minX: -2.0, maxX: 0.2, minZ: 3.6, maxZ: 5.7, minY: 0.22, maxY: 1.0 },
 
   // Swimming pool basin & coping rim
   { minX: 1.4, maxX: 9.6, minZ: 2.58, maxZ: 7.82, minY: -2, maxY: 0.45 },
