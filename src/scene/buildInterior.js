@@ -40,22 +40,6 @@ function addIndoorPlant(parent, mats, x, y, z, scale = 1.0) {
   parent.add(g);
 }
 
-function addDiningChair(parent, mats, x, z, rotY) {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  g.rotation.y = rotY;
-  // Upholstered seat & curved backrest
-  addRounded(g, 0.46, 0.07, 0.44, 0.025, mats.fabricTaupe, 0, 0.46, 0);
-  addRounded(g, 0.44, 0.34, 0.07, 0.025, mats.fabricTaupe, 0, 0.7, -0.19);
-  [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]].forEach(([lx, lz]) => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.45, 8), mats.woodDark);
-    leg.position.set(lx, 0.225, lz);
-    leg.castShadow = true;
-    g.add(leg);
-  });
-  parent.add(g);
-}
-
 function addBarStool(parent, mats, x, y, z) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
@@ -69,7 +53,7 @@ function addBarStool(parent, mats, x, y, z) {
 }
 
 // Dedicated modular interior architecture & furnishings for both floors.
-// Exposes named anchor groups (`livingSofa`, `diningSet`, `masterBed`) so real .glb files
+// Exposes named anchor groups (`livingSofa`, `masterBed`) so real .glb files
 // can auto-replace the procedural placeholders without modifying room geometry.
 export function buildInterior(mats) {
   const interior = new THREE.Group();
@@ -197,34 +181,6 @@ export function buildInterior(mats) {
   addBox(gf, 0.035, 0.34, 0.035, mats.brass, -4.85, gfY + 1.13, -5.54, { cast: false, receive: false });
   addBox(gf, 0.035, 0.035, 0.18, mats.brass, -4.85, gfY + 1.3, -5.45, { cast: false, receive: false });
   [-5.35, -4.82, -4.29].forEach((sx) => addBarStool(gf, mats, sx, gfY + 0.02, -4.72));
-
-  // ---- East Dining Zone (clear of camera at [4.35, 1.92, -1.78]) ----
-  const diningAnchor = new THREE.Group();
-  diningAnchor.name = 'anchor_diningSet';
-  diningAnchor.position.set(1.05, gfY + 0.02, -5.45);
-  // Oak dining table
-  addRounded(diningAnchor, 1.08, 0.07, 2.15, 0.025, mats.woodDark, 0, 0.74, 0);
-  [[-0.38, -0.78], [0.38, -0.78], [-0.38, 0.78], [0.38, 0.78]].forEach(([lx, lz]) => {
-    addBox(diningAnchor, 0.065, 0.71, 0.065, mats.bronzeFrame, lx, 0.355, lz);
-  });
-  addDiningChair(diningAnchor, mats, -0.74, -0.5, Math.PI * 0.5);
-  addDiningChair(diningAnchor, mats, -0.74, 0.5, Math.PI * 0.5);
-  addDiningChair(diningAnchor, mats, 0.74, -0.5, -Math.PI * 0.5);
-  addDiningChair(diningAnchor, mats, 0.74, 0.5, -Math.PI * 0.5);
-  // Sculptural centerpiece bowl
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.1, 0.09, 14), mats.fabricLinen);
-  bowl.position.set(0, 0.82, 0);
-  diningAnchor.add(bowl);
-  gf.add(diningAnchor);
-
-  // Two brass pendant lamps centered over dining table
-  [-5.9, -5.0].forEach((pz) => {
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 6), mats.bronzeFrame);
-    rod.position.set(1.05, gfY + gfH - 0.72, pz);
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.17, 0.24, 14), mats.interiorCeilingGlow);
-    shade.position.set(1.05, gfY + gfH - 1.32, pz);
-    gf.add(rod, shade);
-  });
 
   // ---- Architectural L-Shaped Staircase + Landing + Glass Lift Shaft (Ground -> Master -> Rooftop) ----
   const stairGroup = new THREE.Group();
@@ -417,8 +373,7 @@ export function buildInterior(mats) {
   bedWall.position.set(-0.44, ufMid, -7.02);
   uf.add(bedWall);
 
-  // Upper-floor landing / lobby partition with doorway opening (separates stairs from bed)
-  addBox(uf, 0.14, ufH - 0.16, 1.55, mats.stuccoWarm, 2.05, ufY + (ufH - 0.16) * 0.5, -6.32);
+  // Upper-floor south privacy fin (keeps the NE glass lift bank open to the master bedroom)
   addBox(uf, 0.14, ufH - 0.16, 1.45, mats.stuccoWarm, 2.05, ufY + (ufH - 0.16) * 0.5, -2.82);
 
   // Soft rug underneath bed
@@ -500,7 +455,6 @@ export function buildInterior(mats) {
     group: interior,
     anchors: {
       livingSofa: livingSofaAnchor,
-      diningSet: diningAnchor,
       masterBed: masterBedAnchor,
     },
     dispose() {

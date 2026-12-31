@@ -21,15 +21,6 @@ export const MODEL_MANIFEST = {
     rotationY: 0,
     offsetY: 0,
   },
-  diningSet: {
-    enabled: false,
-    url: '/models/dining_set.glb',
-    anchor: 'diningSet',
-    targetSize: 2.3,
-    fitAxis: 'z',
-    rotationY: 0,
-    offsetY: 0,
-  },
   masterBed: {
     enabled: false,
     url: '/models/master_bed.glb',

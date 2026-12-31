@@ -230,7 +230,6 @@ export const SOLID_BOXES = [
   { minX: -5.94, maxX: -4.02, minZ: -5.78, maxZ: -4.5, minY: 0.28, maxY: 1.4 },
   // Wood slat privacy screen east of the bathroom doorway
   { minX: -2.36, maxX: -2.2, minZ: -7.14, maxZ: -6.28, minY: 0.28, maxY: 3.4 },
-  { minX: 0.05, maxX: 2.05, minZ: -6.65, maxZ: -4.3, minY: 0.28, maxY: 1.3 },
   // Staircase enclosure blocker so Walk Mode cannot climb or walk through stairs
   { minX: 3.82, maxX: 5.25, minZ: -7.25, maxZ: -2.05, minY: 0.28, maxY: 7.7 },
   // Glass home lift shaft in the Master East wing / NE living corner
@@ -260,7 +259,6 @@ export const SOLID_BOXES = [
 
   // Upper floor master bed, landing partition & wardrobe blockers
   { minX: -1.5, maxX: 1.0, minZ: -6.65, maxZ: -4.35, minY: 3.98, maxY: 5.2 },
-  { minX: 1.98, maxX: 2.12, minZ: -7.1, maxZ: -5.55, minY: 3.98, maxY: 7.2 },
   { minX: 1.98, maxX: 2.12, minZ: -3.55, maxZ: -2.1, minY: 3.98, maxY: 7.2 },
   { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
 
