@@ -67,6 +67,15 @@ export function VillaCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView]);
 
+  const hasSyncedInitialPresetRef = useRef(false);
+  useEffect(() => {
+    if (!hasSyncedInitialPresetRef.current) {
+      hasSyncedInitialPresetRef.current = true;
+      return;
+    }
+    appRef.current?.setLightingPreset(activePreset);
+  }, [activePreset]);
+
   useEffect(() => {
     if (!walkCommand) return;
     if (walkCommand.type === 'portal') appRef.current?.enterActivePortal();

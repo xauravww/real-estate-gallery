@@ -29,21 +29,6 @@ export function ControlsDock({
   return (
     <nav className="dock-wrap" aria-label="Camera views and lighting">
       <div className="controls-dock">
-        <div className="dock-group" role="group" aria-label="Exterior viewpoints">
-          {exteriorViews.map(renderViewBtn)}
-        </div>
-
-        {interiorViews.length > 0 ? (
-          <>
-            <span className="dock-divider" aria-hidden="true" />
-            <div className="dock-group" role="group" aria-label="Interior viewpoints">
-              {interiorViews.map(renderViewBtn)}
-            </div>
-          </>
-        ) : null}
-
-        <span className="dock-divider" aria-hidden="true" />
-
         <button
           type="button"
           className={`dock-btn walk-btn${walkMode ? ' active' : ''}`}
@@ -58,6 +43,21 @@ export function ControlsDock({
             'Walk Mode'
           )}
         </button>
+
+        <span className="dock-divider" aria-hidden="true" />
+
+        <div className="dock-group" role="group" aria-label="Exterior viewpoints">
+          {exteriorViews.map(renderViewBtn)}
+        </div>
+
+        {interiorViews.length > 0 ? (
+          <>
+            <span className="dock-divider" aria-hidden="true" />
+            <div className="dock-group" role="group" aria-label="Interior viewpoints">
+              {interiorViews.map(renderViewBtn)}
+            </div>
+          </>
+        ) : null}
 
         <span className="dock-divider" aria-hidden="true" />
 
