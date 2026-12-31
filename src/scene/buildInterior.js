@@ -464,23 +464,42 @@ export function buildInterior(mats) {
   addBox(bedsideBooksAnchor, 0.2, 0.035, 0.15, bookMats[1], 0, 0.0175, 0);
   uf.add(bedsideBooksAnchor);
 
-  // Floor-to-ceiling matte taupe wardrobe against the master suite West wall with vertical brass pulls
-  addRounded(uf, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, -3.5, ufY + (ufH - 0.38) * 0.5 + 0.02, -5.9);
-  [-6.4, -5.9, -5.4].forEach((wz) => {
-    addBox(uf, 0.03, 0.85, 0.02, mats.brass, -3.18, ufY + 1.25, wz, { cast: false, receive: false });
+  // Swappable anchor for `wardrobe.glb` (floor-to-ceiling walnut/glass closet on West wall)
+  const wardrobeAnchor = new THREE.Group();
+  wardrobeAnchor.name = 'anchor_wardrobe';
+  wardrobeAnchor.position.set(-3.68, ufY + 0.02, -5.85);
+  addRounded(wardrobeAnchor, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, 0.18, (ufH - 0.38) * 0.5, 0);
+  [-0.5, 0, 0.5].forEach((wz) => {
+    addBox(wardrobeAnchor, 0.03, 0.85, 0.02, mats.brass, 0.5, 1.25, wz, { cast: false, receive: false });
   });
+  uf.add(wardrobeAnchor);
 
-  // Cozy accent reading armchair (clear of both the bathroom doorway and hanging stair entry)
-  const chair = new THREE.Group();
-  chair.position.set(-2.55, ufY + 0.02, -2.55);
-  chair.rotation.y = 0.65;
-  addRounded(chair, 0.76, 0.34, 0.74, 0.06, mats.fabricLinen, 0, 0.28, 0);
-  addRounded(chair, 0.76, 0.4, 0.16, 0.05, mats.fabricLinen, 0, 0.56, -0.32);
-  addBox(chair, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, -0.26);
-  addBox(chair, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, -0.26);
-  addBox(chair, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, 0.26);
-  addBox(chair, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
-  uf.add(chair);
+  // Swappable anchor for `reading_chair.glb` (tufted leather lounge chair + ottoman)
+  const readingChairAnchor = new THREE.Group();
+  readingChairAnchor.name = 'anchor_readingChair';
+  readingChairAnchor.position.set(-2.38, ufY + 0.02, -2.68);
+  addRounded(readingChairAnchor, 0.76, 0.34, 0.74, 0.06, mats.fabricLinen, 0, 0.28, 0);
+  addRounded(readingChairAnchor, 0.76, 0.4, 0.16, 0.05, mats.fabricLinen, 0, 0.56, -0.32);
+  addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, -0.26);
+  addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, -0.26);
+  addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, 0.26);
+  addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
+  uf.add(readingChairAnchor);
+
+  // Swappable anchor for `side_table.glb` beside the reading lounge chair
+  const sideTableAnchor = new THREE.Group();
+  sideTableAnchor.name = 'anchor_sideTable';
+  sideTableAnchor.position.set(-3.08, ufY + 0.02, -2.36);
+  uf.add(sideTableAnchor);
+
+  // Swappable anchor for `floor_lamp.glb` in the reading corner + soft warm light pool
+  const floorLampAnchor = new THREE.Group();
+  floorLampAnchor.name = 'anchor_floorLamp';
+  floorLampAnchor.position.set(-3.62, ufY + 0.02, -2.92);
+  uf.add(floorLampAnchor);
+  const readingGlow = new THREE.PointLight(0xffcb8c, 0.55, 3.2, 2);
+  readingGlow.position.set(-3.62, ufY + 1.48, -2.92);
+  uf.add(readingGlow);
 
   // Swappable anchor for `ceiling_linear_lamp.glb` (aligned flush to ceiling bottom y = 7.04)
   const ceilingLampAnchor = new THREE.Group();
@@ -510,9 +529,18 @@ export function buildInterior(mats) {
   addBox(stairDownGate, 0.06, 0.24, 0.11, mats.brass, -0.44, 1.02, 0.075, { cast: false, receive: false });
   uf.add(stairDownGate);
 
-  // Indoor plants (flat ceiling hatch replaced by real hanging stair; stray doorway wood-deck block removed)
-  addIndoorPlant(uf, mats, -3.65, ufY + 0.02, -2.38, 0.74);
-  addIndoorPlant(uf, mats, 2.85, ufY + 0.02, -2.5, 0.82);
+  // Swappable anchors for two distinct potted indoor plants (monstera SW, corner monstera SE)
+  const plantMonsteraAnchor = new THREE.Group();
+  plantMonsteraAnchor.name = 'anchor_plantMonstera';
+  plantMonsteraAnchor.position.set(-3.64, ufY + 0.02, -2.32);
+  addIndoorPlant(plantMonsteraAnchor, mats, 0, 0, 0, 0.74);
+  uf.add(plantMonsteraAnchor);
+
+  const plantFiddleAnchor = new THREE.Group();
+  plantFiddleAnchor.name = 'anchor_plantFiddle';
+  plantFiddleAnchor.position.set(2.68, ufY + 0.02, -2.62);
+  addIndoorPlant(plantFiddleAnchor, mats, 0, 0, 0, 0.82);
+  uf.add(plantFiddleAnchor);
   interior.add(uf);
 
   return {
@@ -527,6 +555,12 @@ export function buildInterior(mats) {
       scentedCandle: scentedCandleAnchor,
       bedsideBooks: bedsideBooksAnchor,
       ceilingLinearLamp: ceilingLampAnchor,
+      wardrobe: wardrobeAnchor,
+      readingChair: readingChairAnchor,
+      sideTable: sideTableAnchor,
+      floorLamp: floorLampAnchor,
+      plantMonstera: plantMonsteraAnchor,
+      plantFiddle: plantFiddleAnchor,
     },
     dispose() {
       feltMat.dispose();

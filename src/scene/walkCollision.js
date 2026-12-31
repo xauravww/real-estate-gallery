@@ -349,27 +349,118 @@ export function sampleFloorY(x, z, currentY) {
   return bestStairY !== null ? bestStairY : bestY;
 }
 
-export function resolveWalkCollision(x, y, z, radius = 0.36) {
+// Dynamic AABBs registered straight from loaded .glb meshes so players can never
+// walk inside imported furniture regardless of scale, rotation, or nudges.
+const DYNAMIC_BOXES = [];
+
+export function registerSolidBox(box) {
+  DYNAMIC_BOXES.push(box);
+}
+
+export function clearDynamicBoxes() {
+  DYNAMIC_BOXES.length = 0;
+}
+
+export function getDynamicBoxCount() {
+  return DYNAMIC_BOXES.length;
+}
+
+// 3D AABB push-out for Orbit Mode camera so users cannot zoom/orbit inside
+// the bed, nightstands, wardrobe, chairs, plants, SUV, or walls even without Walk Mode.
+export function resolveCameraCollision(pos, radius = 0.26) {
+  let nx = pos.x;
+  let ny = pos.y;
+  let nz = pos.z;
+
+  for (let iter = 0; iter < 3; iter++) {
+    let pushed = false;
+    const list = DYNAMIC_BOXES;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      const cx = Math.max(b.minX, Math.min(nx, b.maxX));
+      const cy = Math.max(b.minY, Math.min(ny, b.maxY));
+      const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
+      const dx = nx - cx;
+      const dy = ny - cy;
+      const dz = nz - cz;
+      const distSq = dx * dx + dy * dy + dz * dz;
+
+      if (distSq < radius * radius) {
+        pushed = true;
+        if (distSq < 1e-8) {
+          // Camera center is inside box: push out toward nearest surface (prefer lifting slightly above low furniture)
+          const toTop = b.maxY - ny;
+          const toLeft = nx - b.minX;
+          const toRight = b.maxX - nx;
+          const toBack = nz - b.minZ;
+          const toFront = b.maxZ - nz;
+          const minD = Math.min(toTop, toLeft, toRight, toBack, toFront);
+          if (minD === toTop) ny = b.maxY + radius;
+          else if (minD === toLeft) nx = b.minX - radius;
+          else if (minD === toRight) nx = b.maxX + radius;
+          else if (minD === toBack) nz = b.minZ - radius;
+          else nz = b.maxZ + radius;
+        } else {
+          const dist = Math.sqrt(distSq);
+          const push = radius - dist;
+          nx += (dx / dist) * push;
+          ny += (dy / dist) * push;
+          nz += (dz / dist) * push;
+        }
+      }
+    }
+    if (!pushed) break;
+  }
+
+  pos.x = nx;
+  pos.y = ny;
+  pos.z = nz;
+}
+
+export function resolveWalkCollision(x, y, z, radius = 0.42) {
   let nx = x;
   let nz = z;
   const eyeTop = y + 1.65;
 
-  for (let i = 0; i < SOLID_BOXES.length; i++) {
-    const b = SOLID_BOXES[i];
-    if (eyeTop < b.minY + 0.12 || y > b.maxY - 0.1) continue;
+  // Multi-iteration push-out prevents squeezing between adjacent walls & furniture
+  for (let iter = 0; iter < 3; iter++) {
+    let pushed = false;
+    const lists = [SOLID_BOXES, DYNAMIC_BOXES];
+    for (let l = 0; l < lists.length; l++) {
+      const list = lists[l];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        if (eyeTop < b.minY + 0.12 || y > b.maxY - 0.1) continue;
 
-    const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
-    const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
-    const dx = nx - closestX;
-    const dz = nz - closestZ;
-    const distSq = dx * dx + dz * dz;
+        const closestX = Math.max(b.minX, Math.min(nx, b.maxX));
+        const closestZ = Math.max(b.minZ, Math.min(nz, b.maxZ));
+        const dx = nx - closestX;
+        const dz = nz - closestZ;
+        const distSq = dx * dx + dz * dz;
 
-    if (distSq < radius * radius) {
-      const dist = Math.sqrt(distSq) || 0.0001;
-      const push = radius - dist;
-      nx += (dx / dist) * push;
-      nz += (dz / dist) * push;
+        if (distSq < radius * radius) {
+          pushed = true;
+          if (distSq < 1e-8) {
+            // Inside the box: push out toward the nearest face
+            const toLeft = nx - b.minX;
+            const toRight = b.maxX - nx;
+            const toBack = nz - b.minZ;
+            const toFront = b.maxZ - nz;
+            const minD = Math.min(toLeft, toRight, toBack, toFront);
+            if (minD === toLeft) nx = b.minX - radius;
+            else if (minD === toRight) nx = b.maxX + radius;
+            else if (minD === toBack) nz = b.minZ - radius;
+            else nz = b.maxZ + radius;
+          } else {
+            const dist = Math.sqrt(distSq);
+            const push = radius - dist;
+            nx += (dx / dist) * push;
+            nz += (dz / dist) * push;
+          }
+        }
+      }
     }
+    if (!pushed) break;
   }
 
   return { x: nx, z: nz };

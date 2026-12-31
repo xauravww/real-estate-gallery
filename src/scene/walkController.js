@@ -202,18 +202,20 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
 
     if (startPose) {
       zone = zoneKey;
-      const resolved = resolveWalkCollision(startPose.x, spawn.y, startPose.z, 0.36);
+      const resolved = resolveWalkCollision(startPose.x, spawn.y, startPose.z, 0.42);
       pos.set(resolved.x, sampleFloorY(resolved.x, resolved.z, spawn.y), resolved.z);
       yaw = startPose.yaw;
       pitch = typeof startPose.pitch === 'number' ? startPose.pitch : 0.04;
     } else if (restoreSaved && validSaved) {
       zone = validSaved.zone;
-      pos.set(validSaved.x, validSaved.y, validSaved.z);
+      const resolved = resolveWalkCollision(validSaved.x, validSaved.y, validSaved.z, 0.42);
+      pos.set(resolved.x, validSaved.y, resolved.z);
       yaw = validSaved.yaw;
       pitch = typeof validSaved.pitch === 'number' ? validSaved.pitch : 0.04;
     } else {
       zone = zoneKey;
-      pos.set(spawn.x, spawn.y, spawn.z);
+      const resolved = resolveWalkCollision(spawn.x, spawn.y, spawn.z, 0.42);
+      pos.set(resolved.x, spawn.y, resolved.z);
       yaw = spawn.yaw;
       pitch = 0.04;
     }
@@ -337,7 +339,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     const nextX = pos.x + (fwdX * forward + rightX * strafe) * speed * dt;
     const nextZ = pos.z + (fwdZ * forward + rightZ * strafe) * speed * dt;
 
-    const resolved = resolveWalkCollision(nextX, pos.y, nextZ, 0.36);
+    const resolved = resolveWalkCollision(nextX, pos.y, nextZ, 0.42);
     pos.x = resolved.x;
     pos.z = resolved.z;
 

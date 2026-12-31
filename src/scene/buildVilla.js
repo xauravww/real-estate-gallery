@@ -59,17 +59,37 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
   }
 
   if (curtains) {
-    const curH = height - frameT * 2 - 0.06;
+    const curH = height - frameT * 2 - 0.04;
+    const panelW = 0.78;
+    // Matte-bronze ceiling curtain track spanning the full glass wall
+    addBox(group, innerW - 0.04, 0.032, 0.042, mats.bronzeFrame, 0, curH * 0.5 + 0.016, -0.17, {
+      cast: false,
+      receive: false,
+    });
+    // Sculpted S-wave pleated sheer linen panels flanking each side
     [-1, 1].forEach((side) => {
-      const baseX = side * (innerW * 0.5 - 0.48);
-      for (let f = 0; f < 4; f++) {
-        const fold = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.065, 0.085, curH, 8, 1, true),
-          mats.sheerCurtain
-        );
-        fold.position.set(baseX + (f - 1.5) * 0.13, 0, -0.16 + (f % 2) * 0.04);
-        group.add(fold);
+      const geo = new THREE.PlaneGeometry(panelW, curH, 28, 18);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const u = (vx + panelW * 0.5) / panelW; // 0..1 across curtain width
+        const v = (curH * 0.5 - vy) / curH; // 0 at top track -> 1 at floor hem
+        const fullness = 0.55 + v * 0.55; // tighter pinch at top gliders, fuller drape near floor
+        const wave =
+          Math.sin(u * Math.PI * 10 + (side < 0 ? 0.3 : 1.1)) * 0.055 * fullness +
+          Math.sin(u * Math.PI * 20) * 0.012 * v;
+        const flare = side * v * v * 0.045; // subtle natural gravity splay toward wall edge
+        pos.setX(i, vx + flare);
+        pos.setZ(i, wave);
       }
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mats.sheerCurtain);
+      const baseX = side * (innerW * 0.5 - panelW * 0.5 - 0.06);
+      mesh.position.set(baseX, -0.01, -0.17);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      group.add(mesh);
     });
   }
 

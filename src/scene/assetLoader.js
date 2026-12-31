@@ -4,6 +4,7 @@ import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { registerSolidBox, clearDynamicBoxes } from './walkCollision.js';
 
 // Shared r188 GLTFLoader + Draco + KTX2 + Meshopt pipeline.
 // Normalizes imported models by bounding box, grounds min.y to anchor y=0,
@@ -86,10 +87,30 @@ export function createAssetLoader(renderer) {
     return wrapper;
   }
 
+  function addColliderFromObject(obj, padding = 0.04) {
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    obj.traverse((node) => {
+      if (!node.isMesh || !node.visible) return;
+      box.expandByObject(node);
+    });
+    if (box.isEmpty()) return;
+    registerSolidBox({
+      minX: box.min.x - padding,
+      maxX: box.max.x + padding,
+      minZ: box.min.z - padding,
+      maxZ: box.max.z + padding,
+      minY: box.min.y,
+      maxY: box.max.y,
+    });
+  }
+
   async function loadAndAttachModels(manifest, anchors) {
     const results = { loaded: [], failed: [] };
     const entries = Object.entries(manifest).filter(([, cfg]) => cfg.enabled && cfg.url);
     if (!entries.length) return results;
+
+    clearDynamicBoxes();
 
     await Promise.all(
       entries.map(async ([key, cfg]) => {
@@ -123,6 +144,7 @@ export function createAssetLoader(renderer) {
                 child.visible = false;
               });
               slot.add(clone);
+              if (cfg.collide) addColliderFromObject(clone, cfg.collidePadding ?? 0.04);
               if (gltf.animations?.length) {
                 const mixer = new THREE.AnimationMixer(clone);
                 mixer.clipAction(gltf.animations[0]).play();
@@ -135,6 +157,7 @@ export function createAssetLoader(renderer) {
               child.visible = false;
             });
             anchorTarget.add(normalized);
+            if (cfg.collide) addColliderFromObject(normalized, cfg.collidePadding ?? 0.04);
             if (gltf.animations?.length) {
               const mixer = new THREE.AnimationMixer(normalized);
               mixer.clipAction(gltf.animations[0]).play();
@@ -197,6 +220,7 @@ export function createAssetLoader(renderer) {
   }
 
   function dispose() {
+    clearDynamicBoxes();
     mixers.forEach((m) => m.stopAllAction());
     mixers.length = 0;
     loadedTextures.forEach((t) => t.dispose());

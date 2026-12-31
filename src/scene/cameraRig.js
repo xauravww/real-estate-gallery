@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { resolveCameraCollision } from './walkCollision.js';
 
 // Smooth damped OrbitControls + frame-rate-independent preset & FOV transitions.
 // Enforces hard spatial bounds:
@@ -52,6 +53,11 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, activeBounds.minX, activeBounds.maxX);
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, activeBounds.minY, activeBounds.maxY);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, activeBounds.minZ, activeBounds.maxZ);
+      resolveCameraCollision(camera.position, 0.28);
+      // Re-clamp to room walls after furniture push-out so camera never pops outside a wall
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, activeBounds.minX, activeBounds.maxX);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, activeBounds.minY, activeBounds.maxY);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, activeBounds.minZ, activeBounds.maxZ);
     } else {
       // Exterior: stay tightly framed around the villa estate and above ground
       controls.target.x = THREE.MathUtils.clamp(controls.target.x, EXTERIOR_TARGET_BOUNDS.minX, EXTERIOR_TARGET_BOUNDS.maxX);
@@ -60,6 +66,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, EXTERIOR_CAM_BOUNDS.minX, EXTERIOR_CAM_BOUNDS.maxX);
       camera.position.y = THREE.MathUtils.clamp(camera.position.y, EXTERIOR_CAM_BOUNDS.minY, EXTERIOR_CAM_BOUNDS.maxY);
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, EXTERIOR_CAM_BOUNDS.minZ, EXTERIOR_CAM_BOUNDS.maxZ);
+      resolveCameraCollision(camera.position, 0.28);
     }
   }
 
