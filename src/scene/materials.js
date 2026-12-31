@@ -61,9 +61,11 @@ export function createSceneMaterials(textures) {
       metalness: 0.0,
     }),
     woodDark: new THREE.MeshStandardMaterial({
-      color: 0x3b2517,
+      color: 0x5c3c27,
       map: textures.wood.color,
-      roughness: 0.58,
+      normalMap: textures.wood.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.56,
       metalness: 0.02,
     }),
     bronzeFrame: new THREE.MeshStandardMaterial({
@@ -175,10 +177,14 @@ export function createSceneMaterials(textures) {
       roughness: 0.88,
     }),
     interiorWall: new THREE.MeshStandardMaterial({
-      color: 0xf1e5d2,
+      color: 0xf1e7d8,
+      map: textures.stucco.color,
+      normalMap: textures.stucco.normal,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      roughnessMap: textures.stucco.roughness,
       emissive: 0xffc680,
-      emissiveIntensity: 0.45,
-      roughness: 0.92,
+      emissiveIntensity: 0.22,
+      roughness: 0.95,
     }),
     interiorCeilingGlow: new THREE.MeshStandardMaterial({
       color: 0xfff5e2,

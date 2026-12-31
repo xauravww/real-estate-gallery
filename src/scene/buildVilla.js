@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildInterior } from './buildInterior.js';
 import { buildBathroom } from './buildBathroom.js';
+import { buildBalcony } from './buildBalcony.js';
 import { ROOF_STAIR } from './walkCollision.js';
 
 function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } = {}) {
@@ -327,6 +328,10 @@ export function buildVilla(mats) {
   addBox(slatBox, 1.01, sbH, sbT, mats.woodDark, -4.645, ufY + sbH / 2, sbZ1 - sbT / 2);
   addBox(slatBox, 3.1, 0.225, sbT, mats.woodDark, -6.7, ufY + 0.1125, sbZ1 - sbT / 2);
   addBox(slatBox, 3.1, sbTop - (ufY + 2.775), sbT, mats.woodDark, -6.7, (ufY + 2.775 + sbTop) / 2, sbZ1 - sbT / 2);
+  // Solid NW corner return closure sealing the gap between Master North stucco wall (z=-7.42..-7.08)
+  // and the West bathroom slat-box north wall (z=-6.90) — zero gap, zero interior fixture overlap
+  addBox(slatBox, 0.28, sbH, 0.74, mats.stucco, -4.22, ufY + sbH / 2, -7.05);
+  addBox(slatBox, 0.045, sbH + 0.01, 0.045, mats.bronzeFrame, -4.345, ufY + sbH / 2, -7.405, { cast: false, receive: false });
   // East wall shared with the master suite, split around a real 0.9m bathroom doorway (z = -4.15..-3.25)
   addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -5.525);
   addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -1.875);
@@ -429,10 +434,11 @@ export function buildVilla(mats) {
   for (let i = 0; i < 16; i++) {
     addBox(perg, 3.35, 0.13, 0.085, mats.woodSlat, 5.12, ufY + ufH - 0.06, -4.8 + i * 0.37);
   }
-  addRounded(perg, 0.85, 0.34, 0.85, 0.06, mats.fabricLinen, 5.1, ufY + 0.18, -1.9);
-  addRounded(perg, 0.85, 0.38, 0.18, 0.05, mats.fabricLinen, 5.1, ufY + 0.5, -2.25);
-  addTerracePlant(perg, mats, 6.1, ufY, -4.2);
   villa.add(perg);
+
+  // Resort balcony & east pergola terrace decking, planters, string lights, lanterns & patio sofa anchors
+  const balcony = buildBalcony(mats);
+  villa.add(balcony.group);
 
   // ---- 8. Beveled Flat Cantilevered Roof Slab (cut out for hanging stair) + Solar Array + Skylight ----
   const rMinX = -10.2;
@@ -450,11 +456,11 @@ export function buildVilla(mats) {
   addBox(villa, 15.28, 0.095, 0.09, mats.bronzeFrame, -2.6, 7.57, rMaxZ, { cast: false, receive: false });
   addBox(villa, 0.09, 0.095, 8.28, mats.bronzeFrame, rMinX, 7.57, -3.7, { cast: false, receive: false });
   addBox(villa, 0.09, 0.095, 8.28, mats.bronzeFrame, rMaxX, 7.57, -3.7, { cast: false, receive: false });
-  // Low rooftop parapet guard rail so Walk Mode feels bounded on the roof
-  addBox(villa, 14.8, 0.42, 0.08, mats.bronzeFrame, -2.6, 7.82, 0.35);
-  addBox(villa, 14.8, 0.42, 0.08, mats.bronzeFrame, -2.6, 7.82, -7.75);
-  addBox(villa, 0.08, 0.42, 8.1, mats.bronzeFrame, -10.15, 7.82, -3.7);
-  addBox(villa, 0.08, 0.42, 8.1, mats.bronzeFrame, 4.95, 7.82, -3.7);
+  // Low rooftop parapet guard rail — full outer width/depth so all 4 corners close miter-tight with zero slits
+  addBox(villa, 15.18, 0.42, 0.08, mats.bronzeFrame, -2.6, 7.82, 0.35);
+  addBox(villa, 15.18, 0.42, 0.08, mats.bronzeFrame, -2.6, 7.82, -7.75);
+  addBox(villa, 0.08, 0.42, 8.18, mats.bronzeFrame, -10.15, 7.82, -3.7);
+  addBox(villa, 0.08, 0.42, 8.18, mats.bronzeFrame, 4.95, 7.82, -3.7);
 
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 3; col++) {
@@ -628,10 +634,11 @@ export function buildVilla(mats) {
 
   return {
     group: villa,
-    anchors: { ...interior.anchors, ...bathroom.anchors },
+    anchors: { ...interior.anchors, ...bathroom.anchors, ...balcony.anchors },
     dispose() {
       interior.dispose();
       bathroom.dispose();
+      balcony.dispose();
     },
   };
 }

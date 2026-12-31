@@ -606,10 +606,10 @@ export function buildInterior(mats) {
   });
   uf.add(wardrobeAnchor);
 
-  // Balcony lounge anchors (moved out of the Master stair landing so descending the stairs is 100% clear)
+  // Balcony lounge anchors tucked neatly onto the WEST bay so the bedroom exit & pergola way stay 100% open
   const readingChairAnchor = new THREE.Group();
   readingChairAnchor.name = 'anchor_readingChair';
-  readingChairAnchor.position.set(1.35, ufY + 0.005, 0.25);
+  readingChairAnchor.position.set(-3.18, ufY + 0.02, -0.22);
   addRounded(readingChairAnchor, 0.76, 0.34, 0.74, 0.06, mats.fabricLinen, 0, 0.28, 0);
   addRounded(readingChairAnchor, 0.76, 0.4, 0.16, 0.05, mats.fabricLinen, 0, 0.56, -0.32);
   addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, -0.28, 0.07, -0.26);
@@ -618,19 +618,19 @@ export function buildInterior(mats) {
   addBox(readingChairAnchor, 0.05, 0.14, 0.05, mats.woodDark, 0.28, 0.07, 0.26);
   uf.add(readingChairAnchor);
 
-  // Round oak side table beside the balcony lounge chair
+  // Round oak side table beside the west-bay balcony armchair
   const sideTableAnchor = new THREE.Group();
   sideTableAnchor.name = 'anchor_sideTable';
-  sideTableAnchor.position.set(2.32, ufY + 0.005, -0.15);
+  sideTableAnchor.position.set(-2.42, ufY + 0.02, -0.78);
   uf.add(sideTableAnchor);
 
-  // Drum tripod floor lamp completing the evening balcony lounge corner
+  // Drum tripod floor lamp tucked cleanly in the corner beside the armchair
   const floorLampAnchor = new THREE.Group();
   floorLampAnchor.name = 'anchor_floorLamp';
-  floorLampAnchor.position.set(2.75, ufY + 0.005, -0.82);
+  floorLampAnchor.position.set(-3.78, ufY + 0.02, -0.92);
   uf.add(floorLampAnchor);
-  const readingGlow = new THREE.PointLight(0xffcb8c, 0.55, 3.6, 2);
-  readingGlow.position.set(2.75, ufY + 1.48, -0.82);
+  const readingGlow = new THREE.PointLight(0xffcb8c, 0.62, 4.0, 2);
+  readingGlow.position.set(-3.78, ufY + 1.48, -0.92);
   uf.add(readingGlow);
 
   // Swappable anchor for `ceiling_linear_lamp.glb` (aligned flush to ceiling bottom y = 7.04)
@@ -643,12 +643,12 @@ export function buildInterior(mats) {
   // Closed architectural stair-down gate flush against East wall paneling (solid leaf + mullions + handle)
   const stairDownGate = new THREE.Group();
   stairDownGate.name = 'MasterStairDownGate';
-  stairDownGate.position.set(3.225, ufY, -4.65);
-  stairDownGate.rotation.y = Math.PI * 0.5;
+  stairDownGate.position.set(3.215, ufY, -4.65);
+  stairDownGate.rotation.y = -Math.PI * 0.5;
   addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, -0.58, 1.17, 0);
   addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, 0.58, 1.17, 0);
   addBox(stairDownGate, 1.24, 0.09, 0.08, mats.bronzeFrame, 0, 2.3, 0);
-  // Solid door leaf + frosted glass panel + transom & horizontal mullions so it reads as a real door
+  // Solid door leaf + frosted glass panel + mullions + real brushed-brass lever handle, lock & hinges
   addBox(stairDownGate, 1.06, 2.16, 0.05, mats.woodDark, 0, 1.12, 0.01);
   const downGateGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.65), mats.glass);
   downGateGlass.position.set(0, 1.24, 0.042);
@@ -658,7 +658,30 @@ export function buildInterior(mats) {
   });
   addBox(stairDownGate, 1.04, 0.05, 0.06, mats.bronzeFrame, 0, 1.24, 0.05, { cast: false, receive: false });
   addBox(stairDownGate, 0.88, 0.05, 0.07, mats.soffitGlow, 0, 1.02, 0.055, { cast: false, receive: false });
-  addBox(stairDownGate, 0.06, 0.24, 0.11, mats.brass, -0.44, 1.02, 0.075, { cast: false, receive: false });
+  // Brushed-brass door handle rosette, lever bar, privacy lock escutcheon & thumb-turn
+  const sgRosette = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 16), mats.brass);
+  sgRosette.rotation.x = Math.PI * 0.5;
+  sgRosette.position.set(-0.42, 1.02, 0.056);
+  const sgNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.048, 12), mats.brass);
+  sgNeck.rotation.x = Math.PI * 0.5;
+  sgNeck.position.set(-0.42, 1.02, 0.078);
+  addRounded(stairDownGate, 0.145, 0.024, 0.02, 0.006, mats.brass, -0.355, 1.02, 0.102, { cast: false, receive: false });
+  const sgLockEsc = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 16), mats.brass);
+  sgLockEsc.rotation.x = Math.PI * 0.5;
+  sgLockEsc.position.set(-0.42, 0.91, 0.056);
+  addBox(stairDownGate, 0.014, 0.038, 0.022, mats.bronzeFrame, -0.42, 0.91, 0.072, { cast: false, receive: false });
+  // Vertical brushed-brass architectural pull bar along latch edge
+  addRounded(stairDownGate, 0.022, 0.58, 0.022, 0.005, mats.brass, -0.46, 1.16, 0.095, { cast: false, receive: false });
+  [-0.22, 0.22].forEach((py) => {
+    addBox(stairDownGate, 0.018, 0.018, 0.046, mats.brass, -0.46, 1.16 + py, 0.068, { cast: false, receive: false });
+  });
+  // 3 brushed-brass butt hinges on the right jamb side
+  [0.34, 1.12, 1.88].forEach((hy) => {
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 10), mats.brass);
+    h.position.set(0.535, hy, 0.046);
+    stairDownGate.add(h);
+  });
+  stairDownGate.add(sgRosette, sgNeck, sgLockEsc);
   uf.add(stairDownGate);
 
   // Full-perimeter matte-bronze baseboards (spaced cleanly in front of plaster walls -> zero Z-fighting)
@@ -754,14 +777,42 @@ export function buildInterior(mats) {
   });
   uf.add(eastPanelGroup);
 
-  // Clean minimalist leaning floor mirror on East wall beside stair-down door (cloth removed)
+  // Sleek 3-drawer walnut dresser console flush against East wall beneath the mirror (with real brass handles)
+  const dresserGroup = new THREE.Group();
+  dresserGroup.name = 'EastMirrorDrawerConsole';
+  dresserGroup.position.set(3.01, ufY + 0.02, -3.52);
+  // Matte-bronze recessed plinth base
+  addBox(dresserGroup, 0.34, 0.08, 0.82, mats.bronzeFrame, 0.01, 0.04, 0, { cast: true, receive: true });
+  // Walnut carcass + crisp cream stone top slab
+  addRounded(dresserGroup, 0.38, 0.66, 0.88, 0.008, mats.woodDark, 0, 0.41, 0, { cast: true, receive: true });
+  addRounded(dresserGroup, 0.4, 0.032, 0.91, 0.006, mats.fabricLinen, 0, 0.756, 0, { cast: true, receive: true });
+  // 3 stacked chamfered drawer fronts with shadow gaps & brushed-brass horizontal bar pulls
+  [0.19, 0.41, 0.63].forEach((dy) => {
+    addRounded(dresserGroup, 0.024, 0.19, 0.82, 0.004, mats.woodSlat, -0.194, dy, 0, { cast: false, receive: true });
+    // Slim brushed-brass handle bar + two standoffs
+    addRounded(dresserGroup, 0.018, 0.018, 0.24, 0.004, mats.brass, -0.232, dy + 0.015, 0, { cast: false, receive: false });
+    [-0.085, 0.085].forEach((hz) => {
+      addBox(dresserGroup, 0.03, 0.014, 0.014, mats.brass, -0.214, dy + 0.015, hz, { cast: false, receive: false });
+    });
+  });
+  // Small decorative tray & amber diffuser bottle resting cleanly on top
+  addRounded(dresserGroup, 0.16, 0.018, 0.24, 0.006, mats.bronzeFrame, -0.02, 0.781, -0.22, { cast: false, receive: true });
+  const diffuserBottle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 0.09, 12), mats.glass);
+  diffuserBottle.position.set(-0.02, 0.835, -0.22);
+  const diffuserCap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.024, 10), mats.brass);
+  diffuserCap.position.set(-0.02, 0.892, -0.22);
+  dresserGroup.add(diffuserBottle, diffuserCap);
+  uf.add(dresserGroup);
+
+  // Wall-mounted bronze-framed reflective mirror centered cleanly above the walnut drawer console
   const mirrorAnchor = new THREE.Group();
   mirrorAnchor.name = 'anchor_fullLengthMirror';
-  mirrorAnchor.position.set(2.86, ufY + 0.02, -3.55);
-  mirrorAnchor.rotation.y = -Math.PI * 0.62;
+  mirrorAnchor.position.set(3.182, ufY + 0.92, -3.52);
+  mirrorAnchor.rotation.y = -Math.PI * 0.5;
   const mirrorGroup = new THREE.Group();
-  mirrorGroup.rotation.x = -0.11;
-  addRounded(mirrorGroup, 0.56, 1.68, 0.036, 0.008, mats.bronzeFrame, 0, 0.84, 0, { cast: true, receive: true });
+  // Subtle warm backlit halo strip recessed behind mirror frame
+  addBox(mirrorGroup, 0.7, 1.38, 0.014, mats.soffitGlow, 0, 0.7, -0.012, { cast: false, receive: false });
+  addRounded(mirrorGroup, 0.68, 1.36, 0.034, 0.008, mats.bronzeFrame, 0, 0.7, 0.006, { cast: true, receive: true });
   const realMirrorMat = new THREE.MeshPhysicalMaterial({
     color: 0xcfd7de,
     metalness: 0.96,
@@ -772,8 +823,8 @@ export function buildInterior(mats) {
     envMapIntensity: 1.85,
   });
   extraPlateMats.push(realMirrorMat);
-  const mirrorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.49, 1.61), realMirrorMat);
-  mirrorPane.position.set(0, 0.84, 0.021);
+  const mirrorPane = new THREE.Mesh(new THREE.PlaneGeometry(0.61, 1.29), realMirrorMat);
+  mirrorPane.position.set(0, 0.7, 0.026);
   mirrorGroup.add(mirrorPane);
   mirrorAnchor.add(mirrorGroup);
   uf.add(mirrorAnchor);

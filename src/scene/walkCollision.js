@@ -91,9 +91,11 @@ export const WALK_PORTALS = [
     label: 'Step onto Balcony',
     fromZone: 'bedroom',
     toZone: 'balcony',
-    x: -1.2,
-    z: -2.45,
-    radius: 0.85,
+    x: -2.45,
+    z: -2.6,
+    radius: 1.05,
+    maxY: 4.18,
+    zoneBox: { minX: -3.55, maxX: -1.45, minZ: -3.75, maxZ: -2.14 },
   },
   {
     id: 'enter_master_suite',
@@ -127,9 +129,9 @@ export const WALK_PORTALS = [
     label: 'Take Stairs to Roof',
     fromZone: 'bedroom',
     toZone: 'rooftop',
-    x: -1.42,
+    x: -1.18,
     z: -2.84,
-    radius: 0.85,
+    radius: 0.62,
   },
   {
     id: 'back_master_lift',
@@ -240,8 +242,8 @@ export const SOLID_BOXES = [
   { minX: -5.94, maxX: -4.02, minZ: -5.78, maxZ: -4.5, minY: 0.28, maxY: 1.4 },
   // Wood slat privacy screen east of the bathroom doorway
   { minX: -2.36, maxX: -2.2, minZ: -7.14, maxZ: -6.28, minY: 0.28, maxY: 3.4 },
-  // Staircase enclosure blocker so Walk Mode cannot climb or walk through stairs
-  { minX: 3.82, maxX: 5.25, minZ: -7.25, maxZ: -2.05, minY: 0.28, maxY: 7.7 },
+  // Ground-floor staircase enclosure blocker (strictly under the y=3.58 balcony soffit, NOT blocking the pergola!)
+  { minX: 3.82, maxX: 5.25, minZ: -7.25, maxZ: -2.05, minY: 0.28, maxY: 3.58 },
   // Glass home lift shaft in the Master East wing / NE living corner
   { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 0.28, maxY: 7.75 },
   // Roof lift overrun bulkhead
@@ -256,6 +258,8 @@ export const SOLID_BOXES = [
   // West wing / slat-box shell walls (bathroom interior is hollow; master door gap at z = -4.15..-3.25)
   { minX: -9.45, maxX: -9.0, minZ: -7.1, maxZ: -0.35, minY: 3.98, maxY: 7.45 },
   { minX: -9.3, maxX: -4.14, minZ: -0.75, maxZ: -0.45, minY: 3.98, maxY: 7.45 },
+  // Close the NW exterior wall return corner in Walk/Orbit collision as well
+  { minX: -4.38, maxX: -4.08, minZ: -7.45, maxZ: -6.78, minY: 3.98, maxY: 7.45 },
   { minX: -9.3, maxX: -4.3, minZ: -6.95, maxZ: -6.65, minY: 3.98, maxY: 7.45 },
   { minX: -4.38, maxX: -4.12, minZ: -7.1, maxZ: -4.15, minY: 3.98, maxY: 7.45 },
   { minX: -4.38, maxX: -4.12, minZ: -3.25, maxZ: -0.45, minY: 3.98, maxY: 7.45 },
@@ -273,7 +277,7 @@ export const SOLID_BOXES = [
   { minX: -2.2, maxX: 1.7, minZ: -7.02, maxZ: -6.36, minY: 3.98, maxY: 4.85 },
   { minX: 1.98, maxX: 2.12, minZ: -3.55, maxZ: -2.1, minY: 3.98, maxY: 7.2 },
   { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
-  { minX: 2.58, maxX: 3.22, minZ: -3.88, maxZ: -3.22, minY: 3.98, maxY: 5.75 },
+  { minX: 2.58, maxX: 3.22, minZ: -3.98, maxZ: -3.06, minY: 3.98, maxY: 5.75 },
 
   // Master -> Rooftop hanging stair side guardrails & floor-level under-stair blocker.
   // Keeps the West entrance (x < -1.16) open and stops blocking once feet climb onto treads (y > 4.15).
@@ -461,38 +465,41 @@ export function resolveCameraCollision(pos, radius = 0.26) {
 
   for (let iter = 0; iter < 3; iter++) {
     let pushed = false;
-    const list = DYNAMIC_BOXES;
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i];
-      const cx = Math.max(b.minX, Math.min(nx, b.maxX));
-      const cy = Math.max(b.minY, Math.min(ny, b.maxY));
-      const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
-      const dx = nx - cx;
-      const dy = ny - cy;
-      const dz = nz - cz;
-      const distSq = dx * dx + dy * dy + dz * dz;
+    const lists = [SOLID_BOXES, DYNAMIC_BOXES];
+    for (let l = 0; l < lists.length; l++) {
+      const list = lists[l];
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        const cx = Math.max(b.minX, Math.min(nx, b.maxX));
+        const cy = Math.max(b.minY, Math.min(ny, b.maxY));
+        const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
+        const dx = nx - cx;
+        const dy = ny - cy;
+        const dz = nz - cz;
+        const distSq = dx * dx + dy * dy + dz * dz;
 
-      if (distSq < radius * radius) {
-        pushed = true;
-        if (distSq < 1e-8) {
-          // Camera center is inside box: push out toward nearest surface (prefer lifting slightly above low furniture)
-          const toTop = b.maxY - ny;
-          const toLeft = nx - b.minX;
-          const toRight = b.maxX - nx;
-          const toBack = nz - b.minZ;
-          const toFront = b.maxZ - nz;
-          const minD = Math.min(toTop, toLeft, toRight, toBack, toFront);
-          if (minD === toTop) ny = b.maxY + radius;
-          else if (minD === toLeft) nx = b.minX - radius;
-          else if (minD === toRight) nx = b.maxX + radius;
-          else if (minD === toBack) nz = b.minZ - radius;
-          else nz = b.maxZ + radius;
-        } else {
-          const dist = Math.sqrt(distSq);
-          const push = radius - dist;
-          nx += (dx / dist) * push;
-          ny += (dy / dist) * push;
-          nz += (dz / dist) * push;
+        if (distSq < radius * radius) {
+          pushed = true;
+          if (distSq < 1e-8) {
+            // Camera center is inside box: push out toward nearest surface (prefer lifting slightly above low furniture)
+            const toTop = b.maxY - ny;
+            const toLeft = nx - b.minX;
+            const toRight = b.maxX - nx;
+            const toBack = nz - b.minZ;
+            const toFront = b.maxZ - nz;
+            const minD = Math.min(toTop, toLeft, toRight, toBack, toFront);
+            if (minD === toTop) ny = b.maxY + radius;
+            else if (minD === toLeft) nx = b.minX - radius;
+            else if (minD === toRight) nx = b.maxX + radius;
+            else if (minD === toBack) nz = b.minZ - radius;
+            else nz = b.maxZ + radius;
+          } else {
+            const dist = Math.sqrt(distSq);
+            const push = radius - dist;
+            nx += (dx / dist) * push;
+            ny += (dy / dist) * push;
+            nz += (dz / dist) * push;
+          }
         }
       }
     }
@@ -568,8 +575,17 @@ export function findNearestPortal(x, y, z, zone) {
             ? 0.28
             : 0.0;
     if (Math.abs(y - expectedFloor) > 1.2) continue;
+    if (typeof p.maxY === 'number' && y > p.maxY) continue;
+    // Never show "Step onto Balcony" while standing on/right inside the hanging stair footprint
+    if (p.id === 'go_balcony' && x >= -1.28 && z >= -3.45 && z <= -2.22) continue;
     const d = Math.hypot(x - p.x, z - p.z);
-    if (d <= p.radius && d < bestDist) {
+    const inBox =
+      p.zoneBox &&
+      x >= p.zoneBox.minX &&
+      x <= p.zoneBox.maxX &&
+      z >= p.zoneBox.minZ &&
+      z <= p.zoneBox.maxZ;
+    if ((d <= p.radius || inBox) && d < bestDist) {
       bestDist = d;
       best = p;
     }

@@ -184,22 +184,16 @@ export function createSceneTextures(maxAnisotropy = 8) {
     return [186 * base, 173 * base, 154 * base, h, seam ? 0.95 : 0.62 + (1 - vein) * 0.26];
   }, { normalStrength: 3.4, roughMin: 160, roughMax: 238, repeat: [1.5, 1.5], anisotropy: aniso }));
 
-  // 3. Board-Formed Architectural Concrete (subtle formwork seams + tie-rod holes)
+  // 3. Smooth Architectural Fair-Faced Micro-Cement (subtle tonal variation & crisp hairline seams, no tie-rod holes)
   const concrete = trackSet(buildPaintedPBR(256, (u, v) => {
     const mottle = tileFbm(u, v, 4, 5, 19);
     const grain = tileFbm(u, v, 16, 3, 43);
     const panelX = (u * 2) % 1;
-    const panelY = (v * 2) % 1;
-    const seam = panelX < 0.012 || panelY < 0.016;
-    const dTie = Math.min(
-      Math.hypot(panelX - 0.14, panelY - 0.5),
-      Math.hypot(panelX - 0.86, panelY - 0.5)
-    );
-    const tieHole = dTie < 0.022;
-    const h = seam ? 0.15 : tieHole ? 0.05 : 0.5 + mottle * 0.25 + (grain - 0.5) * 0.2;
-    const shade = seam ? 0.65 : tieHole ? 0.52 : 0.78 + mottle * 0.22 + (grain - 0.5) * 0.08;
-    return [212 * shade, 206 * shade, 196 * shade, h, seam ? 0.95 : 0.68 + (1 - mottle) * 0.24];
-  }, { normalStrength: 2.8, roughMin: 165, roughMax: 235, repeat: [2.8, 1.0], anisotropy: aniso }));
+    const seam = panelX < 0.008;
+    const h = seam ? 0.38 : 0.5 + mottle * 0.16 + (grain - 0.5) * 0.12;
+    const shade = seam ? 0.89 : 0.82 + mottle * 0.16 + (grain - 0.5) * 0.05;
+    return [216 * shade, 210 * shade, 200 * shade, h, seam ? 0.92 : 0.72 + (1 - mottle) * 0.18];
+  }, { normalStrength: 1.4, roughMin: 175, roughMax: 232, repeat: [2.8, 1.0], anisotropy: aniso }));
 
   // 4. Oiled Teak Decking Planks (organic stretched FBM wood grain + bevel seams)
   const wood = trackSet(buildPaintedPBR(512, (u, v) => {
