@@ -2,6 +2,42 @@
 // Keeps the user grounded (gravity + step-up on stairs/decks) and prevents walking
 // through exterior walls, plot boundaries, pool basin, or room walls.
 
+// Shared single-source-of-truth geometry for the Master -> Rooftop hanging stair.
+// West -> East run with 14 floating walnut treads (15 risers total, 3.98 -> 7.60 = 3.62m).
+export const ROOF_STAIR = {
+  floorY: 3.98,
+  roofY: 7.6,
+  risers: 15,
+  treadCount: 14,
+  stepRun: 0.22,
+  treadDepth: 0.27,
+  treadThickness: 0.06,
+  treadWidthZ: 0.9,
+  centerZ: -2.84,
+  firstTreadX: -1.16,
+  opening: {
+    minX: -0.32,
+    maxX: 1.92,
+    minZ: -3.36,
+    maxZ: -2.32,
+  },
+};
+
+const ROOF_STAIR_SURFACES = Array.from({ length: ROOF_STAIR.treadCount }, (_, i) => {
+  const cx = ROOF_STAIR.firstTreadX + i * ROOF_STAIR.stepRun;
+  const topY =
+    ROOF_STAIR.floorY + ((ROOF_STAIR.roofY - ROOF_STAIR.floorY) / ROOF_STAIR.risers) * (i + 1);
+  const isLast = i === ROOF_STAIR.treadCount - 1;
+  return {
+    minX: cx - ROOF_STAIR.stepRun * 0.5,
+    maxX: isLast ? ROOF_STAIR.opening.maxX + 0.02 : cx + ROOF_STAIR.stepRun * 0.5 + 0.01,
+    minZ: ROOF_STAIR.centerZ - ROOF_STAIR.treadWidthZ * 0.5,
+    maxZ: ROOF_STAIR.centerZ + ROOF_STAIR.treadWidthZ * 0.5,
+    topY,
+    isStair: true,
+  };
+});
+
 export const WALK_SPAWNS = {
   exterior: { x: 11.2, y: 0.0, z: 12.2, yaw: 0.58 },
   living: { x: 1.2, y: 0.28, z: -2.2, yaw: 0.9 },
@@ -45,9 +81,9 @@ export const WALK_PORTALS = [
     label: 'Take Lift to Master',
     fromZone: 'living',
     toZone: 'bedroom',
-    x: 3.42,
-    z: -5.8,
-    radius: 1.0,
+    x: 2.68,
+    z: -5.5,
+    radius: 0.7,
   },
   {
     id: 'go_balcony',
@@ -81,36 +117,36 @@ export const WALK_PORTALS = [
     label: 'Take Lift to Rooftop',
     fromZone: 'bedroom',
     toZone: 'rooftop',
-    x: 2.6,
-    z: -6.35,
+    x: 2.68,
+    z: -5.5,
     radius: 0.7,
   },
   {
     id: 'go_rooftop_stairs',
-    label: 'Roof Access Hatch',
+    label: 'Take Stairs to Roof',
     fromZone: 'bedroom',
     toZone: 'rooftop',
-    x: 1.4,
-    z: -3.3,
-    radius: 0.8,
+    x: -1.42,
+    z: -2.84,
+    radius: 0.85,
   },
   {
     id: 'back_master_lift',
     label: 'Take Lift Down to Master',
     fromZone: 'rooftop',
     toZone: 'bedroom',
-    x: 2.2,
-    z: -4.4,
-    radius: 1.0,
+    x: 2.68,
+    z: -5.35,
+    radius: 0.8,
   },
   {
     id: 'back_master_stairs',
-    label: 'Take Hatch Down to Master',
+    label: 'Take Stairs Down to Master',
     fromZone: 'rooftop',
     toZone: 'bedroom',
-    x: 0.2,
-    z: -3.0,
-    radius: 1.0,
+    x: 2.35,
+    z: -2.84,
+    radius: 0.9,
   },
 ];
 
@@ -133,8 +169,25 @@ export const WALK_SURFACES = [
   { minX: 3.2, maxX: 7.2, minZ: -7.6, maxZ: 1.55, topY: 3.98 },
   // Upper floor balcony / terrace deck slab (front & west balcony so stepping out stays at 3.98)
   { minX: -11.5, maxX: 7.1, minZ: -7.2, maxZ: 1.55, topY: 3.98 },
-  // Rooftop terrace slab
-  { minX: -10.0, maxX: 5.0, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
+  // Rooftop terrace slab (split around the hanging stair opening)
+  { minX: -10.0, maxX: ROOF_STAIR.opening.minX, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
+  { minX: ROOF_STAIR.opening.maxX, maxX: 5.0, minZ: -7.7, maxZ: 0.3, topY: 7.6 },
+  {
+    minX: ROOF_STAIR.opening.minX,
+    maxX: ROOF_STAIR.opening.maxX,
+    minZ: -7.7,
+    maxZ: ROOF_STAIR.opening.minZ,
+    topY: 7.6,
+  },
+  {
+    minX: ROOF_STAIR.opening.minX,
+    maxX: ROOF_STAIR.opening.maxX,
+    minZ: ROOF_STAIR.opening.maxZ,
+    maxZ: 0.3,
+    topY: 7.6,
+  },
+  // Walkable hanging stair treads (Master -> Rooftop)
+  ...ROOF_STAIR_SURFACES,
 ];
 
 // Solid AABB blockers (walls, pool basin, furniture cores, boundary walls).
@@ -172,10 +225,18 @@ export const SOLID_BOXES = [
   // Ground floor interior furniture blockers
   { minX: -1.8, maxX: 1.5, minZ: -5.3, maxZ: -3.85, minY: 0.28, maxY: 1.35 },
   { minX: -0.7, maxX: 1.0, minZ: -3.75, maxZ: -2.8, minY: 0.28, maxY: 1.0 },
-  { minX: -5.75, maxX: -2.95, minZ: -7.15, maxZ: -4.55, minY: 0.28, maxY: 1.4 },
-  { minX: 0.85, maxX: 2.85, minZ: -6.65, maxZ: -4.3, minY: 0.28, maxY: 1.3 },
-  // Staircase & lift enclosure blocker so Walk Mode cannot climb or walk through stairs
+  // Split kitchen blockers so Walk Mode has a real 1.3m corridor straight to the rear powder room doorway
+  { minX: -5.94, maxX: -3.94, minZ: -7.22, maxZ: -6.54, minY: 0.28, maxY: 1.4 },
+  { minX: -5.94, maxX: -4.02, minZ: -5.78, maxZ: -4.5, minY: 0.28, maxY: 1.4 },
+  // Wood slat privacy screen east of the bathroom doorway
+  { minX: -2.36, maxX: -2.2, minZ: -7.14, maxZ: -6.28, minY: 0.28, maxY: 3.4 },
+  { minX: 0.05, maxX: 2.05, minZ: -6.65, maxZ: -4.3, minY: 0.28, maxY: 1.3 },
+  // Staircase enclosure blocker so Walk Mode cannot climb or walk through stairs
   { minX: 3.82, maxX: 5.25, minZ: -7.25, maxZ: -2.05, minY: 0.28, maxY: 7.7 },
+  // Glass home lift shaft in the Master East wing / NE living corner
+  { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 0.28, maxY: 7.75 },
+  // Roof lift overrun bulkhead
+  { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 7.6, maxY: 8.45 },
 
   // Upper floor master suite walls
   // Balcony outer glass balustrade blockers (so Walk Mode stays on the balcony)
@@ -208,6 +269,32 @@ export const SOLID_BOXES = [
   { minX: 6.9, maxX: 7.25, minZ: -7.3, maxZ: 1.6, minY: 3.98, maxY: 5.2 },
   { minX: -11.8, maxX: -11.4, minZ: -7.3, maxZ: 1.6, minY: 3.98, maxY: 5.2 },
 
+  // Rooftop stairwell glass guardrail blockers (East exit x=1.92 stays open)
+  {
+    minX: ROOF_STAIR.opening.minX - 0.06,
+    maxX: ROOF_STAIR.opening.maxX + 0.06,
+    minZ: ROOF_STAIR.opening.minZ - 0.06,
+    maxZ: ROOF_STAIR.opening.minZ + 0.06,
+    minY: 7.6,
+    maxY: 8.65,
+  },
+  {
+    minX: ROOF_STAIR.opening.minX - 0.06,
+    maxX: ROOF_STAIR.opening.maxX + 0.06,
+    minZ: ROOF_STAIR.opening.maxZ - 0.06,
+    maxZ: ROOF_STAIR.opening.maxZ + 0.06,
+    minY: 7.6,
+    maxY: 8.65,
+  },
+  {
+    minX: ROOF_STAIR.opening.minX - 0.06,
+    maxX: ROOF_STAIR.opening.minX + 0.06,
+    minZ: ROOF_STAIR.opening.minZ - 0.06,
+    maxZ: ROOF_STAIR.opening.maxZ + 0.06,
+    minY: 7.6,
+    maxY: 8.65,
+  },
+
   // Hero trees (plot bounds) collision blockers
   { minX: 10.6, maxX: 12.6, minZ: -0.6, maxZ: 1.4, minY: 0, maxY: 5.5 },
   { minX: 10.5, maxX: 12.5, minZ: -8.8, maxZ: -6.8, minY: 0, maxY: 5.5 },
@@ -224,25 +311,37 @@ export const SOLID_BOXES = [
   // Indoor potted plants collision blockers
   { minX: -5.95, maxX: -4.95, minZ: -2.25, maxZ: -1.25, minY: 0.28, maxY: 2.4 },
   { minX: -0.5, maxX: 0.5, minZ: -7.2, maxZ: -6.1, minY: 0.28, maxY: 2.4 },
-  { minX: -3.98, maxX: -2.98, minZ: -2.88, maxZ: -1.88, minY: 3.98, maxY: 6.0 },
+  { minX: -4.15, maxX: -3.15, minZ: -2.88, maxZ: -1.88, minY: 3.98, maxY: 6.0 },
   { minX: 2.35, maxX: 3.35, minZ: -3.0, maxZ: -2.0, minY: 3.98, maxY: 6.0 },
 ];
 
 export function sampleFloorY(x, z, currentY) {
+  // Prefer stair tread surfaces within step-up/down tolerance so climbing works smoothly
+  // in both directions while letting players walk underneath the upper treads at y=3.98.
+  let bestStairY = null;
+  let bestStairDiff = Infinity;
   let bestY = 0;
   let bestDiff = Infinity;
   for (let i = 0; i < WALK_SURFACES.length; i++) {
     const s = WALK_SURFACES[i];
-    if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
-      const diff = Math.abs(s.topY - currentY);
-      // Allow smooth step-up (<= 0.45m) and stay on current floor slab unless transitioning
-      if (diff < bestDiff && s.topY <= currentY + 0.55) {
-        bestDiff = diff;
-        bestY = s.topY;
+    if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) continue;
+    if (s.isStair) {
+      if (s.topY <= currentY + 0.42 && s.topY >= currentY - 0.65) {
+        const diff = Math.abs(s.topY - currentY);
+        if (diff < bestStairDiff) {
+          bestStairDiff = diff;
+          bestStairY = s.topY;
+        }
       }
+      continue;
+    }
+    const diff = Math.abs(s.topY - currentY);
+    if (diff < bestDiff && s.topY <= currentY + 0.55) {
+      bestDiff = diff;
+      bestY = s.topY;
     }
   }
-  return bestY;
+  return bestStairY !== null ? bestStairY : bestY;
 }
 
 export function resolveWalkCollision(x, y, z, radius = 0.36) {

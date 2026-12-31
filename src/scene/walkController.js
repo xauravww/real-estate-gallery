@@ -331,6 +331,13 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       velY = 0;
     }
 
+    // Keep zone synced when walking directly up/down the Master -> Rooftop hanging stair
+    if (zone === 'bedroom' && pos.y >= 7.25) {
+      zone = 'rooftop';
+    } else if (zone === 'rooftop' && pos.y <= 5.6) {
+      zone = 'bedroom';
+    }
+
     // Gentle camera bob while walking
     let bobOffset = 0;
     if (grounded && len > 0.05) {

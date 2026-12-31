@@ -61,9 +61,9 @@ export const VIEWPOINTS = [
     label: 'Master',
     zone: 'interior',
     fov: 58,
-    position: [1.5, 5.5, -2.6],
-    target: [-0.75, 4.95, -5.8],
-    bounds: { minX: -3.05, maxX: 1.9, minY: 4.65, maxY: 6.72, minZ: -6.6, maxZ: -2.35 },
+    position: [1.55, 5.52, -3.95],
+    target: [-0.85, 5.0, -5.25],
+    bounds: { minX: -3.05, maxX: 1.9, minY: 4.65, maxY: 6.72, minZ: -6.6, maxZ: -3.45 },
   },
   {
     id: 'balcony',

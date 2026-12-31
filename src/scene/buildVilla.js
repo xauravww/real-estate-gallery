@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildInterior } from './buildInterior.js';
+import { ROOF_STAIR } from './walkCollision.js';
 
 function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } = {}) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -220,7 +221,13 @@ export function buildVilla(mats) {
   addBox(villa, 0.34, ufH, 5.6, mats.stucco, 3.44, ufMid, -4.6);
   addBox(villa, 7.74, 0.38, 0.4, mats.stucco, -0.27, ufY + ufH - 0.19, -1.9);
   addRounded(villa, 0.88, ufH, 0.4, 0.025, mats.stuccoWarm, 3.18, ufMid, -1.9);
-  addBox(villa, 7.44, 0.12, 5.2, mats.interiorWall, -0.42, ufY + ufH - 0.12, -4.55, { cast: false, receive: false });
+  // Ceiling split around the Master -> Rooftop hanging stair opening
+  const ceilY = ufY + ufH - 0.12;
+  const open = ROOF_STAIR.opening;
+  addBox(villa, open.minX - -4.14, 0.12, 5.2, mats.interiorWall, (-4.14 + open.minX) * 0.5, ceilY, -4.55, { cast: false, receive: false });
+  addBox(villa, 3.3 - open.maxX, 0.12, 5.2, mats.interiorWall, (open.maxX + 3.3) * 0.5, ceilY, -4.55, { cast: false, receive: false });
+  addBox(villa, open.maxX - open.minX, 0.12, open.minZ - -7.15, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (-7.15 + open.minZ) * 0.5, { cast: false, receive: false });
+  addBox(villa, open.maxX - open.minX, 0.12, -1.95 - open.maxZ, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (open.maxZ + -1.95) * 0.5, { cast: false, receive: false });
 
   addGlassWall(villa, {
     x: -0.7,
@@ -303,9 +310,22 @@ export function buildVilla(mats) {
   addTerracePlant(perg, mats, 6.1, ufY, -4.2);
   villa.add(perg);
 
-  // ---- 8. Beveled Flat Cantilevered Roof Slab + Framed Solar Array + Skylight + Roof Access ----
-  addRounded(villa, 15.2, 0.38, 8.2, 0.045, mats.concrete, -2.6, 7.41, -3.7);
-  addBox(villa, 15.24, 0.085, 8.24, mats.bronzeFrame, -2.6, 7.58, -3.7, { cast: false, receive: false });
+  // ---- 8. Beveled Flat Cantilevered Roof Slab (cut out for hanging stair) + Solar Array + Skylight ----
+  const rMinX = -10.2;
+  const rMaxX = 5.0;
+  const rMinZ = -7.8;
+  const rMaxZ = 0.4;
+  const rMidY = 7.41;
+  const rH = 0.38;
+  addBox(villa, open.minX - rMinX, rH, rMaxZ - rMinZ, mats.concrete, (rMinX + open.minX) * 0.5, rMidY, (rMinZ + rMaxZ) * 0.5);
+  addBox(villa, rMaxX - open.maxX, rH, rMaxZ - rMinZ, mats.concrete, (open.maxX + rMaxX) * 0.5, rMidY, (rMinZ + rMaxZ) * 0.5);
+  addBox(villa, open.maxX - open.minX, rH, open.minZ - rMinZ, mats.concrete, (open.minX + open.maxX) * 0.5, rMidY, (rMinZ + open.minZ) * 0.5);
+  addBox(villa, open.maxX - open.minX, rH, rMaxZ - open.maxZ, mats.concrete, (open.minX + open.maxX) * 0.5, rMidY, (open.maxZ + rMaxZ) * 0.5);
+  // Crisp outer perimeter fascia strips (replaces full solid cap so the stair cutout stays open)
+  addBox(villa, 15.28, 0.095, 0.09, mats.bronzeFrame, -2.6, 7.57, rMinZ, { cast: false, receive: false });
+  addBox(villa, 15.28, 0.095, 0.09, mats.bronzeFrame, -2.6, 7.57, rMaxZ, { cast: false, receive: false });
+  addBox(villa, 0.09, 0.095, 8.28, mats.bronzeFrame, rMinX, 7.57, -3.7, { cast: false, receive: false });
+  addBox(villa, 0.09, 0.095, 8.28, mats.bronzeFrame, rMaxX, 7.57, -3.7, { cast: false, receive: false });
   // Low rooftop parapet guard rail so Walk Mode feels bounded on the roof
   addBox(villa, 14.8, 0.42, 0.08, mats.bronzeFrame, -2.6, 7.82, 0.35);
   addBox(villa, 14.8, 0.42, 0.08, mats.bronzeFrame, -2.6, 7.82, -7.75);
@@ -315,18 +335,140 @@ export function buildVilla(mats) {
   for (let row = 0; row < 2; row++) {
     for (let col = 0; col < 3; col++) {
       const px = -4.2 + col * 1.85;
-      const pz = -5.5 + row * 1.5;
-      const frame = addBox(villa, 1.62, 0.04, 1.12, mats.bronzeFrame, px, 7.75, pz);
+      const pz = -5.78 + row * 1.48;
+      // Short bronze mounting legs matching tilt (+0.22 rad: -Z north edge higher, +Z south edge lower)
+      [-0.55, 0.55].forEach((lx) => {
+        addBox(villa, 0.05, 0.37, 0.05, mats.bronzeFrame, px + lx, 7.785, pz - 0.34);
+        addBox(villa, 0.05, 0.22, 0.05, mats.bronzeFrame, px + lx, 7.71, pz + 0.34);
+      });
+      const frame = addBox(villa, 1.62, 0.04, 1.12, mats.bronzeFrame, px, 7.9, pz);
       frame.rotation.x = 0.22;
-      const panel = addBox(villa, 1.54, 0.03, 1.04, mats.solarPanel, px, 7.78, pz);
+      const panel = addBox(villa, 1.54, 0.03, 1.04, mats.solarPanel, px, 7.93, pz);
       panel.rotation.x = 0.22;
     }
   }
-  addBox(villa, 2.24, 0.16, 1.64, mats.bronzeFrame, 1.6, 7.66, -4.1);
+  // Skylight shifted north so it sits cleanly clear of the new rooftop stair opening
+  addBox(villa, 2.24, 0.16, 1.64, mats.bronzeFrame, 1.55, 7.66, -5.85);
   const skyPane = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 1.36), mats.glass);
   skyPane.rotation.x = -Math.PI * 0.5;
-  skyPane.position.set(1.6, 7.75, -4.1);
+  skyPane.position.set(1.55, 7.75, -5.85);
   villa.add(skyPane);
+
+  // ---- 8b. Architectural Hanging Stair (Master Suite -> Rooftop) ----
+  const roofStair = new THREE.Group();
+  roofStair.name = 'MasterToRooftopHangingStair';
+  const oW = open.maxX - open.minX;
+  const oD = open.maxZ - open.minZ;
+  const oCx = (open.minX + open.maxX) * 0.5;
+  const oCz = (open.minZ + open.maxZ) * 0.5;
+  const shaftH = 7.6 - 7.04;
+  const shaftMidY = 7.04 + shaftH * 0.5;
+
+  // Matte-bronze steel collar lining the raw slab opening + recessed warm glow lip
+  addBox(roofStair, oW + 0.06, shaftH + 0.02, 0.06, mats.bronzeFrame, oCx, shaftMidY, open.minZ + 0.02);
+  addBox(roofStair, oW + 0.06, shaftH + 0.02, 0.06, mats.bronzeFrame, oCx, shaftMidY, open.maxZ - 0.02);
+  addBox(roofStair, 0.06, shaftH + 0.02, oD + 0.06, mats.bronzeFrame, open.minX + 0.02, shaftMidY, oCz);
+  addBox(roofStair, 0.06, shaftH + 0.02, oD + 0.06, mats.bronzeFrame, open.maxX - 0.02, shaftMidY, oCz);
+  addBox(roofStair, oW - 0.06, 0.022, 0.032, mats.soffitGlow, oCx, 7.06, open.minZ + 0.06, { cast: false, receive: false });
+  addBox(roofStair, oW - 0.06, 0.022, 0.032, mats.soffitGlow, oCx, 7.06, open.maxZ - 0.06, { cast: false, receive: false });
+
+  // Floating walnut treads suspended by slim steel tension rods & brass couplers
+  const riseStep = (ROOF_STAIR.roofY - ROOF_STAIR.floorY) / ROOF_STAIR.risers;
+  const rodZs = [ROOF_STAIR.centerZ - ROOF_STAIR.treadWidthZ * 0.46, ROOF_STAIR.centerZ + ROOF_STAIR.treadWidthZ * 0.46];
+  for (let i = 0; i < ROOF_STAIR.treadCount; i++) {
+    const tx = ROOF_STAIR.firstTreadX + i * ROOF_STAIR.stepRun;
+    const topY = ROOF_STAIR.floorY + riseStep * (i + 1);
+    const midY = topY - ROOF_STAIR.treadThickness * 0.5;
+    addRounded(
+      roofStair,
+      ROOF_STAIR.treadDepth,
+      ROOF_STAIR.treadThickness,
+      ROOF_STAIR.treadWidthZ,
+      0.012,
+      mats.woodDark,
+      tx,
+      midY,
+      ROOF_STAIR.centerZ
+    );
+    // Warm recessed under-tread LED strip
+    addBox(
+      roofStair,
+      0.018,
+      0.01,
+      ROOF_STAIR.treadWidthZ - 0.14,
+      mats.soffitGlow,
+      tx - ROOF_STAIR.treadDepth * 0.4,
+      topY - ROOF_STAIR.treadThickness - 0.004,
+      ROOF_STAIR.centerZ,
+      { cast: false, receive: false }
+    );
+    // Vertical steel suspension rods + brass hardware on alternating treads + bottom/top
+    const addRods = i === 0 || i === ROOF_STAIR.treadCount - 1 || i % 2 === 0;
+    if (addRods) {
+      const anchorY = tx < open.minX + 0.04 ? 7.06 : 7.58;
+      const rodH = anchorY - midY;
+      rodZs.forEach((rz) => {
+        const rod = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.011, 0.011, rodH, 8),
+          mats.bronzeFrame
+        );
+        rod.position.set(tx, midY + rodH * 0.5, rz);
+        rod.castShadow = true;
+        roofStair.add(rod);
+        // Brass tread clamp coupler
+        const cap = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.022, 0.022, 0.032, 10),
+          mats.brass
+        );
+        cap.position.set(tx, topY + 0.012, rz);
+        roofStair.add(cap);
+        // Small ceiling/beam rosette
+        const rosette = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.028, 0.028, 0.02, 10),
+          mats.bronzeFrame
+        );
+        rosette.position.set(tx, anchorY - 0.005, rz);
+        roofStair.add(rosette);
+      });
+    }
+  }
+
+  // Minimal sloped bronze handrails anchored cleanly into vertical steel end-posts at the roof exit
+  const railStart = new THREE.Vector3(ROOF_STAIR.firstTreadX - 0.06, ROOF_STAIR.floorY + riseStep + 0.9, 0);
+  const railEnd = new THREE.Vector3(open.maxX - 0.04, 7.6 + 0.98, 0);
+  const railVec = new THREE.Vector3().subVectors(railEnd, railStart);
+  const railLen = railVec.length();
+  const railAngle = Math.atan2(railVec.y, railVec.x);
+  const railMid = new THREE.Vector3().addVectors(railStart, railEnd).multiplyScalar(0.5);
+  rodZs.forEach((rz) => {
+    const rail = addBox(roofStair, railLen, 0.038, 0.042, mats.bronzeFrame, railMid.x, railMid.y, rz, { cast: false, receive: false });
+    rail.rotation.z = railAngle;
+    // Vertical termination post meeting the roof deck collar & top rail (no floating bar)
+    addBox(roofStair, 0.045, 0.98, 0.045, mats.bronzeFrame, railEnd.x, 7.6 + 0.49, rz);
+  });
+
+  // Rooftop frameless glass balustrade around North, South & West sides of the opening (East open)
+  const rgY = 7.6;
+  const rgH = 0.98;
+  // Posts at the 4 corners + midpoint posts on north/south
+  [[open.minX, open.minZ], [open.maxX, open.minZ], [open.minX, open.maxZ], [open.maxX, open.maxZ], [oCx, open.minZ], [oCx, open.maxZ]].forEach(([px, pz]) => {
+    addBox(roofStair, 0.05, rgH, 0.05, mats.bronzeFrame, px, rgY + rgH * 0.5, pz);
+  });
+  // Top handrails
+  addBox(roofStair, oW + 0.05, 0.045, 0.06, mats.bronzeFrame, oCx, rgY + rgH, open.minZ);
+  addBox(roofStair, oW + 0.05, 0.045, 0.06, mats.bronzeFrame, oCx, rgY + rgH, open.maxZ);
+  addBox(roofStair, 0.06, 0.045, oD + 0.05, mats.bronzeFrame, open.minX, rgY + rgH, oCz);
+  // Glass infill panels
+  const gNorth = new THREE.Mesh(new THREE.PlaneGeometry(oW - 0.06, rgH - 0.08), mats.balustradeGlass);
+  gNorth.position.set(oCx, rgY + rgH * 0.5, open.minZ);
+  const gSouth = new THREE.Mesh(new THREE.PlaneGeometry(oW - 0.06, rgH - 0.08), mats.balustradeGlass);
+  gSouth.position.set(oCx, rgY + rgH * 0.5, open.maxZ);
+  const gWest = new THREE.Mesh(new THREE.PlaneGeometry(oD - 0.06, rgH - 0.08), mats.balustradeGlass);
+  gWest.position.set(open.minX, rgY + rgH * 0.5, oCz);
+  gWest.rotation.y = Math.PI * 0.5;
+  roofStair.add(gNorth, gSouth, gWest);
+
+  villa.add(roofStair);
 
   // ---- 9. Modular Ground & Upper Interiors (swappable anchors for .glb furniture) ----
   const interior = buildInterior(mats);
@@ -383,8 +525,9 @@ export function buildVilla(mats) {
   addBox(gfPowderAnnex, 0.07, 2.2, 0.4, mats.bronzeFrame, -3.65, 1.38, -7.45);
   addBox(gfPowderAnnex, 0.07, 2.2, 0.4, mats.bronzeFrame, -2.75, 1.38, -7.45);
   addBox(gfPowderAnnex, 0.97, 0.08, 0.4, mats.bronzeFrame, -3.2, 2.48, -7.45);
-  addBox(gfPowderAnnex, 0.95, 2.12, 0.05, mats.woodDark, -2.22, 1.34, -7.14);
-  addBox(gfPowderAnnex, 0.05, 0.3, 0.09, mats.brass, -2.66, 1.22, -7.1, { cast: false, receive: false });
+  // Door leaf hinged cleanly at the west jamb, swung inward into the powder room (clear of living room & slat screen)
+  addBox(gfPowderAnnex, 0.05, 2.12, 0.86, mats.woodDark, -3.62, 1.34, -7.99);
+  addBox(gfPowderAnnex, 0.09, 0.28, 0.05, mats.brass, -3.59, 1.22, -8.32, { cast: false, receive: false });
   addRounded(gfPowderAnnex, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -3.75, 0.49, -9.2);
   addBox(gfPowderAnnex, 0.42, 0.36, 0.18, mats.fabricLinen, -3.75, 0.83, -9.49);
   addRounded(gfPowderAnnex, 0.46, 0.76, 0.85, 0.02, mats.woodDark, -2.44, 0.66, -9.0);
