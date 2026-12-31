@@ -45,12 +45,12 @@ export function VillaCanvas({
     if (!hasSyncedInitialWalkRef.current) {
       hasSyncedInitialWalkRef.current = true;
       if (walkMode) {
-        appRef.current?.setWalkMode(true, walkZone);
+        appRef.current?.setWalkMode(true, walkZone, { restoreSaved: true });
       }
       return;
     }
     if (walkMode) {
-      appRef.current?.setWalkMode(true);
+      appRef.current?.setWalkMode(true, walkZone, { restoreSaved: false });
     } else {
       appRef.current?.setWalkMode(false);
     }

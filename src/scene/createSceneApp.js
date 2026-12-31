@@ -6,6 +6,7 @@ import { createSceneMaterials } from './materials.js';
 import { createLightingRig } from './lighting.js';
 import { createCameraRig } from './cameraRig.js';
 import { createWalkController } from './walkController.js';
+import { WALK_SPAWNS, sampleFloorY } from './walkCollision.js';
 import { createAssetLoader } from './assetLoader.js';
 import { buildVilla } from './buildVilla.js';
 import { buildEnvironment } from './buildEnvironment.js';
@@ -74,28 +75,27 @@ export function createSceneApp(
     return res;
   });
 
+  function zoneFromViewpoint(view) {
+    if (!view) return 'exterior';
+    if (view.id === 'rooftop') return 'rooftop';
+    if (view.id === 'balcony') return 'balcony';
+    if (view.id === 'bedroom') return 'bedroom';
+    if (view.id === 'living') return 'living';
+    return 'exterior';
+  }
+
   function setViewpoint(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
     savedOrbitView = vp;
-    const zone =
-      vp.id === 'rooftop'
-        ? 'rooftop'
-        : vp.id === 'balcony'
-          ? 'balcony'
-          : vp.id === 'bedroom'
-            ? 'bedroom'
-            : vp.id === 'living'
-              ? 'living'
-              : 'exterior';
     if (walkMode) {
-      walkController.enable(zone, { restoreSaved: false });
+      walkController.enable(zoneFromViewpoint(vp), { restoreSaved: false });
     } else {
       cameraRig.goToViewpoint(vp);
     }
   }
 
-  function setWalkMode(active, startZone) {
+  function setWalkMode(active, startZone, { restoreSaved = false } = {}) {
     walkMode = Boolean(active);
     if (walkMode) {
       cameraRig.controls.enabled = false;
@@ -103,7 +103,28 @@ export function createSceneApp(
         // Already enabled (e.g. after setViewpoint synced zone): keep that position
         return;
       }
-      walkController.enable(startZone || 'exterior', { restoreSaved: true });
+      const zone =
+        startZone && WALK_SPAWNS[startZone] ? startZone : zoneFromViewpoint(savedOrbitView);
+      const spawn = WALK_SPAWNS[zone];
+      if (!restoreSaved) {
+        const dir = new THREE.Vector3()
+          .subVectors(cameraRig.controls.target, camera.position)
+          .normalize();
+        const eyeY = camera.position.y - 1.62;
+        const floorY = sampleFloorY(camera.position.x, camera.position.z, spawn.y);
+        if (Math.abs(eyeY - floorY) <= 0.6) {
+          walkController.enable(zone, {
+            startPose: {
+              x: camera.position.x,
+              z: camera.position.z,
+              yaw: Math.atan2(-dir.x, -dir.z),
+              pitch: Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)),
+            },
+          });
+          return;
+        }
+      }
+      walkController.enable(zone, { restoreSaved });
     } else {
       walkController.disable();
       cameraRig.controls.enabled = true;

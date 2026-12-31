@@ -7,7 +7,7 @@ const JUMP_SPEED = 6.2;
 const WALK_SPEED = 3.85;
 const SPRINT_SPEED = 6.1;
 
-const WALK_STATE_KEY = 'aura_villa_walk_state_v1';
+const WALK_STATE_KEY = 'aura_villa_walk_state_v2';
 
 function readSavedWalkState() {
   try {
@@ -165,37 +165,40 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
 
   let hasInitializedPos = false;
 
-  function enable(startZone = 'exterior', { restoreSaved = false } = {}) {
+  function removeWalkListeners() {
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('pointerup', onPointerUp);
+    domElement.removeEventListener('pointerdown', onPointerDown);
+  }
+
+  function enable(startZone = 'exterior', { restoreSaved = false, startPose = null } = {}) {
     enabled = true;
+    removeWalkListeners();
     const saved = readSavedWalkState();
-    if (restoreSaved && saved) {
-      zone = saved.zone;
-      pos.set(saved.x, saved.y, saved.z);
-      yaw = saved.yaw;
-      pitch = typeof saved.pitch === 'number' ? saved.pitch : 0.04;
-      hasInitializedPos = true;
-    } else if (startZone && WALK_SPAWNS[startZone]) {
-      // Explicit view/zone selection (e.g. Master / Living / Balcony / Roof): move walk anchor there
-      zone = startZone;
-      const spawn = WALK_SPAWNS[startZone];
+    const validSaved = saved && WALK_SPAWNS[saved.zone] ? saved : null;
+    const zoneKey = WALK_SPAWNS[startZone] ? startZone : 'exterior';
+    const spawn = WALK_SPAWNS[zoneKey];
+
+    if (startPose) {
+      zone = zoneKey;
+      const resolved = resolveWalkCollision(startPose.x, spawn.y, startPose.z, 0.36);
+      pos.set(resolved.x, sampleFloorY(resolved.x, resolved.z, spawn.y), resolved.z);
+      yaw = startPose.yaw;
+      pitch = typeof startPose.pitch === 'number' ? startPose.pitch : 0.04;
+    } else if (restoreSaved && validSaved) {
+      zone = validSaved.zone;
+      pos.set(validSaved.x, validSaved.y, validSaved.z);
+      yaw = validSaved.yaw;
+      pitch = typeof validSaved.pitch === 'number' ? validSaved.pitch : 0.04;
+    } else {
+      zone = zoneKey;
       pos.set(spawn.x, spawn.y, spawn.z);
       yaw = spawn.yaw;
       pitch = 0.04;
-      hasInitializedPos = true;
-    } else if (!hasInitializedPos && saved) {
-      zone = saved.zone;
-      pos.set(saved.x, saved.y, saved.z);
-      yaw = saved.yaw;
-      pitch = typeof saved.pitch === 'number' ? saved.pitch : 0.04;
-      hasInitializedPos = true;
-    } else if (!hasInitializedPos) {
-      zone = 'exterior';
-      const spawn = WALK_SPAWNS.exterior;
-      pos.set(spawn.x, spawn.y, spawn.z);
-      yaw = spawn.yaw;
-      pitch = 0.04;
-      hasInitializedPos = true;
     }
+    hasInitializedPos = true;
     velY = 0;
     grounded = true;
     bobPhase = 0;
@@ -208,9 +211,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     camera.fov = 68;
     camera.updateProjectionMatrix();
     applyCameraTransform(0);
-    if (restoreSaved || !readSavedWalkState()) {
-      persistState();
-    }
+    persistState();
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -231,11 +232,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     touchSprint = false;
     onPortalChange?.(null);
 
-    window.removeEventListener('keydown', onKeyDown);
-    window.removeEventListener('keyup', onKeyUp);
-    window.removeEventListener('mousemove', onMouseMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    domElement.removeEventListener('pointerdown', onPointerDown);
+    removeWalkListeners();
     persistState();
 
     if (document.pointerLockElement === domElement && document.exitPointerLock) {

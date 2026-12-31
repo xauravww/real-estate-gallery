@@ -131,10 +131,15 @@ export function buildInterior(mats) {
   gfFloor.receiveShadow = true;
   gf.add(gfFloor);
 
-  // Textured interior living backdrop wall
-  const livingWall = new THREE.Mesh(new THREE.PlaneGeometry(10.9, gfH - 0.22), mats.interiorLiving);
-  livingWall.position.set(-0.4, gfMid, -7.2);
-  gf.add(livingWall);
+  // Textured interior living backdrop wall, split around the powder-room doorway (x = -3.65..-2.75)
+  const addLivingWallPanel = (w, h, x, y) => {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mats.interiorLiving);
+    panel.position.set(x, y, -7.2);
+    gf.add(panel);
+  };
+  addLivingWallPanel(2.2, gfH - 0.22, -4.75, gfMid);
+  addLivingWallPanel(7.8, gfH - 0.22, 1.15, gfMid);
+  addLivingWallPanel(0.9, 0.99, -3.2, 2.975);
 
   // ---- Living Lounge (center-left, facing front glass & west TV media wall) ----
   addRounded(gf, 4.3, 0.035, 3.1, 0.015, mats.fabricTaupe, -0.1, gfY + 0.035, -4.05, { cast: false, receive: true });
@@ -182,12 +187,7 @@ export function buildInterior(mats) {
     addBox(gf, 0.06, gfH - 0.34, 0.14, mats.woodSlat, -2.35, gfMid, -6.7 + i * 0.24, { cast: false, receive: false });
   }
 
-  // ---- Rear-Left Open Kitchen Island & Cabinets ----
-  addRounded(gf, 2.85, 0.92, 0.62, 0.02, cabinetMat, -4.2, gfY + 0.48, -6.82);
-  addBox(gf, 2.85, 0.05, 0.66, marbleMat, -4.2, gfY + 0.96, -6.82);
-  // Upper matte wall cabinetry
-  addRounded(gf, 2.85, 0.72, 0.38, 0.02, wardrobeMat, -4.2, gfY + 2.15, -6.96);
-  // Waterfall Marble Kitchen Island
+  // ---- Waterfall Marble Kitchen Island (rear counter built once in NW corner below) ----
   addRounded(gf, 2.35, 0.9, 0.88, 0.02, cabinetMat, -4.2, gfY + 0.47, -5.25);
   addBox(gf, 2.42, 0.06, 0.96, marbleMat, -4.2, gfY + 0.94, -5.25);
   addBox(gf, 0.07, 0.92, 0.96, marbleMat, -5.38, gfY + 0.48, -5.25);
@@ -200,7 +200,7 @@ export function buildInterior(mats) {
   // ---- East Dining Zone (clear of camera at [4.35, 1.92, -1.78]) ----
   const diningAnchor = new THREE.Group();
   diningAnchor.name = 'anchor_diningSet';
-  diningAnchor.position.set(2.45, gfY + 0.02, -5.45);
+  diningAnchor.position.set(1.85, gfY + 0.02, -5.45);
   // Oak dining table
   addRounded(diningAnchor, 1.08, 0.07, 2.15, 0.025, mats.woodDark, 0, 0.74, 0);
   [[-0.38, -0.78], [0.38, -0.78], [-0.38, 0.78], [0.38, 0.78]].forEach(([lx, lz]) => {
@@ -219,9 +219,9 @@ export function buildInterior(mats) {
   // Two brass pendant lamps centered over dining table
   [-5.9, -5.0].forEach((pz) => {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.15, 6), mats.bronzeFrame);
-    rod.position.set(2.45, gfY + gfH - 0.72, pz);
+    rod.position.set(1.85, gfY + gfH - 0.72, pz);
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.17, 0.24, 14), mats.interiorCeilingGlow);
-    shade.position.set(2.45, gfY + gfH - 1.32, pz);
+    shade.position.set(1.85, gfY + gfH - 1.32, pz);
     gf.add(rod, shade);
   });
 
@@ -307,7 +307,7 @@ export function buildInterior(mats) {
 
   // Indoor plants clear of walls & furniture
   addIndoorPlant(gf, mats, -5.45, gfY + 0.02, -1.75, 0.92);
-  addIndoorPlant(gf, mats, 4.65, gfY + 0.02, -6.65, 0.85);
+  addIndoorPlant(gf, mats, 0.0, gfY + 0.02, -6.65, 0.85);
   interior.add(gf);
 
   // =========================================================================
@@ -320,13 +320,13 @@ export function buildInterior(mats) {
   const uf = new THREE.Group();
   uf.name = 'MasterSuiteInterior';
 
-  const ufFloor = new THREE.Mesh(new THREE.BoxGeometry(9.12, 0.02, 5.0), oakFloorMat);
-  ufFloor.position.set(-1.3, ufY + 0.01, -4.58);
+  const ufFloor = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.02, 5.0), oakFloorMat);
+  ufFloor.position.set(-0.44, ufY + 0.01, -4.58);
   ufFloor.receiveShadow = true;
   uf.add(ufFloor);
 
-  const bedWall = new THREE.Mesh(new THREE.PlaneGeometry(9.2, ufH - 0.25), mats.interiorBedroom);
-  bedWall.position.set(-1.3, ufMid, -7.02);
+  const bedWall = new THREE.Mesh(new THREE.PlaneGeometry(7.4, ufH - 0.25), mats.interiorBedroom);
+  bedWall.position.set(-0.44, ufMid, -7.02);
   uf.add(bedWall);
 
   // Upper-floor landing / lobby partition with doorway opening (separates stairs from bed)
@@ -361,15 +361,15 @@ export function buildInterior(mats) {
     uf.add(lShade);
   });
 
-  // Floor-to-ceiling matte taupe wardrobe tucked on West-NW wall with vertical brass pulls
-  addRounded(uf, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, -5.54, ufY + (ufH - 0.38) * 0.5 + 0.02, -4.65);
-  [-5.15, -4.65, -4.15].forEach((wz) => {
-    addBox(uf, 0.03, 0.85, 0.02, mats.brass, -5.23, ufY + 1.25, wz, { cast: false, receive: false });
+  // Floor-to-ceiling matte taupe wardrobe against the master suite West wall with vertical brass pulls
+  addRounded(uf, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, -3.5, ufY + (ufH - 0.38) * 0.5 + 0.02, -5.9);
+  [-6.4, -5.9, -5.4].forEach((wz) => {
+    addBox(uf, 0.03, 0.85, 0.02, mats.brass, -3.18, ufY + 1.25, wz, { cast: false, receive: false });
   });
 
   // Cozy accent reading armchair (tucked SW, leaving Master camera sightline clear)
   const chair = new THREE.Group();
-  chair.position.set(-2.35, ufY + 0.02, -3.15);
+  chair.position.set(-2.2, ufY + 0.02, -2.85);
   chair.rotation.y = 0.65;
   addRounded(chair, 0.76, 0.34, 0.74, 0.06, mats.fabricLinen, 0, 0.28, 0);
   addRounded(chair, 0.76, 0.4, 0.16, 0.05, mats.fabricLinen, 0, 0.56, -0.32);
@@ -412,7 +412,7 @@ export function buildInterior(mats) {
   uf.add(roofHatchFrame);
   addRounded(uf, 1.65, 0.22, 1.35, 0.02, mats.woodDeck, -4.35, ufY + 0.11, -4.35);
   addIndoorPlant(uf, mats, -3.48, ufY + 0.02, -2.38, 0.78);
-  addIndoorPlant(uf, mats, 2.85, ufY + 0.02, -6.55, 0.82);
+  addIndoorPlant(uf, mats, 2.85, ufY + 0.02, -2.5, 0.82);
   interior.add(uf);
 
   return {

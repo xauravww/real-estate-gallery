@@ -123,9 +123,15 @@ export function buildVilla(mats) {
   const gfH = 3.3;
   const gfMid = gfY + gfH * 0.5;
 
-  addBox(villa, 11.8, gfH, 0.36, mats.stucco, -0.4, gfMid, -7.45);
+  // North wall with a real doorway opening into the rear powder room (x = -3.65..-2.75)
+  addBox(villa, 2.65, gfH, 0.36, mats.stucco, -4.975, gfMid, -7.45);
+  addBox(villa, 8.25, gfH, 0.36, mats.stucco, 1.375, gfMid, -7.45);
+  addBox(villa, 0.9, 1.1, 0.36, mats.stucco, -3.2, 3.03, -7.45);
   addBox(villa, 0.36, gfH, 6.4, mats.stucco, -6.12, gfMid, -4.25);
-  addBox(villa, 0.36, gfH, 6.4, mats.stucco, 5.32, gfMid, -4.25);
+  // East wall split around a real floor-to-ceiling window (z = -4.8..-1.7)
+  addBox(villa, 0.36, gfH, 2.65, mats.stucco, 5.32, gfMid, -6.125);
+  addBox(villa, 0.36, gfH, 0.65, mats.stucco, 5.32, gfMid, -1.375);
+  addBox(villa, 0.36, 0.38, 3.1, mats.stucco, 5.32, 3.39, -3.25);
   addBox(villa, 11.1, 0.14, 6.0, mats.interiorWall, -0.4, gfY + gfH - 0.07, -4.25, { cast: false, receive: false });
 
   addRounded(villa, 1.02, gfH, 0.44, 0.025, mats.travertine, -5.8, gfMid, -1.04);
@@ -134,9 +140,9 @@ export function buildVilla(mats) {
   addBox(villa, 11.8, 0.38, 0.44, mats.stucco, -0.4, gfY + gfH - 0.19, -1.04);
 
   // Tall Walnut Pivot Entrance Door
-  addBox(villa, 1.06, 2.88, 0.12, mats.woodDark, -4.85, gfY + 1.44, -1.16);
+  addBox(villa, 0.86, 2.88, 0.12, mats.woodDark, -4.85, gfY + 1.44, -1.16);
   [0.8, 1.5, 2.2].forEach((hy) => {
-    addBox(villa, 1.02, 0.015, 0.13, mats.brass, -4.85, gfY + hy, -1.16, { cast: false, receive: false });
+    addBox(villa, 0.82, 0.015, 0.13, mats.brass, -4.85, gfY + hy, -1.16, { cast: false, receive: false });
   });
   addBox(villa, 0.035, 1.35, 0.06, mats.brass, -4.5, gfY + 1.36, -1.05);
   addBox(villa, 1.24, 0.12, 0.22, mats.bronzeFrame, -4.85, gfY + 2.94, -1.1);
@@ -210,32 +216,62 @@ export function buildVilla(mats) {
   const ufH = 3.24;
   const ufMid = ufY + ufH * 0.5;
 
-  addBox(villa, 9.8, ufH, 0.34, mats.stucco, -1.3, ufMid, -7.25);
+  addBox(villa, 7.86, ufH, 0.34, mats.stucco, -0.32, ufMid, -7.25);
   addBox(villa, 0.34, ufH, 5.6, mats.stucco, 3.44, ufMid, -4.6);
-  addBox(villa, 0.34, ufH, 5.6, mats.stucco, -6.05, ufMid, -4.6);
-  addBox(villa, 9.8, 0.38, 0.4, mats.stucco, -1.3, ufY + ufH - 0.19, -1.9);
-  addRounded(villa, 1.12, ufH, 0.4, 0.025, mats.stuccoWarm, -5.6, ufMid, -1.9);
+  addBox(villa, 7.74, 0.38, 0.4, mats.stucco, -0.27, ufY + ufH - 0.19, -1.9);
   addRounded(villa, 0.88, ufH, 0.4, 0.025, mats.stuccoWarm, 3.18, ufMid, -1.9);
-  addBox(villa, 9.2, 0.12, 5.2, mats.interiorWall, -1.3, ufY + ufH - 0.12, -4.55, { cast: false, receive: false });
+  addBox(villa, 7.44, 0.12, 5.2, mats.interiorWall, -0.42, ufY + ufH - 0.12, -4.55, { cast: false, receive: false });
 
   addGlassWall(villa, {
-    x: -1.15,
+    x: -0.7,
     y: ufY + 1.43,
     z: -1.98,
-    width: 7.4,
+    width: 6.88,
     height: 2.86,
     panes: 4,
     mats,
     curtains: true,
   });
 
-  // Dramatic Projecting West Teak Wood-Slat Box
+  // Dramatic Projecting West Teak Wood-Slat Box — now a real hollow en-suite bathroom wing
   const slatBox = new THREE.Group();
-  addRounded(slatBox, 4.9, ufH + 0.08, 6.4, 0.03, mats.woodDark, -6.7, ufMid + 0.04, -3.7);
+  slatBox.name = 'WestWingSlatBox';
+  const sbX0 = -9.15;
+  const sbX1 = -4.14;
+  const sbZ0 = -6.9;
+  const sbZ1 = -0.5;
+  const sbCx = (sbX0 + sbX1) / 2;
+  const sbCz = (sbZ0 + sbZ1) / 2;
+  const sbW = sbX1 - sbX0;
+  const sbD = sbZ1 - sbZ0;
+  const sbTop = ufY + ufH + 0.08;
+  const sbH = sbTop - ufY;
+  const sbT = 0.22;
+  // Roof + floor edge
+  addBox(slatBox, sbW, sbT, sbD, mats.woodDark, sbCx, sbTop - sbT / 2, sbCz);
+  // West + north exterior walls
+  addBox(slatBox, sbT, sbH, sbD, mats.woodDark, sbX0 + sbT / 2, ufY + sbH / 2, sbCz);
+  addBox(slatBox, sbW, sbH, sbT, mats.woodDark, sbCx, ufY + sbH / 2, sbZ0 + sbT / 2);
+  // South wall with an actual window opening (x = -8.25..-5.15, y = ufY+0.225..ufY+2.775)
+  addBox(slatBox, 0.9, sbH, sbT, mats.woodDark, -8.7, ufY + sbH / 2, sbZ1 - sbT / 2);
+  addBox(slatBox, 1.01, sbH, sbT, mats.woodDark, -4.645, ufY + sbH / 2, sbZ1 - sbT / 2);
+  addBox(slatBox, 3.1, 0.225, sbT, mats.woodDark, -6.7, ufY + 0.1125, sbZ1 - sbT / 2);
+  addBox(slatBox, 3.1, sbTop - (ufY + 2.775), sbT, mats.woodDark, -6.7, (ufY + 2.775 + sbTop) / 2, sbZ1 - sbT / 2);
+  // East wall shared with the master suite, split around a real 0.9m bathroom doorway (z = -4.15..-3.25)
+  addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -5.525);
+  addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -1.875);
+  addBox(slatBox, sbT, sbH - 2.2, 0.9, mats.woodDark, sbX1 - sbT / 2, ufY + 2.2 + (sbH - 2.2) / 2, -3.7);
+  // Door frame, open leaf & brass pull
+  addBox(slatBox, sbT + 0.04, 2.2, 0.07, mats.bronzeFrame, sbX1 - sbT / 2, ufY + 1.1, -4.15);
+  addBox(slatBox, sbT + 0.04, 2.2, 0.07, mats.bronzeFrame, sbX1 - sbT / 2, ufY + 1.1, -3.25);
+  addBox(slatBox, sbT + 0.04, 0.08, 0.97, mats.bronzeFrame, sbX1 - sbT / 2, ufY + 2.2, -3.7);
+  addBox(slatBox, 0.88, 2.12, 0.045, mats.woodDark, -4.8, ufY + 1.06, -4.17);
+  addBox(slatBox, 0.05, 0.3, 0.09, mats.brass, -5.16, ufY + 1.05, -4.14, { cast: false, receive: false });
+  // South glass window onto the balcony
   addGlassWall(slatBox, {
     x: -6.7,
     y: ufY + 1.5,
-    z: -0.52,
+    z: -0.61,
     width: 3.1,
     height: 2.55,
     panes: 2,
@@ -250,13 +286,6 @@ export function buildVilla(mats) {
     addBox(slatBox, 0.095, ufH + 0.1, 0.16, mats.woodSlat, -5.1 + i * 0.22, ufMid + 0.04, -0.45);
   }
   addBox(slatBox, 4.5, 0.045, 0.12, mats.soffitGlow, -6.7, ufY + ufH - 0.15, -0.35, { cast: false, receive: false });
-  // West wood-slat box enclosure & glass panels (prevent walking through left/West side of balcony)
-  addBox(slatBox, 0.22, ufH + 0.1, 6.5, mats.woodDark, -9.22, ufMid + 0.04, -3.7);
-  addBox(slatBox, 0.22, ufH + 0.1, 6.5, mats.woodDark, -4.25, ufMid + 0.04, -3.7);
-  const westGlass = new THREE.Mesh(new THREE.PlaneGeometry(6.2, ufH - 0.15), mats.balustradeGlass);
-  westGlass.rotation.y = Math.PI * 0.5;
-  westGlass.position.set(-9.1, ufMid + 0.04, -3.7);
-  slatBox.add(westGlass);
   villa.add(slatBox);
 
   // ---- 7. East Terrace Timber Pergola ----
@@ -303,25 +332,66 @@ export function buildVilla(mats) {
   const interior = buildInterior(mats);
   villa.add(interior.group);
 
-  // ---- 9. West Wing En-Suite Bath & Powder Annex (integrated with wood-slat box) ----
+  // ---- 9. West Wing En-Suite Bath (real room inside the wood-slat box, door from master) ----
   const westBath = new THREE.Group();
-  westBath.name = 'WestWingBathAnnex';
-  // Toilet + cistern along inner slat-box wall
-  addRounded(westBath, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -5.2, ufY + 0.22, -5.85);
-  addBox(westBath, 0.42, 0.36, 0.18, mats.fabricLinen, -5.2, ufY + 0.52, -6.12);
-  // Vanity sink + mirror
-  addRounded(westBath, 1.05, 0.78, 0.46, 0.02, mats.woodDark, -6.35, ufY + 0.39, -6.02);
-  addBox(westBath, 1.0, 0.72, 0.03, mats.glass, -6.35, ufY + 1.36, -6.24, { cast: false, receive: false });
-  // Glass walk-in shower partition
-  addBox(westBath, 0.04, 2.25, 1.45, mats.balustradeGlass, -5.65, ufY + 1.14, -4.65, { cast: false, receive: false });
+  westBath.name = 'WestWingEnSuiteBath';
+  const bFloorY = ufY + 0.01;
+  // Tiled floor + doorway threshold
+  addBox(westBath, 4.57, 0.02, 5.96, mats.travertine, -6.645, bFloorY, -3.7, { cast: false, receive: true });
+  addBox(westBath, 0.24, 0.02, 0.9, mats.travertine, -4.25, bFloorY, -3.7, { cast: false, receive: true });
+  // Double vanity along the north wall
+  addRounded(westBath, 2.0, 0.78, 0.52, 0.03, mats.woodDark, -6.6, ufY + 0.39, -6.4);
+  addBox(westBath, 2.08, 0.06, 0.58, mats.travertine, -6.6, ufY + 0.81, -6.4);
+  [-7.05, -6.15].forEach((bx) => {
+    addBox(westBath, 0.42, 0.05, 0.3, mats.fabricLinen, bx, ufY + 0.845, -6.4, { cast: false, receive: false });
+    addBox(westBath, 0.03, 0.24, 0.03, mats.brass, bx, ufY + 0.96, -6.58, { cast: false, receive: false });
+    addBox(westBath, 0.12, 0.03, 0.03, mats.brass, bx, ufY + 1.07, -6.55, { cast: false, receive: false });
+  });
+  addBox(westBath, 2.0, 0.95, 0.02, mats.woodDark, -6.55, ufY + 1.65, -6.665, { cast: false, receive: false });
+  addBox(westBath, 1.94, 0.89, 0.02, mats.glass, -6.55, ufY + 1.65, -6.65, { cast: false, receive: false });
+  // Toilet in the north-west corner
+  addRounded(westBath, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -8.55, ufY + 0.21, -6.15);
+  addBox(westBath, 0.42, 0.36, 0.18, mats.fabricLinen, -8.55, ufY + 0.55, -6.56);
+  // Walk-in shower in the north-east corner (glass screen, open entry from south)
+  addBox(westBath, 1.19, 0.02, 1.38, mats.concreteDark, -4.955, ufY + 0.03, -5.99, { cast: false, receive: true });
+  addBox(westBath, 0.035, 2.05, 1.25, mats.balustradeGlass, -5.55, ufY + 1.045, -5.975, { cast: false, receive: false });
+  addBox(westBath, 0.035, 0.35, 0.035, mats.brass, -4.7, ufY + 2.05, -6.58, { cast: false, receive: false });
+  const showerHead = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14), mats.brass);
+  showerHead.position.set(-4.7, ufY + 2.02, -6.45);
+  westBath.add(showerHead);
+  addBox(westBath, 0.28, 0.05, 0.08, mats.brass, -4.7, ufY + 1.12, -6.64, { cast: false, receive: false });
+  // Freestanding soaking tub by the south window + floor-mounted filler
+  addRounded(westBath, 1.7, 0.58, 0.8, 0.22, mats.fabricLinen, -6.7, ufY + 0.3, -1.8);
+  const tubWater = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.5), mats.balustradeGlass);
+  tubWater.rotation.x = -Math.PI * 0.5;
+  tubWater.position.set(-6.7, ufY + 0.575, -1.8);
+  westBath.add(tubWater);
+  addBox(westBath, 0.04, 0.72, 0.04, mats.brass, -5.95, ufY + 0.36, -2.05, { cast: false, receive: false });
+  addBox(westBath, 0.22, 0.04, 0.04, mats.brass, -6.04, ufY + 0.72, -2.05, { cast: false, receive: false });
+  addBox(westBath, 0.7, 0.02, 0.42, mats.fabricTaupe, -6.7, ufY + 0.03, -2.8, { cast: false, receive: true });
   villa.add(westBath);
 
-  // ---- 10. Ground-Floor Rear Powder Annex (flush on North-West exterior edge, clear of living/TV) ----
+  // ---- 10. Ground-Floor Rear Powder Room (real hollow room with interior doorway) ----
   const gfPowderAnnex = new THREE.Group();
-  gfPowderAnnex.name = 'RearPowderAnnex';
-  addRounded(gfPowderAnnex, 2.4, 3.15, 1.35, 0.03, mats.stuccoWarm, -3.2, 1.65, -8.1);
-  addRounded(gfPowderAnnex, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -3.85, 0.42, -7.85);
-  addRounded(gfPowderAnnex, 0.85, 0.76, 0.44, 0.02, mats.woodDark, -2.55, 0.6, -7.95);
+  gfPowderAnnex.name = 'RearPowderRoom';
+  addBox(gfPowderAnnex, 2.4, 0.28, 2.53, mats.concrete, -3.2, 0.14, -8.535, { cast: false, receive: true });
+  addBox(gfPowderAnnex, 2.0, 0.02, 1.97, mats.travertine, -3.2, 0.29, -8.615, { cast: false, receive: true });
+  addBox(gfPowderAnnex, 0.2, 3.0, 2.17, mats.stuccoWarm, -4.3, 1.78, -8.715);
+  addBox(gfPowderAnnex, 0.2, 3.0, 2.17, mats.stuccoWarm, -2.1, 1.78, -8.715);
+  addBox(gfPowderAnnex, 2.4, 3.0, 0.2, mats.stuccoWarm, -3.2, 1.78, -9.7);
+  addBox(gfPowderAnnex, 2.4, 0.2, 2.53, mats.stuccoWarm, -3.2, 3.18, -8.535);
+  addBox(gfPowderAnnex, 0.07, 2.2, 0.4, mats.bronzeFrame, -3.65, 1.38, -7.45);
+  addBox(gfPowderAnnex, 0.07, 2.2, 0.4, mats.bronzeFrame, -2.75, 1.38, -7.45);
+  addBox(gfPowderAnnex, 0.97, 0.08, 0.4, mats.bronzeFrame, -3.2, 2.48, -7.45);
+  addBox(gfPowderAnnex, 0.95, 2.12, 0.05, mats.woodDark, -2.22, 1.34, -7.14);
+  addBox(gfPowderAnnex, 0.05, 0.3, 0.09, mats.brass, -2.66, 1.22, -7.1, { cast: false, receive: false });
+  addRounded(gfPowderAnnex, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -3.75, 0.49, -9.2);
+  addBox(gfPowderAnnex, 0.42, 0.36, 0.18, mats.fabricLinen, -3.75, 0.83, -9.49);
+  addRounded(gfPowderAnnex, 0.46, 0.76, 0.85, 0.02, mats.woodDark, -2.44, 0.66, -9.0);
+  addBox(gfPowderAnnex, 0.5, 0.05, 0.9, mats.travertine, -2.44, 1.06, -9.0, { cast: false, receive: false });
+  addBox(gfPowderAnnex, 0.03, 0.72, 0.65, mats.glass, -2.21, 1.48, -9.0, { cast: false, receive: false });
+  addBox(gfPowderAnnex, 0.03, 0.24, 0.03, mats.brass, -2.25, 1.2, -9.0, { cast: false, receive: false });
+  addBox(gfPowderAnnex, 0.12, 0.03, 0.03, mats.brass, -2.32, 1.31, -9.0, { cast: false, receive: false });
   villa.add(gfPowderAnnex);
 
   return {
