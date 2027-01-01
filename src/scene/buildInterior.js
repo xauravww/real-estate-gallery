@@ -238,13 +238,14 @@ export function buildInterior(mats) {
     polygonOffsetUnits: -1,
   });
   const bedCeilingMat = new THREE.MeshStandardMaterial({
-    color: 0xefe7dc,
+    color: 0xf7f4ef,
     map: cpCol,
     normalMap: cpNor,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.58, 0.58),
     roughnessMap: cpRgh,
-    roughness: 0.94,
+    roughness: 0.95,
     metalness: 0.0,
+    envMapIntensity: 0.82,
   });
 
   const oakFloorMat = new THREE.MeshStandardMaterial({
@@ -398,9 +399,11 @@ export function buildInterior(mats) {
     gfAoCtx.fill();
     gfAoCtx.restore();
   };
-  gfSpot(-0.15, -4.65, 1.85, 0.95, 0.42); // sofa
-  gfSpot(0.15, -3.28, 0.85, 0.55, 0.32); // coffee table
+  gfSpot(-0.15, -4.95, 1.85, 0.95, 0.42); // sofa
+  gfSpot(-0.15, -3.72, 0.80, 0.52, 0.30); // coffee table
   gfSpot(1.75, -5.25, 0.38, 0.38, 0.3); // floor lamp
+  gfSpot(2.7, -6.5, 0.72, 0.72, 0.36); // glass lift shaft
+  gfSpot(4.52, -3.2, 0.85, 1.65, 0.34); // staircase footprint
   gfSpot(-5.66, -2.95, 0.48, 1.25, 0.38); // media console
   gfSpot(-4.99, -5.35, 1.2, 0.62, 0.42); // kitchen peninsula
   gfSpot(-4.94, -6.88, 1.2, 0.48, 0.4); // rear kitchen counter
@@ -458,6 +461,19 @@ export function buildInterior(mats) {
   gfWestWall.receiveShadow = true;
   gf.add(gfWestWall);
 
+  // Scanned Venetian limewash plaster East wall behind the staircase (1-2 mm organic wave, zero flat grey wall)
+  const gfEastGeo = new THREE.PlaneGeometry(6.0, gfH - 0.18, 12, 8);
+  const gfEastPos = gfEastGeo.attributes.position;
+  for (let i = 0; i < gfEastPos.count; i++) {
+    gfEastPos.setZ(i, Math.sin(gfEastPos.getX(i) * 1.45 - gfEastPos.getY(i) * 0.85) * 0.0018);
+  }
+  gfEastGeo.computeVertexNormals();
+  const gfEastWall = new THREE.Mesh(gfEastGeo, bedPlasterAltMat);
+  gfEastWall.rotation.y = -Math.PI * 0.5;
+  gfEastWall.position.set(5.13, gfMid, -4.26);
+  gfEastWall.receiveShadow = true;
+  gf.add(gfEastWall);
+
   // Scanned micro-grain plaster ceiling + matte-bronze perimeter baseboards
   const gfCeil = new THREE.Mesh(new THREE.PlaneGeometry(11.1, 6.0), bedCeilingMat);
   gfCeil.rotation.x = Math.PI * 0.5;
@@ -468,6 +484,7 @@ export function buildInterior(mats) {
   addBox(gf, 2.3, 0.09, 0.024, mats.bronzeFrame, -4.8, gfFloorTop + 0.045, -7.188, { cast: false, receive: true });
   addBox(gf, 7.9, 0.09, 0.024, mats.bronzeFrame, 1.2, gfFloorTop + 0.045, -7.188, { cast: false, receive: true });
   addBox(gf, 0.024, 0.09, 5.96, mats.bronzeFrame, -5.918, gfFloorTop + 0.045, -4.26, { cast: false, receive: true });
+  addBox(gf, 0.024, 0.09, 5.96, mats.bronzeFrame, 5.118, gfFloorTop + 0.045, -4.26, { cast: false, receive: true });
 
   // Framed woven-canvas minimalist gallery artwork on north wall behind sofa (replaces flat stretched mural!)
   addBox(gf, 1.62, 1.98, 0.036, mats.bronzeFrame, -0.15, gfY + 1.88, -7.18, { cast: false, receive: true });
@@ -482,34 +499,34 @@ export function buildInterior(mats) {
   // ---- Living Lounge (real GLB rug, sofa, Noguchi coffee table, floor lamp, vase, books & candle!) ----
   const gfRugAnchor = new THREE.Group();
   gfRugAnchor.name = 'anchor_gfLivingRug';
-  gfRugAnchor.position.set(-0.1, gfFloorTop + 0.002, -4.05);
+  gfRugAnchor.position.set(-0.15, gfFloorTop + 0.002, -4.35);
   gfRugAnchor.userData = { rotY: 0.015, scale: 1.0 };
   addRounded(gfRugAnchor, 4.3, 0.02, 3.1, 0.01, mats.fabricTaupe, 0, 0.01, 0, { cast: false, receive: true });
   gf.add(gfRugAnchor);
 
   const livingSofaAnchor = new THREE.Group();
   livingSofaAnchor.name = 'anchor_livingSofa';
-  livingSofaAnchor.position.set(-0.15, gfFloorTop, -4.65);
+  livingSofaAnchor.position.set(-0.15, gfFloorTop, -4.95);
   addRounded(livingSofaAnchor, 3.25, 0.4, 1.0, 0.08, mats.fabricLinen, 0, 0.22, -0.15);
   addRounded(livingSofaAnchor, 3.25, 0.48, 0.26, 0.07, mats.fabricLinen, 0, 0.62, -0.52);
   gf.add(livingSofaAnchor);
 
-  // Real sculptural Noguchi glass & ash coffee table (`coffee_table.glb`, 86 KB!) + real vase & books
+  // Real sculptural Noguchi glass & walnut coffee table (`coffee_table.glb`) centered with wide front walkway (>= 1.9 m clear to glass wall)
   const coffeeTableAnchor = new THREE.Group();
   coffeeTableAnchor.name = 'anchor_coffeeTable';
-  coffeeTableAnchor.position.set(0.15, gfFloorTop, -3.28);
-  addRounded(coffeeTableAnchor, 1.32, 0.04, 0.86, 0.02, realWalnutDarkMat, 0, 0.36, 0);
+  coffeeTableAnchor.position.set(-0.15, gfFloorTop, -3.72);
+  addRounded(coffeeTableAnchor, 1.15, 0.04, 0.82, 0.02, realWalnutDarkMat, 0, 0.35, 0);
   gf.add(coffeeTableAnchor);
 
   const gfVaseAnchor = new THREE.Group();
   gfVaseAnchor.name = 'anchor_gfCeramicVase';
-  gfVaseAnchor.position.set(0.38, gfFloorTop + 0.385, -3.28);
+  gfVaseAnchor.position.set(0.08, gfFloorTop + 0.355, -3.72);
   gfVaseAnchor.userData = { rotY: 0.5, scale: 1.0 };
   gf.add(gfVaseAnchor);
 
   const gfBooksAnchor = new THREE.Group();
   gfBooksAnchor.name = 'anchor_gfBooks';
-  gfBooksAnchor.position.set(-0.12, gfFloorTop + 0.385, -3.25);
+  gfBooksAnchor.position.set(-0.38, gfFloorTop + 0.355, -3.69);
   gfBooksAnchor.userData = { rotY: -0.22, scale: 1.15 };
   gf.add(gfBooksAnchor);
 
@@ -627,39 +644,96 @@ export function buildInterior(mats) {
     return g;
   });
 
-  // ---- Architectural L-Shaped Staircase + Landing + Glass Lift Shaft (Ground -> Master -> Rooftop) ----
+  // ---- Architectural Scanned-Walnut & Glass Staircase + Marble Landing + Glass Lift Shaft ----
   const stairGroup = new THREE.Group();
   stairGroup.name = 'VillaStairsAndLift';
-  // Lower flight: 8 steps (y = 0.28..1.98), mid-landing at y = 2.08, upper flight: 8 steps (y = 2.18..3.98)
+
+  // Subtle walnut tone variant for Normiepedia §7 tread-to-tread grain & shade realism
+  const stairWalnutWarmMat = realWalnutMat.clone();
+  stairWalnutWarmMat.color.setHex(0xb4845a);
+  stairWalnutWarmMat.roughness = 0.5;
+  extraPlateMats.push(stairWalnutWarmMat);
+  const stairTreadMats = [realWalnutMat, stairWalnutWarmMat, realWalnutDarkMat];
+
+  // Lower flight: 8 solid scanned-walnut treads (x = 3.96..5.12, cleanly behind the x = 3.84 glass balustrade)
   const lowerSteps = 8;
   for (let s = 0; s < lowerSteps; s++) {
     const t = s / (lowerSteps - 1);
-    const sy = gfY + 0.14 + t * 1.72;
-    const sz = THREE.MathUtils.lerp(-2.2, -4.35, t);
-    addRounded(stairGroup, 1.12, 0.16, 0.36, 0.02, mats.woodDark, 4.52, sy, sz);
-    // Thin riser backing so stairs feel solid, not floating planks
-    addBox(stairGroup, 1.08, sy - gfY, 0.08, mats.bronzeFrame, 4.52, gfY + (sy - gfY) * 0.5, sz - 0.12, {
+    const sy = gfFloorTop + 0.14 + t * 1.66;
+    const sz = THREE.MathUtils.lerp(-2.22, -4.32, t);
+    const jitterX = ((s % 3) - 1) * 0.0014;
+    const treadMat = stairTreadMats[s % stairTreadMats.length];
+
+    // Sculpted overhanging walnut tread with 1.8 cm architectural nosing
+    const tread = addRounded(stairGroup, 1.16, 0.068, 0.34, 0.009, treadMat, 4.54 + jitterX, sy, sz);
+    tread.rotation.z = ((s % 2) * 2 - 1) * 0.002;
+    // Slim brushed-brass inlay strip recessed beneath nosing edge
+    addBox(stairGroup, 1.12, 0.012, 0.012, mats.brass, 4.54, sy - 0.036, sz + 0.155, {
+      cast: false,
+      receive: false,
+    });
+    // Crisp closed limewash-plaster riser & structural step body (replaces blue-streaked solid bronze blocks)
+    const riserH = Math.max(0.14, sy - gfFloorTop - 0.034);
+    addBox(stairGroup, 1.12, riserH, 0.28, bedPlasterAltMat, 4.55, gfFloorTop + riserH * 0.5, sz - 0.03, {
       cast: false,
       receive: true,
     });
   }
-  // Mid-level architectural landing with warm under-lip glow
-  addRounded(stairGroup, 1.32, 0.18, 1.12, 0.025, mats.travertine, 4.42, 2.08, -4.85);
-  addBox(stairGroup, 1.24, 0.03, 0.06, mats.soffitGlow, 4.42, 1.98, -4.29, { cast: false, receive: false });
 
+  // Mid-level honed-marble architectural landing (x = 3.92..5.12 — flush behind x = 3.84 glass, ZERO protrusion!)
+  addRounded(stairGroup, 1.2, 0.12, 1.08, 0.014, marbleMat, 4.52, 2.08, -4.88);
+  addBox(stairGroup, 1.21, 0.032, 1.09, mats.bronzeFrame, 4.52, 2.01, -4.88, { cast: false, receive: true });
+  // Structural plastered pedestal supporting landing cleanly to floor
+  addBox(stairGroup, 1.14, 1.72, 1.02, bedPlasterAltMat, 4.54, gfFloorTop + 0.86, -4.88, {
+    cast: false,
+    receive: true,
+  });
+  addBox(stairGroup, 1.12, 0.016, 0.022, mats.soffitGlow, 4.52, 1.988, -4.35, { cast: false, receive: false });
+
+  // Upper flight: 8 scanned-walnut treads ascending cleanly from landing (y = 2.20..3.38)
   const upperSteps = 8;
   for (let s = 0; s < upperSteps; s++) {
     const t = s / (upperSteps - 1);
-    const sy = 2.18 + t * 1.24;
-    const sz = THREE.MathUtils.lerp(-5.35, -6.95, t);
-    addRounded(stairGroup, 1.12, 0.16, 0.34, 0.02, mats.woodDark, 4.42, sy, sz);
+    const sy = 2.2 + t * 1.16;
+    const sz = THREE.MathUtils.lerp(-5.48, -6.96, t);
+    const treadMat = stairTreadMats[(s + 1) % stairTreadMats.length];
+    const tread = addRounded(stairGroup, 1.16, 0.068, 0.31, 0.009, treadMat, 4.54, sy, sz);
+    tread.rotation.z = ((s % 2) * 2 - 1) * 0.0018;
+    // Closed plastered riser + structural soffit step beneath each upper tread
+    addBox(stairGroup, 1.12, 0.175, 0.25, bedPlasterAltMat, 4.55, sy - 0.115, sz - 0.02, {
+      cast: false,
+      receive: true,
+    });
   }
-  // Glass & bronze stair balustrade kept strictly inside the ground floor (under y=3.58 balcony soffit)
-  addBox(stairGroup, 0.05, 3.22, 4.6, mats.bronzeFrame, 3.92, gfY + 1.61, -4.55);
-  const stairGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.55, 3.16), mats.balustradeGlass);
+
+  // Open transparent low-iron glass balustrade with SLIM dark bronze perimeter rails ONLY (no opaque wall!)
+  const balX = 3.84;
+  const balZCenter = -4.58;
+  const balLen = 5.04;
+  const balH = 3.12;
+  const balMidY = gfFloorTop + balH * 0.5;
+  const stairGlass = new THREE.Mesh(new THREE.PlaneGeometry(balLen - 0.08, balH - 0.1), mats.balustradeGlass);
   stairGlass.rotation.y = Math.PI * 0.5;
-  stairGlass.position.set(3.92, gfY + 1.61, -4.55);
+  stairGlass.position.set(balX, balMidY, balZCenter);
   stairGroup.add(stairGlass);
+  // Slim bottom bronze floor shoe channel + top ceiling channel + 3 vertical structural mullions
+  addBox(stairGroup, 0.056, 0.075, balLen, mats.bronzeFrame, balX, gfFloorTop + 0.0375, balZCenter, { cast: false, receive: true });
+  addBox(stairGroup, 0.056, 0.056, balLen, mats.bronzeFrame, balX, gfFloorTop + balH - 0.028, balZCenter, { cast: false, receive: false });
+  [-2.08, -4.58, -7.08].forEach((mz) => {
+    addBox(stairGroup, 0.048, balH, 0.048, mats.bronzeFrame, balX, balMidY, mz, { cast: true, receive: true });
+  });
+  // Angled scanned-walnut handrail + brass standoffs along lower flight inside the glass
+  const railLen = Math.hypot(2.2, 1.72);
+  const railAngle = Math.atan2(1.72, 2.2);
+  const lowerRail = addRounded(stairGroup, 0.046, 0.042, railLen, 0.012, realWalnutDarkMat, balX + 0.07, gfFloorTop + 1.88, -3.28, {
+    cast: false,
+    receive: true,
+  });
+  lowerRail.rotation.x = railAngle;
+  [-2.45, -3.28, -4.1].forEach((rz, idx) => {
+    const ry = gfFloorTop + 1.24 + idx * 0.64;
+    addBox(stairGroup, 0.06, 0.022, 0.022, mats.brass, balX + 0.035, ry, rz, { cast: false, receive: false });
+  });
 
   // Glass Home Elevator / Lift shaft built into the Master East wing (Ground -> Master -> Rooftop)
   const lift = new THREE.Group();
@@ -704,44 +778,60 @@ export function buildInterior(mats) {
   addBox(lift, 0.88, 1.1, 0.035, mats.balustradeGlass, liftX, 3.02, frontZ, { cast: false, receive: false });
   addBox(lift, 0.88, 2.12, 0.035, mats.balustradeGlass, liftX, 3.98 + 1.07, frontZ, { cast: false, receive: false });
   addBox(lift, 0.88, 0.84, 0.035, mats.balustradeGlass, liftX, 6.58, frontZ, { cast: false, receive: false });
-  // Warm backlit cabin walls visible through the glass doors at each landing
-  addBox(lift, 0.78, 1.95, 0.03, mats.interiorCeilingGlow, liftX, gfY + 1.1, liftZ - liftD / 2 + 0.09, {
-    cast: false,
-    receive: false,
-  });
-  addBox(lift, 0.78, 1.95, 0.03, mats.interiorCeilingGlow, liftX, 3.98 + 1.07, liftZ - liftD / 2 + 0.09, {
-    cast: false,
-    receive: false,
+  // Fluted scanned-walnut luxury cabin rear panel + brushed-brass handrail (replaces flat white slab)
+  [gfY + 1.1, 3.98 + 1.07].forEach((cy) => {
+    addBox(lift, 0.86, 2.02, 0.035, realWalnutDarkMat, liftX, cy, liftZ - liftD / 2 + 0.08, {
+      cast: false,
+      receive: true,
+    });
+    for (let r = -3; r <= 3; r++) {
+      addBox(lift, 0.032, 1.96, 0.018, realWalnutMat, liftX + r * 0.11, cy, liftZ - liftD / 2 + 0.105, {
+        cast: false,
+        receive: true,
+      });
+    }
+    addBox(lift, 0.72, 0.026, 0.032, mats.brass, liftX, cy - 0.14, liftZ - liftD / 2 + 0.135, {
+      cast: false,
+      receive: false,
+    });
   });
   addBox(lift, liftW, 0.1, 0.08, mats.bronzeFrame, liftX, 2.48, liftZFront + 0.02);
   addBox(lift, liftW, 0.1, 0.08, mats.bronzeFrame, liftX, 6.17, liftZFront + 0.02);
   addBox(lift, liftW, 0.4, 0.08, mats.bronzeFrame, liftX, 3.78, liftZFront + 0.02);
-  // Double-door center mullions
-  addBox(lift, 0.035, 2.08, 0.055, mats.bronzeFrame, liftX, gfY + 1.11, liftZFront + 0.05, {
-    cast: false,
-    receive: false,
+  // Double-door center mullions + brushed-brass vertical pulls
+  [gfY + 1.11, 3.98 + 1.07].forEach((dy) => {
+    addBox(lift, 0.035, 2.08, 0.055, mats.bronzeFrame, liftX, dy, liftZFront + 0.05, {
+      cast: false,
+      receive: false,
+    });
+    [-0.06, 0.06].forEach((ox) => {
+      addBox(lift, 0.016, 0.34, 0.022, mats.brass, liftX + ox, dy, liftZFront + 0.065, {
+        cast: false,
+        receive: false,
+      });
+    });
   });
-  addBox(lift, 0.035, 2.08, 0.055, mats.bronzeFrame, liftX, 3.98 + 1.07, liftZFront + 0.05, {
-    cast: false,
-    receive: false,
-  });
-  // Glowing floor indicator + call panel beside each door
+  // Framed architectural floor indicator bezel + call panel beside each door
   [gfY, 3.98].forEach((fy) => {
-    addBox(lift, 0.42, 0.07, 0.05, mats.soffitGlow, liftX, fy + 2.38, liftZFront + 0.04, {
+    addBox(lift, 0.46, 0.095, 0.045, mats.bronzeFrame, liftX, fy + 2.38, liftZFront + 0.04, {
       cast: false,
       receive: false,
     });
-    addBox(lift, 0.08, 0.2, 0.05, mats.bronzeFrame, liftX + 0.46, fy + 1.18, liftZFront + 0.06, {
+    addBox(lift, 0.36, 0.036, 0.02, mats.soffitGlow, liftX, fy + 2.38, liftZFront + 0.062, {
       cast: false,
       receive: false,
     });
-    addBox(lift, 0.035, 0.035, 0.03, mats.soffitGlow, liftX + 0.46, fy + 1.18, liftZFront + 0.095, {
+    addBox(lift, 0.08, 0.2, 0.04, mats.bronzeFrame, liftX + 0.46, fy + 1.18, liftZFront + 0.055, {
+      cast: false,
+      receive: false,
+    });
+    addBox(lift, 0.028, 0.028, 0.02, mats.brass, liftX + 0.46, fy + 1.18, liftZFront + 0.08, {
       cast: false,
       receive: false,
     });
   });
-  // Warm vertical guide light inside the glazed shaft
-  addBox(lift, 0.06, 5.6, 0.04, mats.soffitGlow, liftX, 3.62, liftZ - liftD / 2 + 0.08, {
+  // Slim brushed-brass vertical guide rail inside the glazed shaft
+  addBox(lift, 0.032, 5.6, 0.028, mats.brass, liftX, 3.62, liftZ - liftD / 2 + 0.06, {
     cast: false,
     receive: false,
   });

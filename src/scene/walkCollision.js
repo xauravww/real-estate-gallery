@@ -42,7 +42,7 @@ export const WALK_SPAWNS = {
   // Right inside the main pedestrian entrance gate on the stone entry walk, facing Yasar Villa
   exterior: { x: -4.6, y: 0.08, z: 12.0, yaw: -0.14 },
   poolside: { x: 8.6, y: 0.0, z: 9.2, yaw: 0.45 },
-  living: { x: 1.2, y: 0.28, z: -2.2, yaw: 0.9 },
+  living: { x: 1.4, y: 0.28, z: -2.05, yaw: 1.35 },
   bedroom: { x: 0.0, y: 3.98, z: -3.1, yaw: 0.15 },
   bathroom: { x: -5.05, y: 3.98, z: -3.7, yaw: 0.72 },
   balcony: { x: -1.2, y: 3.98, z: -0.5, yaw: 0 },
@@ -238,9 +238,7 @@ export const SOLID_BOXES = [
   // Solid open door leaf collider inside Rear Powder Room (prevents walking/orbiting through the door!)
   { minX: -3.66, maxX: -3.54, minZ: -8.52, maxZ: -7.62, minY: 0.28, maxY: 2.55 },
 
-  // Ground floor interior furniture blockers
-  { minX: -1.8, maxX: 1.5, minZ: -5.3, maxZ: -3.85, minY: 0.28, maxY: 1.35 },
-  { minX: -0.7, maxX: 1.0, minZ: -3.75, maxZ: -2.8, minY: 0.28, maxY: 1.0 },
+  // Ground floor interior furniture (livingSofa & coffeeTable use exact dynamic GLB colliders — no oversized static duplicates)
   // Split kitchen blockers so Walk Mode has a real 1.3m corridor straight to the rear powder room doorway
   { minX: -5.94, maxX: -3.94, minZ: -7.22, maxZ: -6.54, minY: 0.28, maxY: 1.4 },
   { minX: -5.94, maxX: -4.02, minZ: -5.78, maxZ: -4.5, minY: 0.28, maxY: 1.4 },

@@ -16,6 +16,7 @@ import { createScaleFigure } from './scaleFigure.js';
 import { TOUR_LEGS, SCALE_FIGURE_SPOTS } from './tourPlan.js';
 import { createFirstPersonRig } from './firstPersonRig.js';
 import { createFootstepAudio } from './footstepAudio.js';
+import { batchStaticMeshes } from './batchStaticMeshes.js';
 
 const isTouchDevice =
   typeof window !== 'undefined' &&
@@ -43,7 +44,10 @@ export function createSceneApp(
     antialias: true,
     powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.2 : 1.45));
+  const maxDpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.15 : 1.35);
+  const minDpr = isTouchDevice ? 0.85 : 0.95;
+  let currentDpr = maxDpr;
+  renderer.setPixelRatio(currentDpr);
   renderer.setSize(
     canvas.clientWidth || window.innerWidth,
     canvas.clientHeight || window.innerHeight,
@@ -115,6 +119,11 @@ export function createSceneApp(
 
   const villa = buildVilla(materials);
   const environment = buildEnvironment(materials, textures, lighting);
+  // Batch hundreds of static architectural meshes (slats, louvers, trims, mullions, pavers)
+  // into ~40 merged GPU draw calls while preserving animated sliding doors, water & GLB anchors.
+  const slidingExcludes = (villa.slidingDoors || []).flatMap((d) => [d?.group, d?.group?.userData?.slidingLeaf]);
+  const villaBatch = batchStaticMeshes(villa.group, { excludeObjects: slidingExcludes });
+  const envBatch = batchStaticMeshes(environment.group);
   scene.add(environment.group);
   scene.add(villa.group);
 
@@ -174,7 +183,7 @@ export function createSceneApp(
   // - ZERO background timers fire after the loader closes (no post-load stutter or freeze).
   // - Small interior micro-props load on-demand ONLY when the user enters that specific room.
   const anchors = { ...environment.anchors, ...villa.anchors };
-  assetLoader.applyPBROverrides(PBR_TEXTURE_OVERRIDES, materials);
+  const pbrOverridesPromise = assetLoader.applyPBROverrides(PBR_TEXTURE_OVERRIDES, materials);
 
   const CORE_KEYS = [
     'heroTree',
@@ -573,8 +582,10 @@ export function createSceneApp(
       fov: vp?.fov ?? null,
       zone: vp?.zone ?? null,
       bounds: vp?.bounds ?? null,
+      easeStart: index === 0,
+      easeEnd: index === TOUR_LEGS.length - 1,
       onDone: () => {
-        tourDwell = 0.22;
+        tourDwell = 0;
       },
     });
     onTourChange?.({
@@ -764,6 +775,8 @@ export function createSceneApp(
   let disposed = false;
   let activeFigureZone = null;
   let proximityTimer = 0;
+  let perfFrameCount = 0;
+  let perfAccumMs = 0;
 
   // Deterministic startup sequence: bake IBL -> load CORE_KEYS (with real %) -> compile -> warmup frames -> reveal
   const startLoop = () => {
@@ -771,8 +784,28 @@ export function createSceneApp(
     renderer.setAnimationLoop(() => {
       if (document.hidden) return;
       timer.update();
-      const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
+      const rawDt = Math.max(timer.getDelta(), 0);
+      const dt = Math.min(rawDt, 0.1);
       const elapsed = timer.getElapsed();
+
+      // Adaptive DPR governor: automatically steps resolution down slightly if frame time > 24ms (< 42 FPS)
+      // so tour & walkthrough stay silky smooth on integrated GPUs & phones.
+      if (reportedFirstFrame && rawDt > 0 && rawDt < 0.25) {
+        perfFrameCount += 1;
+        perfAccumMs += rawDt * 1000;
+        if (perfFrameCount >= 28) {
+          const avgMs = perfAccumMs / perfFrameCount;
+          perfFrameCount = 0;
+          perfAccumMs = 0;
+          if (avgMs > 24 && currentDpr > minDpr + 0.02) {
+            currentDpr = Math.max(minDpr, +(currentDpr - 0.12).toFixed(2));
+            renderer.setPixelRatio(currentDpr);
+          } else if (avgMs < 15.5 && currentDpr < maxDpr - 0.02) {
+            currentDpr = Math.min(maxDpr, +(currentDpr + 0.06).toFixed(2));
+            renderer.setPixelRatio(currentDpr);
+          }
+        }
+      }
 
       assetLoader.update(dt);
       lighting.update(dt);
@@ -857,6 +890,7 @@ export function createSceneApp(
           },
         }),
         firstPersonRig.loadAssets(),
+        pbrOverridesPromise,
       ]);
       if (disposed) return;
 
@@ -963,6 +997,8 @@ export function createSceneApp(
         if (obj.geometry) obj.geometry.dispose();
       });
       assetLoader.dispose();
+      villaBatch.dispose();
+      envBatch.dispose();
       villa.dispose();
       environment.dispose();
       lighting.dispose();

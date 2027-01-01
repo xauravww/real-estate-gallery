@@ -223,6 +223,31 @@ export function createAssetLoader(renderer) {
             });
           });
         }
+        if (cfg.tuneCoffeeTableMaterials) {
+          baseRoot.traverse((node) => {
+            if (!node.isMesh) return;
+            const list = Array.isArray(node.material) ? node.material : [node.material];
+            list.forEach((mat) => {
+              if (!mat) return;
+              if (/glass/i.test(mat.name)) {
+                mat.color.setHex(0x283842);
+                mat.transparent = true;
+                mat.opacity = 0.56;
+                mat.roughness = 0.08;
+                mat.metalness = 0.15;
+                mat.envMapIntensity = 1.8;
+                mat.depthWrite = false;
+                mat.needsUpdate = true;
+              } else {
+                mat.color.setHex(0x4a3121);
+                mat.roughness = 0.48;
+                mat.metalness = 0.02;
+                mat.envMapIntensity = 0.85;
+                mat.needsUpdate = true;
+              }
+            });
+          });
+        }
         if (cfg.emissiveIntensity !== undefined) {
           baseRoot.traverse((node) => {
             if (!node.isMesh) return;
@@ -238,37 +263,118 @@ export function createAssetLoader(renderer) {
         if (cfg.instanceAll && Array.isArray(anchorTarget)) {
           const normalizedTemplate = normalizeModel(baseRoot, cfg);
           let hasSkin = false;
-          normalizedTemplate.traverse((n) => { if (n.isSkinnedMesh) hasSkin = true; });
-          anchorTarget.forEach((slot) => {
-            const clone = hasSkin ? SkeletonUtils.clone(normalizedTemplate) : normalizedTemplate.clone(true);
-            const treeScale = slot.userData?.scale ?? 1;
-            clone.scale.setScalar(treeScale);
-            clone.rotation.y = slot.userData?.rotY ?? 0;
-            // Support per-instance matte fabric tint & logo stripping (e.g., hanging shirts)
-            if (cfg.stripBaseColor || slot.userData?.tint != null) {
-              clone.traverse((node) => {
-                if (!node.isMesh || !node.material) return;
-                const srcMat = Array.isArray(node.material) ? node.material[0] : node.material;
-                const m = srcMat.clone();
-                if (cfg.stripBaseColor) m.map = null;
-                if (slot.userData?.tint != null) m.color.setHex(slot.userData.tint);
-                if (cfg.forceRoughness != null) m.roughness = cfg.forceRoughness;
-                m.needsUpdate = true;
-                loadedMaterials.add(m);
-                node.material = m;
-              });
-            }
-            slot.children.forEach((child) => {
-              child.visible = false;
-            });
-            slot.add(clone);
-            if (cfg.collide) addColliderFromObject(clone, cfg.collidePadding ?? 0.04);
-            if (gltf.animations?.length) {
-              const mixer = new THREE.AnimationMixer(clone);
-              mixer.clipAction(gltf.animations[0]).play();
-              mixers.push(mixer);
+          let hasMultiMat = false;
+          const templateMeshes = [];
+          normalizedTemplate.updateMatrixWorld(true);
+          normalizedTemplate.traverse((n) => {
+            if (n.isSkinnedMesh) hasSkin = true;
+            if (n.isMesh) {
+              if (Array.isArray(n.material)) hasMultiMat = true;
+              else if (n.visible && n.geometry && n.material) templateMeshes.push(n);
             }
           });
+
+          const hasPerInstanceTint =
+            cfg.stripBaseColor || anchorTarget.some((slot) => slot.userData?.tint != null);
+          const canGpuInstance =
+            anchorTarget.length >= 2 &&
+            !hasSkin &&
+            !hasMultiMat &&
+            !hasPerInstanceTint &&
+            !gltf.animations?.length &&
+            templateMeshes.length > 0;
+
+          if (canGpuInstance) {
+            // True GPU InstancedMesh: renders all N slots in 1 draw call per primitive (huge FPS boost!)
+            const count = anchorTarget.length;
+            const hostParent = anchorTarget[0].parent || anchorTarget[0];
+            hostParent.updateMatrixWorld(true);
+            const hostInv = new THREE.Matrix4().copy(hostParent.matrixWorld).invert();
+            const slotMatrices = anchorTarget.map((slot) => {
+              slot.updateMatrixWorld(true);
+              slot.children.forEach((child) => {
+                child.visible = false;
+              });
+              const s = slot.userData?.scale ?? 1;
+              const ry = slot.userData?.rotY ?? 0;
+              const localT = new THREE.Matrix4().compose(
+                new THREE.Vector3(0, 0, 0),
+                new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry),
+                new THREE.Vector3(s, s, s)
+              );
+              return new THREE.Matrix4().multiplyMatrices(hostInv, slot.matrixWorld).multiply(localT);
+            });
+
+            const instGroup = new THREE.Group();
+            instGroup.name = `Instanced_${key}`;
+            const mMat = new THREE.Matrix4();
+
+            templateMeshes.forEach((mesh) => {
+              const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, count);
+              im.castShadow = mesh.castShadow;
+              im.receiveShadow = mesh.receiveShadow;
+              im.frustumCulled = false;
+              for (let idx = 0; idx < count; idx++) {
+                mMat.multiplyMatrices(slotMatrices[idx], mesh.matrixWorld);
+                im.setMatrixAt(idx, mMat);
+              }
+              im.instanceMatrix.needsUpdate = true;
+              instGroup.add(im);
+            });
+            hostParent.add(instGroup);
+
+            if (cfg.collide) {
+              // Register accurate world-space collider box for each instanced slot
+              const baseBox = new THREE.Box3().setFromObject(normalizedTemplate);
+              const pad = cfg.collidePadding ?? 0.04;
+              const worldMat = new THREE.Matrix4();
+              anchorTarget.forEach((slot, idx) => {
+                worldMat.multiplyMatrices(hostParent.matrixWorld, slotMatrices[idx]);
+                const slotBox = baseBox.clone().applyMatrix4(worldMat);
+                if (!slotBox.isEmpty()) {
+                  registerSolidBox({
+                    minX: slotBox.min.x - pad,
+                    maxX: slotBox.max.x + pad,
+                    minZ: slotBox.min.z - pad,
+                    maxZ: slotBox.max.z + pad,
+                    minY: slotBox.min.y,
+                    maxY: slotBox.max.y,
+                  });
+                }
+              });
+            }
+          } else {
+            anchorTarget.forEach((slot) => {
+              const clone = hasSkin ? SkeletonUtils.clone(normalizedTemplate) : normalizedTemplate.clone(true);
+              const treeScale = slot.userData?.scale ?? 1;
+              clone.scale.setScalar(treeScale);
+              clone.rotation.y = slot.userData?.rotY ?? 0;
+              // Support per-instance matte fabric tint & logo stripping (e.g., hanging shirts)
+              if (cfg.stripBaseColor || slot.userData?.tint != null) {
+                clone.traverse((node) => {
+                  if (!node.isMesh || !node.material) return;
+                  const srcMat = Array.isArray(node.material) ? node.material[0] : node.material;
+                  const m = srcMat.clone();
+                  if (cfg.stripBaseColor) m.map = null;
+                  if (slot.userData?.tint != null) m.color.setHex(slot.userData.tint);
+                  if (cfg.forceRoughness != null) m.roughness = cfg.forceRoughness;
+                  m.needsUpdate = true;
+                  loadedMaterials.add(m);
+                  node.material = m;
+                });
+              }
+              slot.children.forEach((child) => {
+                child.visible = false;
+              });
+              slot.add(clone);
+              if (cfg.collide) addColliderFromObject(clone, cfg.collidePadding ?? 0.04);
+              if (gltf.animations?.length) {
+                const mixer = new THREE.AnimationMixer(clone);
+                mixer.clipAction(gltf.animations[0]).play();
+                mixers.push(mixer);
+              }
+            });
+          }
         } else {
           const normalized = normalizeModel(baseRoot, cfg);
           anchorTarget.children.forEach((child) => {

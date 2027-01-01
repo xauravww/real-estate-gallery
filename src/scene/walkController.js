@@ -11,8 +11,8 @@ import {
 const EYE_HEIGHT = 1.62;
 const GRAVITY = -22.5;
 const JUMP_SPEED = 6.2;
-const WALK_SPEED = 3.85;
-const SPRINT_SPEED = 6.1;
+const WALK_SPEED = 4.75;
+const SPRINT_SPEED = 7.4;
 
 const WALK_STATE_KEY = 'aura_villa_walk_pose_v2';
 

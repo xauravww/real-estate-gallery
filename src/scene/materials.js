@@ -108,13 +108,13 @@ export function createSceneMaterials(textures) {
       metalness: 0.02,
     }),
     bronzeFrame: new THREE.MeshStandardMaterial({
-      color: 0x202226,
+      color: 0x2a2520,
       roughnessMap: brushedRoughTex,
       normalMap: brushedNormalTex,
-      normalScale: new THREE.Vector2(0.28, 0.28),
-      roughness: 0.42,
-      metalness: 0.86,
-      envMapIntensity: 1.25,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      roughness: 0.48,
+      metalness: 0.62,
+      envMapIntensity: 0.58,
     }),
     brass: new THREE.MeshStandardMaterial({
       color: 0xc9a672,

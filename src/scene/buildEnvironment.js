@@ -229,6 +229,7 @@ export function buildEnvironment(mats, textures, lighting) {
   });
   const waterGeo = new THREE.PlaneGeometry(poolW - 0.04, poolD - 0.04);
   const water = new THREE.Mesh(waterGeo, waterMat);
+  water.name = 'PoolWaterMesh';
   water.rotation.x = -Math.PI * 0.5;
   water.position.set(poolCX, 0.08, poolCZ);
   water.receiveShadow = true;

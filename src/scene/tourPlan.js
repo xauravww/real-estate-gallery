@@ -15,7 +15,7 @@ export const TOUR_LEGS = [
   {
     id: 'arrival',
     label: 'Arrival from the street',
-    duration: 4.0,
+    duration: 5.5,
     positions: [
       [17.4, 6.4, 20.6],
       [12.6, 3.4, 15.2],
@@ -34,7 +34,7 @@ export const TOUR_LEGS = [
   {
     id: 'poolside',
     label: 'Pool terrace',
-    duration: 3.3,
+    duration: 4.8,
     positions: [
       [3.6, 1.95, 3.2],
       [5.4, 2.1, 6.2],
@@ -53,7 +53,7 @@ export const TOUR_LEGS = [
   {
     id: 'enter_living',
     label: 'Living room — glass door opens',
-    duration: 3.3,
+    duration: 5.4,
     doors: ['ground'],
     viewpoint: 'living',
     positions: [
@@ -78,7 +78,7 @@ export const TOUR_LEGS = [
   {
     id: 'living_kitchen',
     label: 'Living & open kitchen',
-    duration: 3.4,
+    duration: 4.8,
     positions: [
       [3.4, 1.92, -1.75],
       [1.6, 1.9, -2.5],
@@ -97,7 +97,7 @@ export const TOUR_LEGS = [
   {
     id: 'rise_to_master',
     label: 'First floor — glass door opens',
-    duration: 2.9,
+    duration: 6.0,
     doors: ['ground', 'upper'],
     viewpoint: 'bedroom',
     positions: [
@@ -128,7 +128,7 @@ export const TOUR_LEGS = [
   {
     id: 'to_bath',
     label: 'Master en-suite bathroom',
-    duration: 2.9,
+    duration: 4.4,
     viewpoint: 'bathroom',
     positions: [
       [-1.45, 5.58, -2.95],
@@ -150,7 +150,7 @@ export const TOUR_LEGS = [
   {
     id: 'to_rooftop',
     label: 'Balcony & rooftop terrace',
-    duration: 4.6,
+    duration: 6.4,
     doors: ['upper'],
     viewpoint: 'rooftop',
     positions: [

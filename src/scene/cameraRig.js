@@ -114,10 +114,12 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   function playPath({
     positions,
     targets,
-    duration = 3.0,
+    duration = 2.4,
     fov = null,
     zone = null,
     bounds = null,
+    easeStart = true,
+    easeEnd = true,
     onUpdate = null,
     onDone = null,
     shouldKeepGoing = null,
@@ -137,6 +139,8 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       endFov: fov != null ? adaptOrbitFov(fov, camera.aspect) : null,
       zone,
       bounds,
+      easeStart,
+      easeEnd,
       duration: Math.max(0.15, duration),
       elapsed: 0,
       onUpdate,
@@ -166,13 +170,21 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     if (path) {
       path.elapsed += dt;
       const t = Math.min(1, path.elapsed / path.duration);
-      const u = easeInOut(t);
+      // Continuous glide pacing: avoid dead-stop easing between connected tour legs
+      let u = t;
+      if (path.easeStart && path.easeEnd) {
+        u = easeInOut(t);
+      } else if (path.easeStart) {
+        u = 1 - Math.cos(t * Math.PI * 0.5);
+      } else if (path.easeEnd) {
+        u = Math.sin(t * Math.PI * 0.5);
+      }
       // First point of the leg is the camera's live pose, so the curve is C0 continuous with
       // whatever the camera was doing a frame earlier (no jump at the start of a leg).
       const pos = path.posCurve.getPointAt(u);
       const tgt = path.tgtCurve.getPointAt(u);
-      if (u < 0.35) {
-        const blend = Math.pow(1 - u / 0.35, 3);
+      if (path.easeStart && u < 0.25) {
+        const blend = Math.pow(1 - u / 0.25, 3);
         pos.lerp(path.startPos, blend);
         tgt.lerp(path.startTarget, blend);
       }
