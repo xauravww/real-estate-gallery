@@ -6,25 +6,49 @@ import { useEffect, useRef, useState } from 'react';
 export function VirtualJoystick({ onMove, size = 112 }) {
   const baseRef = useRef(null);
   const pointerIdRef = useRef(null);
+  const rafRef = useRef(null);
+  const pendingRef = useRef(null);
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
   const [knob, setKnob] = useState({ x: 0, y: 0, active: false });
 
   const maxRadius = size * 0.34;
 
-  const emit = (nx, ny) => {
-    onMove?.(nx, ny);
+  const flushPending = () => {
+    rafRef.current = null;
+    const next = pendingRef.current;
+    if (!next) return;
+    pendingRef.current = null;
+    setKnob({ x: next.dx, y: next.dy, active: next.active });
+    onMoveRef.current?.(next.nx, next.ny);
+  };
+
+  const scheduleUpdate = (dx, dy, nx, ny, active) => {
+    pendingRef.current = { dx, dy, nx, ny, active };
+    if (rafRef.current == null) {
+      rafRef.current = window.requestAnimationFrame(flushPending);
+    }
   };
 
   const reset = () => {
     pointerIdRef.current = null;
+    pendingRef.current = null;
+    if (rafRef.current != null) {
+      window.cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     setKnob({ x: 0, y: 0, active: false });
-    emit(0, 0);
+    onMoveRef.current?.(0, 0);
   };
 
   useEffect(() => {
     return () => {
-      onMove?.(0, 0);
+      if (rafRef.current != null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      onMoveRef.current?.(0, 0);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const updateFromClient = (clientX, clientY) => {
@@ -40,8 +64,7 @@ export function VirtualJoystick({ onMove, size = 112 }) {
       dx = (dx / dist) * maxRadius;
       dy = (dy / dist) * maxRadius;
     }
-    setKnob({ x: dx, y: dy, active: true });
-    emit(dx / maxRadius, dy / maxRadius);
+    scheduleUpdate(dx, dy, dx / maxRadius, dy / maxRadius, true);
   };
 
   const handlePointerDown = (e) => {
@@ -58,6 +81,7 @@ export function VirtualJoystick({ onMove, size = 112 }) {
   const handlePointerMove = (e) => {
     if (e.pointerId !== pointerIdRef.current) return;
     e.stopPropagation();
+    e.preventDefault();
     updateFromClient(e.clientX, e.clientY);
   };
 
@@ -74,13 +98,14 @@ export function VirtualJoystick({ onMove, size = 112 }) {
     <div
       ref={baseRef}
       className={`joystick-base${knob.active ? ' active' : ''}`}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, touchAction: 'none' }}
       role="application"
       aria-label="Movement joystick"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
+      onLostPointerCapture={reset}
     >
       <span className="joystick-tick tick-n" aria-hidden="true" />
       <span className="joystick-tick tick-s" aria-hidden="true" />
@@ -89,7 +114,7 @@ export function VirtualJoystick({ onMove, size = 112 }) {
       <div
         className="joystick-knob"
         style={{
-          transform: `translate(${knob.x}px, ${knob.y}px)`,
+          transform: `translate3d(${knob.x}px, ${knob.y}px, 0)`,
         }}
       />
     </div>

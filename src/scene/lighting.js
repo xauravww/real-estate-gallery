@@ -38,8 +38,8 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     targetUniforms.rayleigh.value = preset.skyRayleigh;
     targetUniforms.mieCoefficient.value = preset.skyMieCoeff;
     targetUniforms.mieDirectionalG.value = preset.skyMieG;
-    targetUniforms.cloudCoverage.value = preset.cloudCoverage;
-    targetUniforms.cloudDensity.value = preset.cloudDensity;
+    targetUniforms.cloudCoverage.value = 0;
+    targetUniforms.cloudDensity.value = 0;
     targetUniforms.cloudElevation.value = preset.cloudElevation;
     targetUniforms.sunPosition.value.copy(sunDirVec);
     targetUniforms.showSunDisc.value = showDisc;
@@ -80,31 +80,31 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   const sunLight = new THREE.DirectionalLight(initialPreset.sunColor, initialPreset.sunIntensity);
   sunLight.position.set(...initialPreset.sunPos);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.radius = 2.6;
-  sunLight.shadow.bias = -0.00022;
-  sunLight.shadow.normalBias = 0.018;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.radius = 2.1;
+  sunLight.shadow.bias = -0.00018;
+  sunLight.shadow.normalBias = 0.014;
   const sc = sunLight.shadow.camera;
   sc.near = 2;
   sc.far = 96;
-  sc.left = -25;
-  sc.right = 25;
-  sc.top = 22;
-  sc.bottom = -22;
+  sc.left = -20;
+  sc.right = 20;
+  sc.top = 18;
+  sc.bottom = -18;
   scene.add(sunLight);
   scene.add(sunLight.target);
   sunLight.target.position.set(0, 1.8, 0);
 
   // Non-shadow warm practical architectural lights (zero point-light shadow cost)
-  const interiorLightL = new THREE.PointLight(0xffc97e, initialPreset.exteriorLightIntensity * 1.4, 15, 1.7);
+  const interiorLightL = new THREE.PointLight(0xffc87a, initialPreset.exteriorLightIntensity * 1.25, 14, 1.85);
   interiorLightL.position.set(-1.0, 2.7, -3.5);
-  const interiorLightU = new THREE.PointLight(0xffca82, initialPreset.exteriorLightIntensity * 1.1, 13, 1.7);
+  const interiorLightU = new THREE.PointLight(0xffc980, initialPreset.exteriorLightIntensity * 1.0, 12, 1.85);
   interiorLightU.position.set(0.4, 6.2, -3.8);
-  const soffitLight = new THREE.PointLight(0xffba68, initialPreset.exteriorLightIntensity * 0.9, 13, 1.8);
+  const soffitLight = new THREE.PointLight(0xffb662, initialPreset.exteriorLightIntensity * 0.82, 12, 1.9);
   soffitLight.position.set(-2.5, 3.3, 0.4);
-  const entryLight = new THREE.PointLight(0xffbe74, initialPreset.exteriorLightIntensity * 0.85, 9, 1.9);
+  const entryLight = new THREE.PointLight(0xffbc70, initialPreset.exteriorLightIntensity * 0.78, 8.5, 2.0);
   entryLight.position.set(-4.6, 2.4, -0.1);
-  const poolGlowLight = new THREE.PointLight(0x28d7ee, initialPreset.poolLightIntensity * 1.2, 15, 1.5);
+  const poolGlowLight = new THREE.PointLight(0x25d2e8, initialPreset.poolLightIntensity * 1.15, 14, 1.65);
   poolGlowLight.position.set(5.5, 0.45, 5.2);
   scene.add(interiorLightL, interiorLightU, soffitLight, entryLight, poolGlowLight);
 

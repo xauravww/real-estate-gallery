@@ -15,6 +15,10 @@ import { createSlidingDoorSet } from './slidingDoors.js';
 import { createScaleFigure } from './scaleFigure.js';
 import { TOUR_LEGS, SCALE_FIGURE_SPOTS } from './tourPlan.js';
 
+const isTouchDevice =
+  typeof window !== 'undefined' &&
+  (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)')?.matches);
+
 export function createSceneApp(
   canvas,
   {
@@ -23,22 +27,23 @@ export function createSceneApp(
     onPortalChange,
     onExitWalk,
     onFirstFrame,
+    onLoadProgress,
     onTourChange,
     onFloorHover,
   } = {}
 ) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
-    powerPreference: 'high-performance',
+    antialias: !isTouchDevice,
+    powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.0 : 1.25));
   renderer.setSize(
     canvas.clientWidth || window.innerWidth,
     canvas.clientHeight || window.innerHeight,
     false
   );
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !isTouchDevice;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // Static directional shadows only re-bake when lighting changes or a GLB batch attaches!
   renderer.shadowMap.autoUpdate = false;
@@ -74,7 +79,7 @@ export function createSceneApp(
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
   const textures = createSceneTextures(maxAniso);
   const materials = createSceneMaterials(textures);
-  const startPreset = LIGHTING_PRESETS.find((p) => p.id === initialPreset) || LIGHTING_PRESETS[1];
+  const startPreset = LIGHTING_PRESETS.find((p) => p.id === initialPreset) || LIGHTING_PRESETS[0];
   const lighting = createLightingRig(scene, renderer, materials, startPreset);
 
   const villa = buildVilla(materials);
@@ -133,65 +138,67 @@ export function createSceneApp(
   const pointerNdc = new THREE.Vector2();
   let pointerDownPos = null;
 
-  // True 2-tier lazy loading:
-  // - Tier 1 (EAGER): hero exterior/balcony/terrace models visible right on landing
-  // - Tier 2 (LAZY): interior micro-props streamed lazily during idle (or immediately when entering a room)
+  // Clean deterministic loading:
+  // - CORE_KEYS load 100% DURING the initial loader with real 0-100% progress + shader/shadow warmup.
+  // - ZERO background timers fire after the loader closes (no post-load stutter or freeze).
+  // - Small interior micro-props load on-demand ONLY when the user enters that specific room.
   const anchors = { ...environment.anchors, ...villa.anchors };
   const assetLoader = createAssetLoader(renderer);
   assetLoader.applyPBROverrides(PBR_TEXTURE_OVERRIDES, materials);
-  const EAGER_KEYS = [
+
+  const CORE_KEYS = [
+    'heroTree',
+    'palmTree',
     'suv',
-    'patioSofaSet',
-    'readingChair',
-    'sideTable',
-    'floorLamp',
-    'roofSofaBench',
-    'sunLoungers',
-    'patioUmbrella',
-    'barStools',
-    'bbqGrill',
-    'firePitBowl',
-    'rooftopLanterns',
-    'balconyLanterns',
-    'planterBlack',
-    'planterWhite',
-    'pottedPalm',
-    'gasCooktop',
-    'kitchenSink',
-    'wineTray',
-    'glassDoorHandles',
-    'terracePlant',
-    'rooftopPlants',
-    'masterBed',
-    'livingSofa',
-    'coffeeTable',
-    // Garden / exterior greens & poolside seating — part of the landing sightline
     'gardenHedge',
     'gardenTopiary',
     'poolLoungers',
     'poolUmbrella',
     'gardenSofa',
-  ];
-  const eagerSet = new Set(EAGER_KEYS);
-  const LAZY_KEYS = Object.keys(MODEL_MANIFEST).filter((k) => !eagerSet.has(k) && MODEL_MANIFEST[k].enabled);
-  const markShadowDirty = () => {
-    renderer.shadowMap.needsUpdate = true;
+    'patioSofaSet',
+    'roofSofaBench',
+    'sunLoungers',
+    'patioUmbrella',
+    'livingSofa',
+    'coffeeTable',
+    'masterBed',
+    'bathVanity',
+    'bathTub',
+  ].filter((k) => MODEL_MANIFEST[k]?.enabled);
+
+  const ROOM_MICRO_KEYS = {
+    living: ['gasCooktop', 'kitchenSink', 'wineTray', 'espressoMachine', 'barStools', 'plantMonstera', 'floorLamp', 'glassDoorHandles'],
+    bedroom: ['bedroomRug', 'nightstands', 'bedsideLamps', 'alarmClock', 'scentedCandle', 'bedsideBooks', 'ceilingLinearLamp', 'wardrobe', 'foldedClothes', 'hangingShirts', 'designerHandbag', 'ceramicVase', 'wickerCrates', 'splitACs', 'readingChair', 'sideTable', 'plantFiddle', 'fullLengthMirror'],
+    bathroom: ['bathToilet', 'soapDispenser', 'rainShower', 'bathPlant', 'bathTowelsRolled', 'toiletBrush', 'bathBin', 'tpRoll', 'bathMat', 'soapDish', 'handShower', 'toothbrushHolder', 'serumBottle', 'shampooSet', 'towelStack'],
+    balcony: ['balconyLanterns', 'planterBlack', 'planterWhite', 'pottedPalm', 'terracePlant'],
+    rooftop: ['bbqGrill', 'firePitBowl', 'rooftopLanterns', 'rooftopPlants'],
   };
 
-  let lazyStarted = false;
-  let lazyPromise = null;
+  let shadowBakeTimer = null;
+  const markShadowDirty = () => {
+    if (isTouchDevice) return;
+    if (shadowBakeTimer) return;
+    shadowBakeTimer = window.setTimeout(() => {
+      shadowBakeTimer = null;
+      renderer.shadowMap.needsUpdate = true;
+    }, 240);
+  };
+
+  const loadedRooms = new Set();
   let allResults = { loaded: [], failed: [] };
 
-  const startLazyInteriorLoad = () => {
-    if (lazyStarted) return lazyPromise;
-    lazyStarted = true;
-    lazyPromise = assetLoader
+  const loadRoomDetails = (roomId) => {
+    if (!roomId || loadedRooms.has(roomId) || tourActive) return Promise.resolve(allResults);
+    const keys = (ROOM_MICRO_KEYS[roomId] || []).filter((k) => MODEL_MANIFEST[k]?.enabled);
+    if (!keys.length) return Promise.resolve(allResults);
+    loadedRooms.add(roomId);
+    return assetLoader
       .loadAndAttachModels(MODEL_MANIFEST, anchors, {
-        keysFilter: LAZY_KEYS,
-        batchSize: 2,
-        delayMs: 80,
+        keysFilter: keys,
+        batchSize: 1,
+        delayMs: 90,
         skipClear: true,
-        onBatchLoaded: markShadowDirty,
+        onBatchLoaded: null,
       })
       .then((res) => {
         allResults = {
@@ -202,27 +209,23 @@ export function createSceneApp(
         markShadowDirty();
         return allResults;
       });
-    return lazyPromise;
   };
 
-  // Start Tier 1 AFTER the initial paint frame so SceneLoader renders immediately
-  const assetPromise = new Promise((resolve) => setTimeout(resolve, 40))
-    .then(() =>
-      assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors, {
-        keysFilter: EAGER_KEYS,
-        batchSize: 3,
-        delayMs: 24,
-        onBatchLoaded: markShadowDirty,
-      })
-    )
-    .then((res) => {
-      allResults = res;
-      if (window.__auraVilla) window.__auraVilla.assets = allResults;
-      markShadowDirty();
-      // Gently stream interior micro-props in idle background after hero scene is live
-      setTimeout(startLazyInteriorLoad, 450);
-      return res;
-    });
+  // Alias preserved for room fly-ins — loads ONLY the requested room on demand
+  const startLazyInteriorLoad = (roomId) => loadRoomDetails(roomId);
+
+  const stageLabelForKey = (key) => {
+    if (/tree|palm|hedge|topiary/i.test(key)) return 'Arranging landscape & trees';
+    if (/pool|garden|patio|roof|lounger|umbrella|suv/i.test(key)) return 'Placing exterior lounge';
+    return 'Furnishing residence spaces';
+  };
+
+  onLoadProgress?.({ progress: 6, label: 'Preparing architecture & daylight', ready: false });
+
+  let resolveAssetsReady;
+  const assetPromise = new Promise((resolve) => {
+    resolveAssetsReady = resolve;
+  });
 
   // ---------------------------------------------------------------------------------
   // Pointer picking: facade floor targets (orbit mode) + floor ring (walk mode)
@@ -259,7 +262,7 @@ export function createSceneApp(
   }
 
   function onCanvasPointerMove(event) {
-    if (tourActive) return;
+    if (tourActive || event.pointerType === 'touch') return;
     if (walkMode) {
       const hit = pickWalkFloor(event);
       if (hit) {
@@ -358,7 +361,7 @@ export function createSceneApp(
     }
     stopTour();
     savedOrbitView = vp;
-    startLazyInteriorLoad();
+    startLazyInteriorLoad(viewId);
 
     const legIds = FLY_IN_LEGS[viewId];
     // Already in the room, or no verified door arc for this room: use the damped preset move.
@@ -427,7 +430,7 @@ export function createSceneApp(
       return;
     }
     tourIndex = index;
-    startLazyInteriorLoad();
+
     doors.closeAll();
     (leg.doors || []).forEach((id) => doors.open(id));
     const vp = leg.viewpoint ? VIEWPOINTS.find((v) => v.id === leg.viewpoint) : null;
@@ -439,7 +442,7 @@ export function createSceneApp(
       zone: vp?.zone ?? null,
       bounds: vp?.bounds ?? null,
       onDone: () => {
-        tourDwell = 0.85;
+        tourDwell = 0.22;
       },
     });
     onTourChange?.({
@@ -468,6 +471,7 @@ export function createSceneApp(
     cameraRig.cancelPath();
     doors.closeAll();
     onTourChange?.(null);
+
     return true;
   }
 
@@ -490,6 +494,7 @@ export function createSceneApp(
   function setViewpoint(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
+    loadRoomDetails(viewId);
     savedOrbitView = vp;
     if (vp.zone === 'interior') startLazyInteriorLoad();
     if (walkMode) {
@@ -506,7 +511,7 @@ export function createSceneApp(
     walkMode = Boolean(active);
     if (walkMode) {
       stopTour();
-      startLazyInteriorLoad();
+      startLazyInteriorLoad(viewId);
       canvas.style.cursor = '';
       onFloorHover?.(null);
       cameraRig.controls.enabled = false;
@@ -575,16 +580,13 @@ export function createSceneApp(
   let disposed = false;
   let activeFigureZone = null;
 
-  // Bake lightweight cloud-free PMREM *before* the very first render so Three.js
-  // never compiles every PBR shader twice (once without USE_ENVMAP, once with it).
-  lighting.ensureEnvBaked?.();
-
-  // Start rendering after parallel shader pre-compile when supported by the GPU driver.
+  // Deterministic startup sequence: bake IBL -> load CORE_KEYS (with real %) -> compile -> warmup frames -> reveal
   const startLoop = () => {
     if (disposed) return;
     renderer.setAnimationLoop(() => {
+      if (document.hidden) return;
       timer.update();
-      const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+      const dt = Math.min(Math.max(timer.getDelta(), 0), 0.05);
       const elapsed = timer.getElapsed();
 
       assetLoader.update(dt);
@@ -592,7 +594,6 @@ export function createSceneApp(
       environment.update(elapsed);
       doors.update(dt);
 
-      // Tour: hold briefly at each stop, then play the next leg of the same glide.
       if (tourActive && !cameraRig.isPathActive()) {
         if (tourDwell > 0) {
           tourDwell -= dt;
@@ -625,11 +626,59 @@ export function createSceneApp(
     });
   };
 
-  if (typeof renderer.compileAsync === 'function') {
-    renderer.compileAsync(scene, camera).then(startLoop, startLoop);
-  } else {
-    startLoop();
-  }
+  (async () => {
+    try {
+      await new Promise((r) => window.setTimeout(r, 24));
+      if (disposed) return;
+      lighting.ensureEnvBaked?.();
+      onLoadProgress?.({ progress: 12, label: 'Loading villa & landscape', ready: false });
+
+      const res = await assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors, {
+        keysFilter: CORE_KEYS,
+        batchSize: 2,
+        delayMs: 12,
+        onProgress: (done, total, key) => {
+          if (disposed) return;
+          const pct = Math.min(86, Math.round(12 + (done / Math.max(1, total)) * 74));
+          onLoadProgress?.({ progress: pct, label: stageLabelForKey(key), ready: false });
+        },
+      });
+      if (disposed) return;
+
+      allResults = res;
+      if (window.__auraVilla) window.__auraVilla.assets = allResults;
+
+      onLoadProgress?.({ progress: 91, label: 'Compiling lighting & shaders', ready: false });
+      if (!isTouchDevice) {
+        renderer.shadowMap.needsUpdate = true;
+      }
+      if (typeof renderer.compileAsync === 'function') {
+        try {
+          await renderer.compileAsync(scene, camera);
+        } catch {}
+      }
+      if (disposed) return;
+
+      onLoadProgress?.({ progress: 96, label: 'Warming up view', ready: false });
+      // Render 2 warm-up frames while loader is still up so GPU buffer uploads finish cleanly
+      renderer.render(scene, camera);
+      await new Promise((r) => window.requestAnimationFrame(r));
+      if (disposed) return;
+      renderer.render(scene, camera);
+      await new Promise((r) => window.requestAnimationFrame(r));
+      if (disposed) return;
+
+      startLoop();
+      onLoadProgress?.({ progress: 100, label: 'Ready', ready: true });
+      resolveAssetsReady(allResults);
+    } catch {
+      if (!disposed) {
+        startLoop();
+        onLoadProgress?.({ progress: 100, label: 'Ready', ready: true });
+        resolveAssetsReady(allResults);
+      }
+    }
+  })();
 
   window.__auraVilla = {
     renderer,

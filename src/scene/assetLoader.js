@@ -22,7 +22,7 @@ export function createAssetLoader(renderer) {
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
   const textureLoader = new THREE.TextureLoader();
-  const maxAniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const loadedTextures = [];
   const loadedGeometries = new Set();
   const loadedMaterials = new Set();
@@ -79,10 +79,17 @@ export function createAssetLoader(renderer) {
             mat.roughness = Math.min(Math.max(mat.roughness ?? 0.42, 0.30), 0.58);
             mat.metalness = 0.0;
             if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.96);
-          } else if (/leaf|leaves|plant|palm|foliage|fern|branch|moss/i.test(hint)) {
-            mat.roughness = Math.max(mat.roughness ?? 0.76, 0.72);
+          } else if (/leaf|leaves|plant|palm|foliage|fern|branch|moss|ficus/i.test(hint)) {
+            mat.roughness = Math.max(mat.roughness ?? 0.76, 0.74);
             mat.metalness = 0.0;
             if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.68);
+            if (mat.transparent || mat.alphaTest > 0 || /leaf|leaves|palm|foliage/i.test(hint)) {
+              mat.alphaTest = 0.38;
+              mat.transparent = false;
+              mat.depthWrite = true;
+              mat.side = THREE.DoubleSide;
+              mat.needsUpdate = true;
+            }
           }
         }
         if (mat.map) {
@@ -156,7 +163,7 @@ export function createAssetLoader(renderer) {
     });
   }
 
-  async function loadAndAttachModels(manifest, anchors, { onBatchLoaded, keysFilter = null, batchSize = 3, delayMs = 24, skipClear = false } = {}) {
+  async function loadAndAttachModels(manifest, anchors, { onBatchLoaded, onProgress, keysFilter = null, batchSize = 2, delayMs = 24, skipClear = false } = {}) {
     const results = { loaded: [], failed: [] };
     const filterSet = keysFilter ? new Set(keysFilter) : null;
     const entries = Object.entries(manifest).filter(([k, cfg]) => cfg.enabled && cfg.url && (!filterSet || filterSet.has(k)));
@@ -167,8 +174,15 @@ export function createAssetLoader(renderer) {
     // Yield cleanly to browser UI/paint between batches (never freezes tab or stalls in background tabs)
     const yieldFrame = () =>
       new Promise((resolve) => {
-        if (delayMs >= 40 && typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-          window.requestIdleCallback(() => setTimeout(resolve, 16), { timeout: 350 });
+        const runAfterIdle = () => {
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(() => setTimeout(resolve, delayMs));
+          } else {
+            setTimeout(resolve, delayMs);
+          }
+        };
+        if (delayMs >= 80 && typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runAfterIdle, { timeout: 600 });
         } else {
           setTimeout(resolve, delayMs);
         }
@@ -223,8 +237,10 @@ export function createAssetLoader(renderer) {
 
         if (cfg.instanceAll && Array.isArray(anchorTarget)) {
           const normalizedTemplate = normalizeModel(baseRoot, cfg);
+          let hasSkin = false;
+          normalizedTemplate.traverse((n) => { if (n.isSkinnedMesh) hasSkin = true; });
           anchorTarget.forEach((slot) => {
-            const clone = SkeletonUtils.clone(normalizedTemplate);
+            const clone = hasSkin ? SkeletonUtils.clone(normalizedTemplate) : normalizedTemplate.clone(true);
             const treeScale = slot.userData?.scale ?? 1;
             clone.scale.setScalar(treeScale);
             clone.rotation.y = slot.userData?.rotY ?? 0;
@@ -269,9 +285,13 @@ export function createAssetLoader(renderer) {
         results.loaded.push(key);
       } catch (err) {
         results.failed.push({ key, url: cfg.url, reason: err?.message || 'load failed' });
+      } finally {
+        completed += 1;
+        onProgress?.(completed, entries.length, key);
       }
     };
 
+    let completed = 0;
     for (let i = 0; i < entries.length; i += batchSize) {
       await Promise.all(entries.slice(i, i + batchSize).map(loadOne));
       onBatchLoaded?.();

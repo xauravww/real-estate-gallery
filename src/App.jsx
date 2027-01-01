@@ -9,7 +9,7 @@ import { SceneLoader } from './components/SceneLoader.jsx';
 
 export default function App() {
   const [activeView, setActiveView] = useState('exterior');
-  const [activePreset, setActivePreset] = useState('golden');
+  const [activePreset, setActivePreset] = useState('day');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [walkMode, setWalkMode] = useState(() => {
     try {
@@ -26,7 +26,8 @@ export default function App() {
   const [tourCommand, setTourCommand] = useState(null);
   const [scaleOn, setScaleOn] = useState(false);
   const [floorHover, setFloorHover] = useState(null);
-  const [loadPhase, setLoadPhase] = useState('loading');
+  const [loadState, setLoadState] = useState({ progress: 0, label: 'Initializing residence', ready: false });
+  const sceneApiRef = useRef(null);
   const bookBtnRef = useRef(null);
   const cmdSeqRef = useRef(0);
   const nextSeq = () => {
@@ -120,19 +121,12 @@ export default function App() {
   }, []);
 
   const handleJoystickMove = useCallback((x, y) => {
-    setWalkCommand({ type: 'move', x, y, seq: nextSeq() });
+    sceneApiRef.current?.setTouchMove(x, y);
   }, []);
 
   const handleSprint = useCallback((active) => {
-    setWalkCommand({ type: 'sprint', active, seq: nextSeq() });
+    sceneApiRef.current?.setTouchSprint(active);
   }, []);
-
-  const loaderStatus =
-    loadPhase === 'ready'
-      ? 'Ready'
-      : loadPhase === 'hydrating'
-        ? 'Finishing details…'
-        : 'Preparing architectural model…';
 
   return (
     <main className="app-shell">
@@ -144,17 +138,19 @@ export default function App() {
         walkCommand={walkCommand}
         tourCommand={tourCommand}
         scaleOn={scaleOn}
+        sceneApiRef={sceneApiRef}
         onPortalChange={setActivePortal}
         onTourChange={handleTourChange}
         onFloorHover={setFloorHover}
         onExitWalk={handleExitWalk}
-        onLoadPhase={setLoadPhase}
+        onLoadProgress={setLoadState}
       />
 
       <SceneLoader
         property={PROPERTY}
-        ready={loadPhase === 'ready'}
-        statusText={loaderStatus}
+        progress={loadState.progress}
+        ready={loadState.ready}
+        statusText={loadState.label}
       />
 
       <div className="hud-layer">

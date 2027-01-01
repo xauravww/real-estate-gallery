@@ -37,7 +37,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   // one continuous arc with zero black fade and zero wall cut.
   let path = null;
   const toVec = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2]));
-  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const easeInOut = (t) => 0.5 - 0.5 * Math.cos(t * Math.PI);
 
   const EXTERIOR_MIN_Y = 0.95;
   const EXTERIOR_TARGET_MIN_Y = 0.4;
@@ -162,8 +162,13 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       const u = easeInOut(t);
       // First point of the leg is the camera's live pose, so the curve is C0 continuous with
       // whatever the camera was doing a frame earlier (no jump at the start of a leg).
-      const pos = path.posCurve.getPointAt(u).lerp(path.startPos, (1 - u) * (1 - u));
-      const tgt = path.tgtCurve.getPointAt(u).lerp(path.startTarget, (1 - u) * (1 - u));
+      const pos = path.posCurve.getPointAt(u);
+      const tgt = path.tgtCurve.getPointAt(u);
+      if (u < 0.35) {
+        const blend = Math.pow(1 - u / 0.35, 3);
+        pos.lerp(path.startPos, blend);
+        tgt.lerp(path.startTarget, blend);
+      }
       camera.position.copy(pos);
       controls.target.copy(tgt);
       camera.lookAt(tgt);

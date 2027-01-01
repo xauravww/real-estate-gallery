@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { Water } from 'three/addons/objects/Water.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 function createRng(seed) {
@@ -133,12 +132,20 @@ function createBotanicalTreeSlot(mats, cardGeo, x, z, scale, rng) {
 // Includes contact shadows, angled tapered branches, and dense overlapping crowns
 // anchored directly to the branch tips so no tree ever looks like a stick with a floating puff.
 function addBackgroundTree(parent, mats, x, z, scale, rng, cardCollector) {
+  // Anchor slot: real `garden_tree.glb` instances replace everything below (the loader
+  // hides these procedural fallback children once the GLB attaches).
+  const slot = new THREE.Group();
+  slot.name = 'anchor_bgTree';
+  slot.position.set(x, -0.08, z);
+  slot.userData = { scale, rotY: rng() * Math.PI * 2 };
+  parent.add(slot);
+
   const g = new THREE.Group();
-  g.position.set(x, -0.08, z);
   g.scale.setScalar(scale);
 
   // Soft ground contact shadow so trunks feel firmly planted
   addContactShadow(g, 3.8, 3.8, mats.shadowDisc, 0, 0.015, 0);
+  slot.add(g);
 
   // Tapered main trunk rising continuously into the lower canopy
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.23, 2.85, 7), mats.trunk);
@@ -161,27 +168,9 @@ function addBackgroundTree(parent, mats, x, z, scale, rng, cardCollector) {
     g.add(branch);
     tips.push(tip);
   }
-  parent.add(g);
-
-  // Lush multi-clustered leaf cards centered directly on the trunk crown & branch tips
-  tips.forEach((tip, ti) => {
-    const count = ti === 0 ? 18 : 14;
-    for (let c = 0; c < count; c++) {
-      const r = 0.2 + rng() * (ti === 0 ? 1.15 : 0.95);
-      const theta = rng() * Math.PI * 2;
-      const phi = (rng() - 0.4) * Math.PI * 0.85;
-      cardCollector.push({
-        x: x + (tip.x + Math.cos(theta) * Math.cos(phi) * r) * scale,
-        y: -0.08 + (tip.y + Math.sin(phi) * r * 0.72) * scale,
-        z: z + (tip.z + Math.sin(theta) * Math.cos(phi) * r) * scale,
-        s: (1.2 + rng() * 0.7) * scale,
-        rx: (rng() - 0.5) * 1.1,
-        ry: rng() * Math.PI * 2,
-        rz: (rng() - 0.5) * 1.1,
-        lum: THREE.MathUtils.clamp(0.68 + Math.sin(phi) * 0.26 + (rng() - 0.5) * 0.18, 0.5, 1.12),
-      });
-    }
-  });
+  // Leaf-card foliage removed — every perimeter/avenue tree is now a real `garden_tree.glb`
+  // instance carried by this anchor slot (see `bgTree` in modelManifest.js).
+  return slot;
 }
 
 // Clipped garden hedge run built from real `garden_hedge.glb` units.
@@ -406,21 +395,26 @@ export function buildEnvironment(mats, textures, lighting) {
   addRounded(env, 0.42, 0.24, 4.4, 0.025, mats.copingStone, 1.59, 0.12, poolCZ, { cast: false, receive: true });
   addRounded(env, 0.42, 0.24, 4.4, 0.025, mats.copingStone, 9.41, 0.12, poolCZ, { cast: false, receive: true });
 
-  const waterGeo = new THREE.PlaneGeometry(poolW - 0.04, poolD - 0.04);
-  const water = new Water(waterGeo, {
-    textureWidth: 256,
-    textureHeight: 256,
-    waterNormals: textures.waterNormals,
-    sunDirection: lighting.getSunDirection().clone(),
-    sunColor: lighting.getSunColor().getHex(),
-    waterColor: lighting.getWaterColor().getHex(),
-    distortionScale: 1.35,
-    alpha: 0.82,
-    fog: true,
+  const waterNormalA = textures.waterNormals;
+  waterNormalA.wrapS = THREE.RepeatWrapping;
+  waterNormalA.wrapT = THREE.RepeatWrapping;
+  waterNormalA.repeat.set(3.2, 2.0);
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: lighting.getWaterColor().clone(),
+    normalMap: waterNormalA,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.08,
+    metalness: 0.14,
+    envMapIntensity: 1.85,
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
   });
+  const waterGeo = new THREE.PlaneGeometry(poolW - 0.04, poolD - 0.04);
+  const water = new THREE.Mesh(waterGeo, waterMat);
   water.rotation.x = -Math.PI * 0.5;
   water.position.set(poolCX, 0.08, poolCZ);
-  water.material.uniforms.size.value = 3.2;
+  water.receiveShadow = true;
   env.add(water);
 
   addRounded(env, 12.2, 0.22, 3.2, 0.02, mats.woodDeck, 3.5, 0.11, 1.0, { cast: false, receive: true });
@@ -546,26 +540,34 @@ export function buildEnvironment(mats, textures, lighting) {
   }
   env.add(gate);
 
-  // Hero tree anchors (individually swappable for `public/models/tree.glb`)
-  const heroTreeSpecs = [
-    [11.6, 0.4, 1.18],
-    [11.5, -7.8, 1.08],
-    [-15.8, -9.8, 1.28],
-    [8.6, -9.6, 0.95],
-    [11.6, 10.6, 0.92],
-    [-17.5, 5.5, 1.35],
-    [18.2, 4.2, 1.28],
-    [17.5, -13.5, 1.4],
-    [-15.5, -15.5, 1.42],
-    [-2.5, -17.5, 1.36],
-  ];
-  const heroTreeSlots = heroTreeSpecs.map(([tx, tz, sc]) => {
-    const slot = createBotanicalTreeSlot(mats, cardGeo, tx, tz, sc, rng);
+  // Curated minimal residential trees — 3 real Common Fig trees + 2 poolside Palms (5 total)
+  const makeTreeAnchor = (name, tx, tz, sc, rotY) => {
+    const slot = new THREE.Group();
+    slot.name = name;
+    slot.position.set(tx, 0, tz);
+    slot.userData = { scale: sc, rotY };
+    addContactShadow(slot, 3.8 * sc, 3.8 * sc, mats.shadowDisc, 0, 0.02, 0);
     env.add(slot);
     return slot;
-  });
+  };
+  const heroTreeSpecs = [
+    [11.4, -7.2, 1.06, 0.45],
+    [-14.8, -8.5, 1.15, 2.35],
+    [12.2, 1.6, 0.96, 4.1],
+  ];
+  const heroTreeSlots = heroTreeSpecs.map(([tx, tz, sc, ry]) =>
+    makeTreeAnchor('anchor_heroTree', tx, tz, sc, ry)
+  );
+  const palmTreeSpecs = [
+    [11.2, 10.2, 1.02, 0.8],
+    [-13.4, 5.2, 0.95, 3.6],
+  ];
+  const palmTreeSlots = palmTreeSpecs.map(([tx, tz, sc, ry]) =>
+    makeTreeAnchor('anchor_palmTree', tx, tz, sc, ry)
+  );
+  const bgTreeSlots = [];
 
-  // Neighbor villa footprints used to keep outer trees from intersecting buildings
+  // Neighbor villa footprints used for distant luxury architectural context
   const neighborSpecs = [
     [-28, -22, 11.5, 6.8, 8.2, 0.12, 'light'],
     [27, -20, 12.2, 7.6, 8.6, -0.18, 'light'],
@@ -575,31 +577,6 @@ export function buildEnvironment(mats, textures, lighting) {
     [-24, 34, 11.0, 6.2, 8.0, Math.PI, 'light'],
     [22, 35, 12.5, 7.4, 8.5, Math.PI - 0.1, 'warm'],
   ];
-  const isClearOfBuildingsAndRoad = (tx, tz, pad = 2.4) => {
-    if (tz > 12.0 && tz < 25.0) return false;
-    for (const [nx, nz, w, , d, ry] of neighborSpecs) {
-      const halfX = (Math.abs(Math.sin(ry)) > 0.7 ? d : w) * 0.5 + pad;
-      const halfZ = (Math.abs(Math.sin(ry)) > 0.7 ? w : d) * 0.5 + pad;
-      if (Math.abs(tx - nx) < halfX && Math.abs(tz - nz) < halfZ) return false;
-    }
-    return true;
-  };
-
-  // Dense mid-ground privacy tree canopy ring + hedges batched into one fast InstancedMesh
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * Math.PI * 2 + (rng() - 0.5) * 0.12;
-    const rad = 20.5 + rng() * 9.5;
-    const tx = Math.cos(a) * rad;
-    const tz = Math.sin(a) * rad - 2;
-    if (!isClearOfBuildingsAndRoad(tx, tz)) continue;
-    addBackgroundTree(env, mats, tx, tz, 1.28 + rng() * 0.42, rng, cardCollector);
-  }
-  // Avenue trees neatly planted on the grass verge behind the opposite sidewalk (z = 26.2)
-  [-17, -7, 4, 13, 25].forEach((tx) => {
-    const tz = 26.4 + (rng() - 0.5) * 0.8;
-    if (!isClearOfBuildingsAndRoad(tx, tz, 1.8)) return;
-    addBackgroundTree(env, mats, tx, tz, 1.2 + rng() * 0.28, rng, cardCollector);
-  });
 
   // Clipped hedges: real `garden_hedge.glb` units tiled along each run (leaf-card hedges removed).
   const hedgeAnchors = [];
@@ -608,23 +585,26 @@ export function buildEnvironment(mats, textures, lighting) {
   addHedgeRun(env, hedgeAnchors, 13.0, -5.8, 13.0, -1.0, 0.8);
   addHedgeRun(env, hedgeAnchors, -2.4, 8.85, 2.5, 8.85, 0.68);
 
-  const foliageIM = new THREE.InstancedMesh(cardGeo, mats.leafCard, cardCollector.length);
-  foliageIM.castShadow = true;
-  foliageIM.receiveShadow = true;
-  const dummy = new THREE.Object3D();
-  const colTmp = new THREE.Color();
-  cardCollector.forEach((c, idx) => {
-    dummy.position.set(c.x, c.y, c.z);
-    dummy.rotation.set(c.rx, c.ry, c.rz);
-    dummy.scale.setScalar(c.s);
-    dummy.updateMatrix();
-    foliageIM.setMatrixAt(idx, dummy.matrix);
-    colTmp.setRGB(c.lum, c.lum * 1.02, c.lum * 0.94);
-    foliageIM.setColorAt(idx, colTmp);
-  });
-  foliageIM.instanceMatrix.needsUpdate = true;
-  if (foliageIM.instanceColor) foliageIM.instanceColor.needsUpdate = true;
-  env.add(foliageIM);
+  // All tree foliage is now real GLB geometry; the batch only carries any remaining leaf cards.
+  if (cardCollector.length) {
+    const foliageIM = new THREE.InstancedMesh(cardGeo, mats.leafCard, cardCollector.length);
+    foliageIM.castShadow = true;
+    foliageIM.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+    cardCollector.forEach((c, idx) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(c.rx, c.ry, c.rz);
+      dummy.scale.setScalar(c.s);
+      dummy.updateMatrix();
+      foliageIM.setMatrixAt(idx, dummy.matrix);
+      colTmp.setRGB(c.lum, c.lum * 1.02, c.lum * 0.94);
+      foliageIM.setColorAt(idx, colTmp);
+    });
+    foliageIM.instanceMatrix.needsUpdate = true;
+    if (foliageIM.instanceColor) foliageIM.instanceColor.needsUpdate = true;
+    env.add(foliageIM);
+  }
 
   [
     [-6.0, 10.8], [-6.0, 7.8], [-6.0, 4.8], [-6.0, 1.8],
@@ -675,10 +655,8 @@ export function buildEnvironment(mats, textures, lighting) {
   );
 
   function update(elapsed) {
-    water.material.uniforms.time.value = elapsed * 0.42;
-    water.material.uniforms.sunDirection.value.copy(lighting.getSunDirection());
-    water.material.uniforms.sunColor.value.copy(lighting.getSunColor());
-    water.material.uniforms.waterColor.value.lerp(lighting.getWaterColor(), 0.08);
+    waterNormalA.offset.set(elapsed * 0.022, elapsed * 0.015);
+    waterMat.color.lerp(lighting.getWaterColor(), 0.08);
   }
 
   return {
@@ -686,6 +664,8 @@ export function buildEnvironment(mats, textures, lighting) {
     anchors: {
       suv: suvAnchor,
       heroTrees: heroTreeSlots,
+      palmTrees: palmTreeSlots,
+      bgTrees: bgTreeSlots,
       gardenHedge: hedgeAnchors,
       gardenTopiary: topiaryAnchors,
       poolLoungers: poolLoungerAnchors,
@@ -694,7 +674,8 @@ export function buildEnvironment(mats, textures, lighting) {
     },
     update,
     dispose() {
-      water.dispose();
+      waterGeo.dispose();
+      waterMat.dispose();
       roadPaintMat.dispose();
       nbLight.dispose();
       nbWarm.dispose();

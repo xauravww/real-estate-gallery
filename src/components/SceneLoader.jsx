@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
 
-// Editorial architectural loading overlay that replaces the blank black startup
-// flash and smoothly crossfades into the sunlit 3D villa once ready.
-export function SceneLoader({ property, ready, statusText }) {
+// Minimalist architectural loader: clean obsidian canvas, editorial typography,
+// real 0-100% progress bar & tabular counter — zero heavy backdrop blur.
+export function SceneLoader({ property, progress = 0, ready, statusText }) {
   const [exiting, setExiting] = useState(false);
   const [hidden, setHidden] = useState(false);
 
+  const pct = Math.max(0, Math.min(100, Math.round(ready ? 100 : progress)));
+
   useEffect(() => {
     if (!ready) return undefined;
-    // Trigger smooth crossfade out, then unmount after transition finishes
-    setExiting(true);
-    const t = window.setTimeout(() => setHidden(true), 620);
-    return () => window.clearTimeout(t);
+    const hold = window.setTimeout(() => setExiting(true), 140);
+    const done = window.setTimeout(() => setHidden(true), 560);
+    return () => {
+      window.clearTimeout(hold);
+      window.clearTimeout(done);
+    };
   }, [ready]);
 
   if (hidden) return null;
@@ -21,18 +25,23 @@ export function SceneLoader({ property, ready, statusText }) {
       className={`scene-loader${exiting ? ' exiting' : ''}`}
       role="status"
       aria-live="polite"
-      aria-label={`Loading ${property.name}`}
+      aria-label={`Loading ${property.name}, ${pct} percent`}
     >
-      <div className="loader-card">
-        <span className="loader-eyebrow">Interactive 3D Residence</span>
-        <h2 className="loader-title">{property.name}</h2>
-        <p className="loader-location">{property.location}</p>
-
-        <div className="loader-track" aria-hidden="true">
-          <div className={`loader-bar${ready ? ' complete' : ''}`} />
+      <div className="loader-shell">
+        <div className="loader-top">
+          <span className="loader-eyebrow">{property.location}</span>
+          <h2 className="loader-title">{property.name}</h2>
         </div>
 
-        <p className="loader-status">{statusText}</p>
+        <div className="loader-meter">
+          <div className="loader-meta">
+            <span className="loader-status">{statusText}</span>
+            <span className="loader-pct">{String(pct).padStart(2, '0')}%</span>
+          </div>
+          <div className="loader-track" aria-hidden="true">
+            <div className="loader-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
       </div>
     </div>
   );

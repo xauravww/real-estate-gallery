@@ -9,11 +9,12 @@ export function VillaCanvas({
   walkCommand,
   tourCommand,
   scaleOn,
+  sceneApiRef,
   onPortalChange,
   onTourChange,
   onFloorHover,
   onExitWalk,
-  onLoadPhase,
+  onLoadProgress,
 }) {
   const canvasRef = useRef(null);
   const appRef = useRef(null);
@@ -24,12 +25,10 @@ export function VillaCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
     let cancelled = false;
-    let revealTimer = null;
     let mountTimer = null;
     let createdApp = null;
 
-    onLoadPhase?.('loading');
-    // Yield one frame so React paints the branded SceneLoader immediately on hard reload
+    onLoadProgress?.({ progress: 2, label: 'Initializing 3D residence', ready: false });
     mountTimer = window.setTimeout(() => {
       if (cancelled) return;
       try {
@@ -40,22 +39,13 @@ export function VillaCanvas({
           onTourChange,
           onFloorHover,
           onExitWalk,
-          onFirstFrame: () => {
-            if (cancelled) return;
-            onLoadPhase?.('hydrating');
-            const finish = () => {
-              if (!cancelled) onLoadPhase?.('ready');
-            };
-            // Reveal quickly once hero geometry is live; Tier 2 interior micro-props stream silently
-            revealTimer = window.setTimeout(finish, 900);
-            Promise.resolve(app.assetPromise).finally(() => {
-              if (revealTimer) window.clearTimeout(revealTimer);
-              window.requestAnimationFrame(finish);
-            });
+          onLoadProgress: (info) => {
+            if (!cancelled) onLoadProgress?.(info);
           },
         });
         createdApp = app;
         appRef.current = app;
+        if (sceneApiRef) sceneApiRef.current = app;
         if (scaleOn) app.setScaleFigure(true);
         if (walkMode) {
           app.setWalkMode(true, walkZone, { restoreSaved: true });
@@ -63,18 +53,17 @@ export function VillaCanvas({
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to initialize 3D view.');
         setErrorStack(err instanceof Error && err.stack ? err.stack : '');
-        onLoadPhase?.('ready');
+        onLoadProgress?.({ progress: 100, label: 'Ready', ready: true });
       }
-    }, 20);
+    }, 16);
 
     return () => {
       cancelled = true;
       if (mountTimer) window.clearTimeout(mountTimer);
-      if (revealTimer) window.clearTimeout(revealTimer);
       appRef.current = null;
+      if (sceneApiRef) sceneApiRef.current = null;
       createdApp?.dispose();
     };
-  // Mount scene once; view, lighting & walk mode sync via effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -135,22 +124,18 @@ export function VillaCanvas({
   if (error) {
     return (
       <div className="canvas-fallback" role="alert">
-        <p className="fallback-title">3D preview unavailable</p>
-        <p className="fallback-sub">{error}</p>
-        {errorStack ? (
-          <pre className="fallback-stack">{errorStack}</pre>
-        ) : null}
+        <h2>3D preview unavailable</h2>
+        <p>{error}</p>
+        {errorStack ? <pre className="canvas-fallback-stack">{errorStack}</pre> : null}
       </div>
     );
   }
 
   return (
-    <div className="canvas-wrap">
-      <canvas
-        ref={canvasRef}
-        className="villa-canvas"
-        aria-label="Interactive 3D view of Yasar Villa. Drag to rotate, scroll or pinch to zoom."
-      />
-    </div>
+    <canvas
+      ref={canvasRef}
+      className="villa-canvas"
+      aria-label="Interactive 3D view of Yasar Villa"
+    />
   );
 }
