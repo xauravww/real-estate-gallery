@@ -58,7 +58,7 @@ function addGlassSpigot(parent, mats, rubberMat, x, baseY, z, rotY = 0) {
 
 // Recessed architectural sliding glass wall with dark-anodized mullions, drip sill,
 // double-track offset & optional layered sheer + woven linen pleated drapes with real gliders.
-function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, curtains = true, curtainMats = null, handleAnchors = null }) {
+function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, curtains = true, curtainMats = null, handleAnchors = null, operable = false }) {
   const group = new THREE.Group();
   group.position.set(x, y, z);
   group.rotation.y = rotY;
@@ -74,6 +74,20 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
 
   const innerW = width - frameT * 2;
   const paneW = innerW / panes;
+
+  // Operable 4-pane slider: the middle two panes + their shared meeting stile (with the real
+  // door handle, escutcheon & keyhole) ride on ONE sliding leaf that racks sideways along the
+  // outer track. Every child keeps its absolute local coords, so sliding = leaf.position.x.
+  const leafIdxA = 1;
+  const leafIdxB = 2;
+  const leafMullionIndex = 2;
+  const leaf = operable && panes === 4 ? new THREE.Group() : null;
+  if (leaf) {
+    leaf.name = 'SlidingLeaf';
+    group.add(leaf);
+  }
+  const paneParent = (i) => (leaf && (i === leafIdxA || i === leafIdxB) ? leaf : group);
+
   for (let i = 0; i < panes; i++) {
     const px = -innerW * 0.5 + paneW * (i + 0.5);
     const trackZ = i % 2 === 0 ? 0.022 : -0.022;
@@ -82,12 +96,13 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
       mats.glass
     );
     pane.position.set(px, 0, trackZ);
-    group.add(pane);
+    paneParent(i).add(pane);
 
     if (i > 0) {
       const mx = -innerW * 0.5 + paneW * i;
       const mullD = frameD * 0.85; // 0.136m (faces at ±0.068)
-      addBox(group, 0.062, height - frameT * 2, mullD, mats.bronzeFrame, mx, 0, 0);
+      const mullParent = leaf && i === leafMullionIndex ? leaf : group;
+      addBox(mullParent, 0.062, height - frameT * 2, mullD, mats.bronzeFrame, mx, 0, 0);
       if (i === Math.floor(panes / 2)) {
         // Real CC0 `door_handle.glb` mounted FLUSH on BOTH exterior (+Z) & interior (-Z) mullion faces
         // (zero horizontal gap, zero floating in mid-air!) + flush mortise lock escutcheon beneath.
@@ -96,18 +111,19 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
           const faceZ = side * (mullD * 0.5);
           const hSlot = new THREE.Group();
           hSlot.name = `anchor_glassHandle_${side > 0 ? 'ext' : 'int'}`;
+          const hParent = mullParent;
           // `normalizeModel` centers X (rosette is ~0.048m left of bbox center) & grounds min.y ->
           // shift X so the circular rosette lands DEAD CENTER on the mullion directly above the keyhole lock!
           hSlot.position.set(mx + side * 0.048, handleY - 0.026, faceZ + side * 0.024);
           hSlot.userData = { rotY: side > 0 ? 0 : Math.PI, scale: 1 };
-          group.add(hSlot);
+          hParent.add(hSlot);
           if (handleAnchors) handleAnchors.push(hSlot);
           // Flush anodized lock plate + brass keyhole slot directly on mullion beneath handle
-          addBox(group, 0.028, 0.056, 0.008, mats.bronzeFrame, mx, handleY - 0.085, faceZ + side * 0.004, {
+          addBox(hParent, 0.028, 0.056, 0.008, mats.bronzeFrame, mx, handleY - 0.085, faceZ + side * 0.004, {
             cast: false,
             receive: false,
           });
-          addBox(group, 0.006, 0.022, 0.01, mats.brass, mx, handleY - 0.085, faceZ + side * 0.006, {
+          addBox(hParent, 0.006, 0.022, 0.01, mats.brass, mx, handleY - 0.085, faceZ + side * 0.006, {
             cast: false,
             receive: false,
           });
@@ -168,6 +184,13 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
       makePleated(panelW, -0.1, sheerMat, 0.048, side < 0 ? 0.3 : 1.15);
       makePleated(outerW, -0.17, drapeMat, 0.056, side < 0 ? 0.9 : 1.7);
     });
+  }
+
+  if (leaf) {
+    // Sliding travel = exactly one pane so the operable pair racks over the fixed outer pane
+    group.userData.slidingLeaf = leaf;
+    group.userData.slidingTravel = paneW;
+    group.userData.slidingDirection = -1;
   }
 
   parent.add(group);
@@ -327,7 +350,7 @@ export function buildVilla(mats) {
   doorbell.add(dbLens, dbHalo, dbBtn);
   villa.add(doorbell);
 
-  addGlassWall(villa, {
+  const groundSlider = addGlassWall(villa, {
     x: 0.56,
     y: gfY + 1.46,
     z: -1.18,
@@ -338,6 +361,7 @@ export function buildVilla(mats) {
     curtains: true,
     curtainMats,
     handleAnchors: glassDoorHandles,
+    operable: true,
   });
 
   addGlassWall(villa, {
@@ -513,7 +537,7 @@ export function buildVilla(mats) {
   addBox(villa, open.maxX - open.minX, 0.12, open.minZ - -7.07, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (-7.07 + open.minZ) * 0.5, { cast: false, receive: false });
   addBox(villa, open.maxX - open.minX, 0.12, -2.13 - open.maxZ, mats.interiorWall, (open.minX + open.maxX) * 0.5, ceilY, (open.maxZ + -2.13) * 0.5, { cast: false, receive: false });
 
-  addGlassWall(villa, {
+  const upperSlider = addGlassWall(villa, {
     x: -0.7,
     y: ufY + 1.43,
     z: -1.98,
@@ -524,6 +548,7 @@ export function buildVilla(mats) {
     curtains: true,
     curtainMats,
     handleAnchors: glassDoorHandles,
+    operable: true,
   });
 
   // Dramatic Projecting West Teak Wood-Slat Box — now a real hollow en-suite bathroom wing
@@ -886,6 +911,10 @@ export function buildVilla(mats) {
   const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
   return {
     group: villa,
+    slidingDoors: [
+      { id: 'ground', group: groundSlider },
+      { id: 'upper', group: upperSlider },
+    ],
     anchors: {
       ...interior.anchors,
       ...bathroom.anchors,

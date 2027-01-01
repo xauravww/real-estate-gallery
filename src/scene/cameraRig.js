@@ -32,6 +32,13 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   const desiredPos = new THREE.Vector3(...initialViewpoint.position);
   const desiredTarget = new THREE.Vector3(...initialViewpoint.target);
 
+  // Scripted camera flights (click-a-floor fly-in + auto-tour legs). The camera rides a real
+  // Catmull-Rom curve in world space and the look-at target rides its own curve, so the move is
+  // one continuous arc with zero black fade and zero wall cut.
+  let path = null;
+  const toVec = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2]));
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
   const EXTERIOR_MIN_Y = 0.95;
   const EXTERIOR_TARGET_MIN_Y = 0.4;
   // Tight estate bubble so users cannot orbit/pan far into unfinished outer background
@@ -97,7 +104,95 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     }
   }
 
+  function playPath({
+    positions,
+    targets,
+    duration = 3.0,
+    fov = null,
+    zone = null,
+    bounds = null,
+    onUpdate = null,
+    onDone = null,
+    shouldKeepGoing = null,
+  }) {
+    if (!positions || positions.length === 0) return false;
+    const posPts = positions.map(toVec);
+    const tgtPts = (targets && targets.length ? targets : positions).map(toVec);
+    if (posPts.length === 1) posPts.push(posPts[0].clone());
+    if (tgtPts.length === 1) tgtPts.push(tgtPts[0].clone());
+
+    path = {
+      posCurve: new THREE.CatmullRomCurve3(posPts, false, 'centripetal', 0.5),
+      tgtCurve: new THREE.CatmullRomCurve3(tgtPts, false, 'centripetal', 0.5),
+      startPos: camera.position.clone(),
+      startTarget: controls.target.clone(),
+      startFov: camera.fov,
+      endFov: fov,
+      zone,
+      bounds,
+      duration: Math.max(0.15, duration),
+      elapsed: 0,
+      onUpdate,
+      onDone,
+      shouldKeepGoing,
+    };
+    transitioning = false;
+    controls.enabled = false;
+    return true;
+  }
+
+  function cancelPath() {
+    if (!path) return;
+    const { zone, bounds } = path;
+    if (zone) activeZone = zone;
+    if (bounds !== null) activeBounds = bounds;
+    path = null;
+    controls.enabled = true;
+    controls.update();
+  }
+
+  function isPathActive() {
+    return Boolean(path);
+  }
+
   function update(dt) {
+    if (path) {
+      path.elapsed += dt;
+      const t = Math.min(1, path.elapsed / path.duration);
+      const u = easeInOut(t);
+      // First point of the leg is the camera's live pose, so the curve is C0 continuous with
+      // whatever the camera was doing a frame earlier (no jump at the start of a leg).
+      const pos = path.posCurve.getPointAt(u).lerp(path.startPos, (1 - u) * (1 - u));
+      const tgt = path.tgtCurve.getPointAt(u).lerp(path.startTarget, (1 - u) * (1 - u));
+      camera.position.copy(pos);
+      controls.target.copy(tgt);
+      camera.lookAt(tgt);
+      if (path.endFov != null && Math.abs(camera.fov - path.endFov) > 0.05) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, path.endFov, 1 - Math.exp(-3.4 * dt));
+        camera.updateProjectionMatrix();
+      }
+      path.onUpdate?.(u, t);
+
+      if (path.shouldKeepGoing && !path.shouldKeepGoing()) {
+        cancelPath();
+        return;
+      }
+      if (t >= 1) {
+        if (path.zone) activeZone = path.zone;
+        if (path.bounds !== null) activeBounds = path.bounds;
+        if (path.endFov != null) {
+          camera.fov = path.endFov;
+          camera.updateProjectionMatrix();
+        }
+        const done = path.onDone;
+        path = null;
+        controls.enabled = true;
+        controls.update();
+        done?.();
+      }
+      return;
+    }
+
     const k = 1 - Math.exp(-4.6 * dt);
     if (Math.abs(camera.fov - desiredFov) > 0.05) {
       camera.fov = THREE.MathUtils.lerp(camera.fov, desiredFov, k);
@@ -129,5 +224,5 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     controls.dispose();
   }
 
-  return { controls, goToViewpoint, update, dispose };
+  return { controls, goToViewpoint, playPath, cancelPath, isPathActive, update, dispose };
 }

@@ -63,6 +63,8 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
 
   // Smooth animated transition when entering/exiting rooms or climbing floors
   let transition = null;
+  // Tap-to-move goal (Click-Floor-to-Walk). Cleared by any manual input or on arrival.
+  let moveGoal = null;
   let activeLookPointerId = null;
   let wasPointerLocked = false;
   let lastPointerX = 0;
@@ -145,13 +147,17 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       lastPointerX = e.clientX;
       lastPointerY = e.clientY;
     }
-    if (e.pointerType === 'mouse' && domElement.requestPointerLock) {
-      try {
-        domElement.requestPointerLock();
-      } catch {
-        // Fallback drag look still works if pointer lock is blocked
-      }
-    }
+    // Drag-to-look only — pointer lock is intentionally NOT taken, because the free cursor is
+    // what paints the brushed-gold floor ring for Click-Floor-to-Walk.
+  }
+
+  function setMoveGoal(x, z) {
+    if (!enabled) return;
+    moveGoal = { x, z };
+  }
+
+  function clearMoveGoal() {
+    moveGoal = null;
   }
 
   function onPointerUp(e) {
@@ -263,6 +269,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     activeLookPointerId = null;
     wasPointerLocked = false;
     transition = null;
+    moveGoal = null;
     activePortal = null;
     lastPortalId = null;
     keys.clear();
@@ -351,8 +358,33 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
 
     // Sub-step horizontal movement so even lag frames while sprinting can never
     // tunnel through a 0.22 m exterior wall or squeeze past a corner collider.
-    const totalDx = (fwdX * forward + rightX * strafe) * speed * dt;
-    const totalDz = (fwdZ * forward + rightZ * strafe) * speed * dt;
+    let totalDx = (fwdX * forward + rightX * strafe) * speed * dt;
+    let totalDz = (fwdZ * forward + rightZ * strafe) * speed * dt;
+    let moveMag = len;
+
+    // Tap-to-move: any manual input immediately overrides the glide goal.
+    if (moveGoal && len > 0.12) moveGoal = null;
+    if (moveGoal) {
+      const gx = moveGoal.x - pos.x;
+      const gz = moveGoal.z - pos.z;
+      const gd = Math.hypot(gx, gz);
+      if (gd < 0.13) {
+        moveGoal = null;
+      } else {
+        // Ease out so the last 0.5 m is a gentle settle instead of a hard stop
+        const goalSpeed = Math.min(SPRINT_SPEED, Math.max(1.15, gd * 2.7));
+        totalDx = (gx / gd) * goalSpeed * dt;
+        totalDz = (gz / gd) * goalSpeed * dt;
+        moveMag = goalSpeed / Math.max(WALK_SPEED, 0.001);
+        // Turn the head gently toward the walking direction
+        const goalYaw = Math.atan2(-(gx / gd), -(gz / gd));
+        let dy = goalYaw - yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        yaw += dy * Math.min(1, 5.5 * dt);
+      }
+    }
+
     const moveDist = Math.hypot(totalDx, totalDz);
     const subSteps = Math.max(1, Math.ceil(moveDist / 0.12));
     const stepDx = totalDx / subSteps;
@@ -391,7 +423,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
 
     // Gentle camera bob while walking
     let bobOffset = 0;
-    if (grounded && len > 0.05) {
+    if (grounded && moveMag > 0.05) {
       bobPhase += dt * (sprinting ? 13.5 : 9.5);
       bobOffset = Math.sin(bobPhase) * (sprinting ? 0.048 : 0.03);
     } else {
@@ -424,7 +456,10 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     setTouchSprint,
     triggerJump,
     triggerPortal,
+    setMoveGoal,
+    clearMoveGoal,
     isEnabled: () => enabled,
     getZone: () => zone,
+    getState: () => ({ x: pos.x, z: pos.z, y: pos.y, yaw, pitch }),
   };
 }

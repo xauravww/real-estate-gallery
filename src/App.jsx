@@ -21,6 +21,11 @@ export default function App() {
   const [walkZone, setWalkZone] = useState('exterior');
   const [activePortal, setActivePortal] = useState(null);
   const [walkCommand, setWalkCommand] = useState(null);
+  const [tourActive, setTourActive] = useState(false);
+  const [tourLabel, setTourLabel] = useState('');
+  const [tourCommand, setTourCommand] = useState(null);
+  const [scaleOn, setScaleOn] = useState(false);
+  const [floorHover, setFloorHover] = useState(null);
   const [loadPhase, setLoadPhase] = useState('loading');
   const bookBtnRef = useRef(null);
   const cmdSeqRef = useRef(0);
@@ -30,13 +35,40 @@ export default function App() {
   };
 
   const openDrawer = useCallback(() => {
+    setTourActive(false);
+    setTourLabel('');
     setWalkMode(false);
     setActivePortal(null);
     setDrawerOpen(true);
   }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
+  const handleTourChange = useCallback((info) => {
+    setTourActive(Boolean(info));
+    setTourLabel(info?.label || '');
+  }, []);
+
+  const handleToggleTour = useCallback(() => {
+    setTourActive((prev) => {
+      const next = !prev;
+      setTourCommand({ type: next ? 'start' : 'stop', seq: nextSeq() });
+      if (next) {
+        setWalkMode(false);
+        setActivePortal(null);
+        try {
+          window.localStorage?.setItem('aura_villa_walk_mode_v1', '0');
+        } catch {}
+      }
+      return next;
+    });
+  }, []);
+
+  const handleToggleScale = useCallback(() => setScaleOn((prev) => !prev), []);
+
   const handleSelectView = useCallback((viewId) => {
+    setTourActive(false);
+    setTourLabel('');
+    setFloorHover(null);
     setActiveView(viewId);
     const zone =
       viewId === 'rooftop'
@@ -59,6 +91,8 @@ export default function App() {
   }, []);
 
   const handleToggleWalk = useCallback(() => {
+    setTourActive(false);
+    setTourLabel('');
     setWalkMode((prev) => {
       const next = !prev;
       try {
@@ -108,7 +142,11 @@ export default function App() {
         walkMode={walkMode}
         walkZone={walkZone}
         walkCommand={walkCommand}
+        tourCommand={tourCommand}
+        scaleOn={scaleOn}
         onPortalChange={setActivePortal}
+        onTourChange={handleTourChange}
+        onFloorHover={setFloorHover}
         onExitWalk={handleExitWalk}
         onLoadPhase={setLoadPhase}
       />
@@ -125,6 +163,20 @@ export default function App() {
           onBookVisit={openDrawer}
           bookBtnRef={bookBtnRef}
         />
+
+        {tourActive ? (
+          <div className="tour-banner" role="status">
+            <span className="tour-dot" aria-hidden="true" />
+            <span className="tour-label">{tourLabel || 'Touring'}</span>
+            <span className="tour-hint">Drag or scroll to take over</span>
+          </div>
+        ) : null}
+
+        {!walkMode && !tourActive && floorHover ? (
+          <div className="floor-hover-hint" role="status">
+            Click to fly into the {floorHover.label}
+          </div>
+        ) : null}
 
         {walkMode && activePortal ? (
           <div className="portal-prompt-wrap">
@@ -168,11 +220,15 @@ export default function App() {
             onSelectPreset={setActivePreset}
             walkMode={walkMode}
             onToggleWalk={handleToggleWalk}
+            tourActive={tourActive}
+            onToggleTour={handleToggleTour}
+            scaleOn={scaleOn}
+            onToggleScale={handleToggleScale}
           />
           <p className="orbit-hint">
             {walkMode
-              ? 'WASD / Arrows to walk · Drag or click canvas to look · Space to jump · Esc to exit'
-              : 'Drag to orbit · Scroll to zoom · Use Walk Mode to step inside'}
+              ? 'WASD to walk · Click the floor to glide there · Drag to look · Space to jump · Esc to exit'
+              : 'Click a floor or room to fly in · Drag to orbit · Scroll to zoom · Tour for a guided walkthrough'}
           </p>
         </div>
       </div>

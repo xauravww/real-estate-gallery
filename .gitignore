@@ -1,6 +1,9 @@
 node_modules/
 dist/
 .DS_Store
+.env
+.env.*
+!.env.example
 *.local
 *.log
 __pycache__/
@@ -9,3 +12,4 @@ blender-test/models_decoded/
 blender-test/*.glb
 *.blend
 *.blend1
+.freepi/

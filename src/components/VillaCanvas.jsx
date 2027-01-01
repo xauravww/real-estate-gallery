@@ -7,7 +7,11 @@ export function VillaCanvas({
   walkMode,
   walkZone,
   walkCommand,
+  tourCommand,
+  scaleOn,
   onPortalChange,
+  onTourChange,
+  onFloorHover,
   onExitWalk,
   onLoadPhase,
 }) {
@@ -33,6 +37,8 @@ export function VillaCanvas({
           initialView: activeView,
           initialPreset: activePreset,
           onPortalChange,
+          onTourChange,
+          onFloorHover,
           onExitWalk,
           onFirstFrame: () => {
             if (cancelled) return;
@@ -50,6 +56,7 @@ export function VillaCanvas({
         });
         createdApp = app;
         appRef.current = app;
+        if (scaleOn) app.setScaleFigure(true);
         if (walkMode) {
           app.setWalkMode(true, walkZone, { restoreSaved: true });
         }
@@ -114,6 +121,16 @@ export function VillaCanvas({
     if (walkCommand.type === 'sprint') appRef.current?.setTouchSprint(walkCommand.active);
     if (walkCommand.type === 'move') appRef.current?.setTouchMove(walkCommand.x, walkCommand.y);
   }, [walkCommand]);
+
+  useEffect(() => {
+    if (!tourCommand) return;
+    if (tourCommand.type === 'start') appRef.current?.startTour();
+    if (tourCommand.type === 'stop') appRef.current?.stopTour();
+  }, [tourCommand]);
+
+  useEffect(() => {
+    appRef.current?.setScaleFigure(scaleOn);
+  }, [scaleOn]);
 
   if (error) {
     return (

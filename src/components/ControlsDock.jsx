@@ -7,6 +7,10 @@ export function ControlsDock({
   onSelectPreset,
   walkMode,
   onToggleWalk,
+  tourActive,
+  onToggleTour,
+  scaleOn,
+  onToggleScale,
 }) {
   const exteriorViews = viewpoints.filter((vp) => vp.zone !== 'interior');
   const interiorViews = viewpoints.filter((vp) => vp.zone === 'interior');
@@ -29,6 +33,41 @@ export function ControlsDock({
   return (
     <nav className="dock-wrap" aria-label="Camera views and lighting">
       <div className="controls-dock">
+        <button
+          type="button"
+          className={`dock-btn tour-btn${tourActive ? ' active' : ''}`}
+          aria-pressed={tourActive}
+          onClick={onToggleTour}
+        >
+          {tourActive ? (
+            <>
+              <span className="dock-icon" aria-hidden="true">
+                &#10074;&#10074;
+              </span>
+              Pause Tour
+            </>
+          ) : (
+            <>
+              <span className="dock-icon" aria-hidden="true">
+                &#9654;
+              </span>
+              Tour
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`dock-btn scale-btn${scaleOn ? ' active' : ''}`}
+          aria-pressed={scaleOn}
+          title="Show a 6 ft (1.83 m) human figure so you can judge ceiling height and door width"
+          onClick={onToggleScale}
+        >
+          6 ft Scale
+        </button>
+
+        <span className="dock-divider" aria-hidden="true" />
+
         <button
           type="button"
           className={`dock-btn walk-btn${walkMode ? ' active' : ''}`}
