@@ -45,7 +45,8 @@ function addSplitAC(parent, mats, x, y, z, rotY = 0, width = 1.0) {
   ac.name = 'SplitAirConditioner';
   ac.position.set(x, y, z);
   ac.rotation.y = rotY;
-  const acWhite = new THREE.MeshStandardMaterial({ color: 0xf2f0eb, roughness: 0.3, metalness: 0.05 });
+  // Subtle realistic satin-polymer micro-grain on AC casing & switches
+  const acWhite = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.36, metalness: 0.04 });
   const acLed = new THREE.MeshStandardMaterial({
     color: 0xdff5ff,
     emissive: 0x7fd4ff,
@@ -113,12 +114,19 @@ function createMinimalistArtTexture() {
   canvas.width = 512;
   canvas.height = 680;
   const ctx = canvas.getContext('2d');
-  // Warm linen paper ground
+  // Subtle fine woven canvas grain + organic paper fiber + impasto acrylic texture
   ctx.fillStyle = '#efe9de';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  // Subtle organic paper grain
-  for (let i = 0; i < 3200; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(90,74,58,0.035)' : 'rgba(255,255,255,0.06)';
+  for (let y = 0; y < canvas.height; y += 3) {
+    ctx.fillStyle = y % 6 === 0 ? 'rgba(90,74,58,0.032)' : 'rgba(255,255,255,0.04)';
+    ctx.fillRect(0, y, canvas.width, 1);
+  }
+  for (let x = 0; x < canvas.width; x += 3) {
+    ctx.fillStyle = x % 6 === 0 ? 'rgba(90,74,58,0.028)' : 'rgba(255,255,255,0.035)';
+    ctx.fillRect(x, 0, 1, canvas.height);
+  }
+  for (let i = 0; i < 4200; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(90,74,58,0.04)' : 'rgba(255,255,255,0.055)';
     ctx.fillRect(Math.random() * 512, Math.random() * 680, 2, 2);
   }
   // Minimalist terracotta architectural arch
@@ -163,7 +171,7 @@ export function buildInterior(mats) {
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(3.2, 2.2);
-    t.anisotropy = 8;
+    t.anisotropy = 4;
     oakMaps.push(t);
     return t;
   };
@@ -171,26 +179,153 @@ export function buildInterior(mats) {
   const oakNormal = loadOakMap('/textures/oak_floor_normal.jpg', false);
   const oakRough = loadOakMap('/textures/oak_floor_roughness.jpg', false);
 
+  // Real scanned CC0 Poly Haven raw limewash plaster (white_plaster_02) matching the bathroom's raw plaster look
+  // + real micro-grain rolled plaster (painted_plaster_wall) for wainscoting insets & ceiling
+  const loadPlasterMap = (url, isColor, rx, ry, ox = 0, oy = 0) => {
+    const t = texLoader.load(url);
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.offset.set(ox, oy);
+    t.anisotropy = 4;
+    oakMaps.push(t);
+    return t;
+  };
+  const bpCol = loadPlasterMap('/textures/bedroom_plaster_color.jpg', true, 2.2, 1.35, 0.13, 0.27);
+  const bpNor = loadPlasterMap('/textures/bedroom_plaster_normal.jpg', false, 2.2, 1.35, 0.13, 0.27);
+  const bpRgh = loadPlasterMap('/textures/bedroom_plaster_roughness.jpg', false, 2.2, 1.35, 0.13, 0.27);
+
+  // Shifted repeat/offset variant so east/west/partition walls NEVER repeat the same mark as north wall
+  const bpAltCol = bpCol.clone();
+  bpAltCol.needsUpdate = true;
+  bpAltCol.repeat.set(1.55, 1.25);
+  bpAltCol.offset.set(0.57, 0.41);
+  const bpAltNor = bpNor.clone();
+  bpAltNor.needsUpdate = true;
+  bpAltNor.repeat.set(1.55, 1.25);
+  bpAltNor.offset.set(0.57, 0.41);
+  const bpAltRgh = bpRgh.clone();
+  bpAltRgh.needsUpdate = true;
+  bpAltRgh.repeat.set(1.55, 1.25);
+  bpAltRgh.offset.set(0.57, 0.41);
+  oakMaps.push(bpAltCol, bpAltNor, bpAltRgh);
+
+  const cpCol = loadPlasterMap('/textures/ceiling_plaster_color.jpg', true, 2.6, 1.85, 0.31, 0.19);
+  const cpNor = loadPlasterMap('/textures/ceiling_plaster_normal.jpg', false, 2.6, 1.85, 0.31, 0.19);
+  const cpRgh = loadPlasterMap('/textures/ceiling_plaster_roughness.jpg', false, 2.6, 1.85, 0.31, 0.19);
+
+  // 100% physical raw Venetian limewash plaster (ZERO fake emissive self-glow!)
+  const bedPlasterMat = new THREE.MeshStandardMaterial({
+    color: 0xece0d2,
+    map: bpCol,
+    normalMap: bpNor,
+    normalScale: new THREE.Vector2(1.18, 1.18),
+    roughnessMap: bpRgh,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  const bedPlasterAltMat = new THREE.MeshStandardMaterial({
+    color: 0xe6d9c9,
+    map: bpAltCol,
+    normalMap: bpAltNor,
+    normalScale: new THREE.Vector2(1.12, 1.12),
+    roughnessMap: bpAltRgh,
+    roughness: 0.96,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const bedCeilingMat = new THREE.MeshStandardMaterial({
+    color: 0xefe7dc,
+    map: cpCol,
+    normalMap: cpNor,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: cpRgh,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+
   const oakFloorMat = new THREE.MeshStandardMaterial({
     color: 0xe6d7c3,
     map: oakColor,
     normalMap: oakNormal,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: oakRough,
-    roughness: 0.92,
+    roughness: 0.56,
     metalness: 0.02,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
   const artTex = createMinimalistArtTexture();
-  const artMat = new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.82, metalness: 0.0 });
+  // Re-use subtle linen weave canvas bump for authentic acrylic-on-canvas gallery feel
+  const artMat = new THREE.MeshStandardMaterial({
+    map: artTex,
+    bumpMap: artTex,
+    bumpScale: 0.008,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
   const extraPlateMats = [];
+  extraPlateMats.push(bedPlasterMat, bedPlasterAltMat, bedCeilingMat);
+
+  // Real scanned CC0 Poly Haven walnut veneer 1K PBR for ALL bedroom wood furniture, slats, doors & frames
+  const wnCol = loadPlasterMap('/textures/walnut_wood_color.jpg', true, 1.0, 2.2, 0.11, 0.07);
+  const wnNor = loadPlasterMap('/textures/walnut_wood_normal.jpg', false, 1.0, 2.2, 0.11, 0.07);
+  const wnRgh = loadPlasterMap('/textures/walnut_wood_roughness.jpg', false, 1.0, 2.2, 0.11, 0.07);
+  const realWalnutMat = new THREE.MeshStandardMaterial({
+    color: 0xc89a70,
+    map: wnCol,
+    normalMap: wnNor,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: wnRgh,
+    roughness: 0.56,
+    metalness: 0.02,
+  });
+  const realWalnutDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x6b472f,
+    map: wnCol,
+    normalMap: wnNor,
+    normalScale: new THREE.Vector2(0.92, 0.92),
+    roughnessMap: wnRgh,
+    roughness: 0.52,
+    metalness: 0.03,
+  });
+  extraPlateMats.push(realWalnutMat, realWalnutDarkMat);
+
+  // Realistic veined Calacatta/Carrara honed cream marble canvas texture (for East mirror console top!)
+  const mbC = document.createElement('canvas');
+  mbC.width = 512; mbC.height = 512;
+  const mctx = mbC.getContext('2d');
+  mctx.fillStyle = '#ece6dc';
+  mctx.fillRect(0, 0, 512, 512);
+  // Soft mineral clouding + organic diagonal veins
+  for (let i = 0; i < 6; i++) {
+    mctx.strokeStyle = i % 2 === 0 ? 'rgba(130,122,110,0.20)' : 'rgba(176,154,122,0.16)';
+    mctx.lineWidth = i % 3 === 0 ? 4.5 : 1.8;
+    mctx.beginPath();
+    let vx = (i * 97) % 512;
+    let vy = 0;
+    mctx.moveTo(vx, vy);
+    for (let s = 1; s <= 18; s++) {
+      vx += Math.sin(s * 0.9 + i * 2.1) * 26 + 10;
+      vy = (s / 18) * 512;
+      mctx.lineTo(vx, vy);
+    }
+    mctx.stroke();
+  }
+  const mbTex = new THREE.CanvasTexture(mbC);
+  mbTex.colorSpace = THREE.SRGBColorSpace;
+  mbTex.anisotropy = 4;
+  oakMaps.push(mbTex);
   const marbleMat = new THREE.MeshStandardMaterial({
-    color: 0xeee9e0,
-    map: mats.stucco.map,
-    roughness: 0.18,
+    color: 0xffffff,
+    map: mbTex,
+    roughness: 0.24,
     metalness: 0.04,
+    envMapIntensity: 1.18,
   });
   const oledScreenMat = new THREE.MeshStandardMaterial({
     color: 0x0c1015,
@@ -465,16 +600,154 @@ export function buildInterior(mats) {
   ufFloor.receiveShadow = true;
   uf.add(ufFloor);
 
-  // Clean warm plaster north wall (replaces flat painted-slat plane) + architectural baseboard
-  const bedWallPlaster = new THREE.Mesh(new THREE.PlaneGeometry(7.4, ufH - 0.25), mats.interiorWall);
+  // Hand-troweled plaster north wall with subtle 1-3mm organic wave (catches raking golden-hour sunlight!)
+  const plasterGeo = new THREE.PlaneGeometry(7.4, ufH - 0.25, 24, 12);
+  const pPos = plasterGeo.attributes.position;
+  for (let i = 0; i < pPos.count; i++) {
+    const px = pPos.getX(i);
+    const py = pPos.getY(i);
+    const wave =
+      Math.sin(px * 1.9 + py * 0.7) * 0.0022 +
+      Math.cos(px * 4.3 - py * 2.8) * 0.0012 +
+      Math.sin(px * 8.1 + py * 6.4) * 0.0005;
+    pPos.setZ(i, wave);
+  }
+  plasterGeo.computeVertexNormals();
+  const bedWallPlaster = new THREE.Mesh(plasterGeo, bedPlasterMat);
   bedWallPlaster.position.set(-0.44, ufMid, -7.07);
+  bedWallPlaster.receiveShadow = true;
   uf.add(bedWallPlaster);
   addBox(uf, 7.4, 0.09, 0.025, mats.bronzeFrame, -0.44, ufY + 0.065, -7.055, { cast: false, receive: true });
+
+  // Continuous world-space UVs across West/Bathroom wall so ZERO hairline seam appears over the door jambs!
+  const addWestPlasterPanel = (w, h, zCenter, yCenter) => {
+    const geo = new THREE.PlaneGeometry(w, h);
+    const uv = geo.attributes.uv;
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      // Plane local X maps along world -Z after rotation.y = +PI/2
+      const wz = zCenter - pos.getX(i);
+      const wy = yCenter + pos.getY(i);
+      uv.setXY(i, (wz + 7.1) / 3.4, (wy - ufY) / 2.6);
+    }
+    uv.needsUpdate = true;
+    const mesh = new THREE.Mesh(geo, bedPlasterAltMat);
+    mesh.rotation.y = Math.PI * 0.5;
+    mesh.position.set(-4.122, yCenter, zCenter);
+    mesh.receiveShadow = true;
+    uf.add(mesh);
+  };
+  addWestPlasterPanel(2.91, ufH - 0.2, -5.605, ufY + 0.02 + (ufH - 0.2) * 0.5);
+  addWestPlasterPanel(1.11, ufH - 0.2, -2.695, ufY + 0.02 + (ufH - 0.2) * 0.5);
+  addWestPlasterPanel(0.92, 0.8, -3.7, ufY + 2.64);
+
+  // Scanned micro-grain plaster ceiling lining across the bedroom (split cleanly around stair opening)
+  const cY = ufY + ufH - 0.19;
+  const cParts = [
+    [-2.23, 3.82, 4.94, -4.6],
+    [2.59, 1.34, 4.94, -4.6],
+    [0.8, 2.24, 3.71, -5.215],
+    [0.8, 2.24, 0.19, -2.225],
+  ];
+  cParts.forEach(([cx, cw, cd, cz]) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(cw, cd), bedCeilingMat);
+    p.rotation.x = Math.PI * 0.5;
+    p.position.set(cx, cY, cz);
+    p.receiveShadow = true;
+    uf.add(p);
+  });
+
+  // Soft floor AO & realistic room wear overlay (darkens wall corners, bed perimeter & doorway traffic zone)
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = 256;
+  aoCanvas.height = 192;
+  const aoCtx = aoCanvas.getContext('2d');
+  aoCtx.clearRect(0, 0, 256, 192);
+  // Subtle perimeter wall-to-floor contact shadow around north, east & west walls
+  const drawEdgeGrad = (x0, y0, x1, y1, alpha) => {
+    const g = aoCtx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `rgba(22,17,12,${alpha})`);
+    g.addColorStop(1, 'rgba(22,17,12,0)');
+    aoCtx.fillStyle = g;
+    aoCtx.fillRect(0, 0, 256, 192);
+  };
+  drawEdgeGrad(0, 0, 0, 34, 0.3);
+  drawEdgeGrad(256, 0, 214, 0, 0.32);
+  drawEdgeGrad(0, 0, 36, 0, 0.28);
+  // Soft contact AO shadow directly under the master bed & nightstands
+  const bedGrad = aoCtx.createRadialGradient(135, 62, 18, 135, 62, 68);
+  bedGrad.addColorStop(0, 'rgba(18,14,10,0.42)');
+  bedGrad.addColorStop(0.65, 'rgba(18,14,10,0.18)');
+  bedGrad.addColorStop(1, 'rgba(18,14,10,0)');
+  aoCtx.fillStyle = bedGrad;
+  aoCtx.fillRect(0, 0, 256, 192);
+  // Subtle contact AO under East mirror console & wardrobe footprints
+  const conGrad = aoCtx.createRadialGradient(242, 128, 4, 242, 128, 30);
+  conGrad.addColorStop(0, 'rgba(18,14,10,0.34)');
+  conGrad.addColorStop(1, 'rgba(18,14,10,0)');
+  aoCtx.fillStyle = conGrad;
+  aoCtx.fillRect(0, 0, 256, 192);
+  const aoTex = new THREE.CanvasTexture(aoCanvas);
+  aoTex.colorSpace = THREE.SRGBColorSpace;
+  oakMaps.push(aoTex);
+  const floorAoMat = new THREE.MeshBasicMaterial({
+    map: aoTex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  extraPlateMats.push(floorAoMat);
+  const ufFloorAo = new THREE.Mesh(new THREE.PlaneGeometry(7.36, 4.96), floorAoMat);
+  ufFloorAo.rotation.x = -Math.PI * 0.5;
+  ufFloorAo.position.set(-0.44, ufY + 0.023, -4.58);
+  uf.add(ufFloorAo);
+
+  // Subtle ceiling-to-wall corner crevice AO shadow line along north wall top
+  const covAoCanvas = document.createElement('canvas');
+  covAoCanvas.width = 64;
+  covAoCanvas.height = 64;
+  const cCtx = covAoCanvas.getContext('2d');
+  const cGrad = cCtx.createLinearGradient(0, 0, 0, 64);
+  cGrad.addColorStop(0, 'rgba(18,14,10,0.30)');
+  cGrad.addColorStop(1, 'rgba(18,14,10,0)');
+  cCtx.fillStyle = cGrad;
+  cCtx.fillRect(0, 0, 64, 64);
+  const covAoTex = new THREE.CanvasTexture(covAoCanvas);
+  oakMaps.push(covAoTex);
+  const covAoMat = new THREE.MeshBasicMaterial({ map: covAoTex, transparent: true, depthWrite: false });
+  extraPlateMats.push(covAoMat);
+  const northCovAo = new THREE.Mesh(new THREE.PlaneGeometry(7.36, 0.34), covAoMat);
+  northCovAo.position.set(-0.44, ufY + ufH - 0.35, -7.06);
+  uf.add(northCovAo);
 
   // 3D backlit fluted walnut headboard feature wall spanning the bed + both nightstands
   const slatWall = new THREE.Group();
   slatWall.name = 'HeadboardFlutedWall';
-  const feltMat = new THREE.MeshStandardMaterial({ color: 0x241f1b, roughness: 0.96, metalness: 0.0 });
+  // Real ribbed charcoal acoustic felt canvas texture (replaces flat solid feltMat)
+  const fC = document.createElement('canvas');
+  fC.width = 128; fC.height = 128;
+  const fctx = fC.getContext('2d');
+  fctx.fillStyle = '#241f1b';
+  fctx.fillRect(0, 0, 128, 128);
+  for (let x = 0; x < 128; x += 2) {
+    fctx.fillStyle = x % 4 === 0 ? 'rgba(0,0,0,0.28)' : 'rgba(255,244,230,0.06)';
+    fctx.fillRect(x, 0, 1, 128);
+  }
+  const fTex = new THREE.CanvasTexture(fC);
+  fTex.wrapS = fTex.wrapT = THREE.RepeatWrapping;
+  fTex.repeat.set(16, 4);
+  oakMaps.push(fTex);
+  const feltMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    map: fTex,
+    bumpMap: fTex,
+    bumpScale: 0.012,
+    roughness: 0.97,
+    metalness: 0.0,
+  });
+  extraPlateMats.push(feltMat);
   const swW = 4.24;
   const swH = 2.86;
   const swCx = -0.25;
@@ -485,16 +758,34 @@ export function buildInterior(mats) {
   addBox(slatWall, 0.025, swH - 0.04, 0.02, mats.soffitGlow, swCx + swW * 0.5 + 0.01, swCy, -7.055, { cast: false, receive: false });
   // Dark acoustic felt backing
   addBox(slatWall, swW, swH, 0.03, feltMat, swCx, swCy, -7.045, { cast: false, receive: true });
-  // Crisp 3D vertical walnut slats (real depth & shadows across golden-hour light)
+  // Crisp 3D vertical scanned-walnut slats with subtle human-crafted randomness (depth, width, tilt & wood tone!)
+  const slatTones = [0.88, 0.94, 1.0, 1.05, 1.1].map((mul) => {
+    const m = realWalnutMat.clone();
+    m.color.multiplyScalar(mul);
+    extraPlateMats.push(m);
+    return m;
+  });
   const slatCount = 34;
   const slatPitch = (swW - 0.08) / (slatCount - 1);
+  const hash01 = (n) => {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  };
   for (let i = 0; i < slatCount; i++) {
     const sx = swCx - (swW - 0.08) * 0.5 + i * slatPitch;
-    addRounded(slatWall, 0.072, swH - 0.02, 0.052, 0.006, mats.woodSlat, sx, swCy, -7.008, {
+    const h1 = hash01(i);
+    const h2 = hash01(i + 41);
+    const h3 = hash01(i + 89);
+    const sW = 0.07 + (h1 - 0.5) * 0.0028; // ±1.4 mm natural width tolerance
+    const sD = 0.052 + (h2 - 0.5) * 0.0044; // ±2.2 mm depth variation catching raking light
+    const toneMat = slatTones[Math.floor(h3 * slatTones.length) % slatTones.length];
+    const slat = addRounded(slatWall, sW, swH - 0.02, sD, 0.006, toneMat, sx, swCy, -7.008 + (h2 - 0.5) * 0.003, {
       cast: true,
       receive: true,
       segs: 1,
     });
+    slat.rotation.y = (h1 - 0.5) * 0.006; // subtle ±0.17° imperfect hand installation
+    slat.rotation.z = (h3 - 0.5) * 0.0025;
   }
   // Thin matte-bronze top cap & bottom plinth rail framing the feature panel
   addBox(slatWall, swW + 0.04, 0.035, 0.08, mats.bronzeFrame, swCx, ufY + 0.02 + swH, -7.02, { cast: false, receive: true });
@@ -512,7 +803,7 @@ export function buildInterior(mats) {
   const finBot = ufY + 0.02;
   const finH = finTop - finBot;
   const finMidY = finBot + finH * 0.5;
-  addBox(finGroup, 0.14, finH, finD, mats.interiorWall, finX, finMidY, finZ);
+  addBox(finGroup, 0.14, finH, finD, bedPlasterAltMat, finX, finMidY, finZ);
   // Matte-bronze floor baseboard shoe, ceiling head channel & vertical steel edge trims
   addBox(finGroup, 0.175, 0.095, finD + 0.03, mats.bronzeFrame, finX, finBot + 0.0475, finZ, { cast: false, receive: true });
   addBox(finGroup, 0.17, 0.045, finD + 0.03, mats.bronzeFrame, finX, finTop - 0.0225, finZ, { cast: false, receive: true });
@@ -591,14 +882,217 @@ export function buildInterior(mats) {
   addBox(bedsideBooksAnchor, 0.2, 0.035, 0.15, bookMats[1], 0, 0.0175, 0);
   uf.add(bedsideBooksAnchor);
 
-  // Swappable anchor for `wardrobe.glb` (floor-to-ceiling walnut/glass closet on West wall)
+  // ---- Bespoke Floor-to-Ceiling Custom Italian Master Wardrobe (West Wall, x = -4.11..-3.50, z = -7.05..-4.48) ----
+  // Replaces the low-poly wardrobe.glb with scanned walnut_veneer, anisotropic brushed bronze/brass,
+  // smoked-glass display bay, warm shelf LEDs, hanging garments, linen boxes, misaligned drawers,
+  // ceiling shadow-gap bulkhead (zero white gap above!), and real folded_clothes.glb stacks!
   const wardrobeAnchor = new THREE.Group();
-  wardrobeAnchor.name = 'anchor_wardrobe';
-  wardrobeAnchor.position.set(-3.68, ufY + 0.02, -5.85);
-  addRounded(wardrobeAnchor, 0.58, ufH - 0.38, 2.15, 0.02, wardrobeMat, 0.18, (ufH - 0.38) * 0.5, 0);
-  [-0.5, 0, 0.5].forEach((wz) => {
-    addBox(wardrobeAnchor, 0.03, 0.85, 0.02, mats.brass, 0.5, 1.25, wz, { cast: false, receive: false });
+  wardrobeAnchor.name = 'CustomItalianMasterWardrobe';
+  const wFloorY = ufY + 0.02; // 4.00
+  const wCeilY = ufY + ufH - 0.19; // 7.03 (strictly flush to scanned plaster ceiling -> ZERO gap!)
+  const wH = wCeilY - wFloorY; // 3.03 m
+  const wDepth = 0.58; // front face at x = -4.11 + 0.58 = -3.53
+  const wZ0 = -7.05; // flush into north wall
+  const wZ1 = -4.48; // stops cleanly 33 cm north of bathroom doorway casing (-4.15)
+  const wLen = wZ1 - wZ0; // 2.57 m
+  const wCz = (wZ0 + wZ1) * 0.5;
+  const wBackX = -4.11;
+  const wFrontX = wBackX + wDepth; // -3.53
+  const wCx = wBackX + wDepth * 0.5;
+
+  const smokedGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x3b352f,
+    roughness: 0.06,
+    metalness: 0.18,
+    reflectivity: 1.0,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.34,
+    envMapIntensity: 1.65,
+    depthWrite: false,
   });
+  // Real scanned CC0 Poly Haven cotton textile normal/roughness for woven linen storage boxes
+  const linenNor = loadPlasterMap('/textures/towel_normal.jpg', false, 3.0, 3.0, 0.1, 0.1);
+  const linenRgh = loadPlasterMap('/textures/towel_roughness.jpg', false, 3.0, 3.0, 0.1, 0.1);
+  const closetLinenMat = new THREE.MeshStandardMaterial({
+    color: 0x9b8e7e,
+    normalMap: linenNor,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: linenRgh,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  const closetBackMat = new THREE.MeshStandardMaterial({
+    color: 0x3b332c,
+    map: wnCol,
+    normalMap: wnNor,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+  const darkSmokedMirrorMat = new THREE.MeshPhysicalMaterial({
+    color: 0x5a5752,
+    metalness: 0.94,
+    roughness: 0.04,
+    reflectivity: 1.0,
+    clearcoat: 1.0,
+    envMapIntensity: 1.75,
+  });
+  extraPlateMats.push(smokedGlassMat, closetLinenMat, closetBackMat, darkSmokedMirrorMat);
+
+  // Recessed brushed-bronze floor toe-kick plinth + full-width ceiling shadow-gap bulkhead (NO white corner gap!)
+  addBox(wardrobeAnchor, wDepth - 0.06, 0.08, wLen, mats.bronzeFrame, wCx - 0.02, wFloorY + 0.04, wCz, { cast: false, receive: true });
+  addBox(wardrobeAnchor, wDepth + 0.02, 0.14, wLen + 0.02, realWalnutDarkMat, wCx, wCeilY - 0.07, wCz, { cast: true, receive: true });
+  addBox(wardrobeAnchor, 0.024, 0.024, wLen + 0.02, mats.bronzeFrame, wFrontX + 0.004, wCeilY - 0.145, wCz, { cast: false, receive: false });
+  // Solid warm dark-walnut back panel (completely kills the old flat white empty backing!)
+  const wBodyBot = wFloorY + 0.08; // 4.08
+  const wBodyTop = wCeilY - 0.14; // 6.89
+  const wBodyH = wBodyTop - wBodyBot; // 2.81 m
+  const wBodyCy = wBodyBot + wBodyH * 0.5;
+  addBox(wardrobeAnchor, 0.03, wBodyH, wLen, closetBackMat, wBackX + 0.015, wBodyCy, wCz, { cast: false, receive: true });
+  // Outer north & south end panels + bottom base deck
+  addBox(wardrobeAnchor, wDepth, wBodyH, 0.036, realWalnutDarkMat, wCx, wBodyCy, wZ0 + 0.018);
+  addBox(wardrobeAnchor, wDepth, wBodyH, 0.036, realWalnutDarkMat, wCx, wBodyCy, wZ1 - 0.018);
+  addBox(wardrobeAnchor, wDepth, 0.032, wLen, realWalnutDarkMat, wCx, wBodyBot + 0.016, wCz);
+
+  // 4 architectural bay dividers:
+  // Bay 4 (North closed, z=-7.01..-6.38), Bay 3 (North closed, z=-6.38..-5.74),
+  // Bay 2 (Smoked-glass hanging coats + 3 drawers, z=-5.74..-5.11), Bay 1 (Open lit display shelves, z=-5.11..-4.52)
+  const bayZs = [-6.38, -5.74, -5.11];
+  bayZs.forEach((bz) => {
+    addBox(wardrobeAnchor, wDepth - 0.03, wBodyH, 0.028, realWalnutDarkMat, wCx - 0.01, wBodyCy, bz);
+  });
+
+  // ---- Bay 1 (South Open Lit Display Niche, z = -5.11 .. -4.52, width 0.59m) ----
+  const b1Cz = (-5.11 + -4.52) * 0.5; // -4.815
+  const b1W = 0.56;
+  const shelfYs = [wBodyBot + 0.44, wBodyBot + 0.92, wBodyBot + 1.4, wBodyBot + 1.88, wBodyBot + 2.34];
+  const foldedClothesAnchors = [];
+  let designerHandbagAnchor = null;
+  let ceramicVaseAnchor = null;
+  shelfYs.forEach((sy, idx) => {
+    addBox(wardrobeAnchor, wDepth - 0.05, 0.028, b1W, realWalnutMat, wCx - 0.01, sy, b1Cz);
+    // Warm recessed LED strip tucked under every shelf front lip
+    addBox(wardrobeAnchor, 0.016, 0.01, b1W - 0.06, mats.soffitGlow, wFrontX - 0.06, sy - 0.016, b1Cz, { cast: false, receive: false });
+    if (idx === 1 || idx === 2) {
+      // Real folded_clothes.glb stacks (66 KB CC-BY) with organic slight shift & angle
+      const fc = new THREE.Group();
+      fc.name = `anchor_foldedClothes_${idx}`;
+      fc.position.set(wCx + (idx === 1 ? 0.04 : 0.01), sy + 0.014, b1Cz + (idx === 1 ? -0.04 : 0.05));
+      fc.userData = { rotY: idx === 1 ? Math.PI * 0.44 : Math.PI * 0.56, scale: idx === 1 ? 1.0 : 0.94 };
+      uf.add(fc);
+      foldedClothesAnchors.push(fc);
+    } else if (idx === 0) {
+      // Real woven-linen texture storage boxes with brushed-brass label pull tabs
+      [-0.135, 0.135].forEach((oz, bi) => {
+        const box = addRounded(wardrobeAnchor, 0.34, 0.22, 0.22, 0.01, closetLinenMat, wCx + 0.02 + (bi === 0 ? 0.008 : -0.004), sy + 0.124, b1Cz + oz, { cast: false, receive: true });
+        box.rotation.y = bi === 0 ? 0.03 : -0.02;
+        addBox(wardrobeAnchor, 0.014, 0.026, 0.065, mats.brass, wCx + 0.195 + (bi === 0 ? 0.008 : -0.004), sy + 0.135, b1Cz + oz, { cast: false, receive: false });
+      });
+    } else if (idx === 3) {
+      // Real sculpted black leather designer handbag (`designer_handbag.glb`) under shelf LED spotlight!
+      designerHandbagAnchor = new THREE.Group();
+      designerHandbagAnchor.name = 'anchor_designerHandbag';
+      designerHandbagAnchor.position.set(wCx + 0.05, sy + 0.014, b1Cz - 0.01);
+      uf.add(designerHandbagAnchor);
+    } else if (idx === 4) {
+      // Real 3D-scanned ceramic vase (`ceramic_vase.glb`) + subtle stacked hardcovers
+      ceramicVaseAnchor = new THREE.Group();
+      ceramicVaseAnchor.name = 'anchor_ceramicVase';
+      ceramicVaseAnchor.position.set(wCx + 0.03, sy + 0.014, b1Cz + 0.12);
+      uf.add(ceramicVaseAnchor);
+      addRounded(wardrobeAnchor, 0.22, 0.036, 0.18, 0.005, bookMats[0], wCx + 0.02, sy + 0.032, b1Cz - 0.11, { cast: false, receive: true });
+      addRounded(wardrobeAnchor, 0.2, 0.032, 0.16, 0.005, bookMats[3], wCx + 0.02, sy + 0.066, b1Cz - 0.1, { cast: false, receive: true });
+    }
+  });
+  // Recessed vertical warm LED strip lining Bay 1's north stile
+  addBox(wardrobeAnchor, 0.014, wBodyH - 0.12, 0.014, mats.soffitGlow, wFrontX - 0.05, wBodyCy, -5.085, { cast: false, receive: false });
+
+  // ---- Bay 2 (Center-South: 3 Misaligned Drawers + Smoked-Glass Hanging Coats, z = -5.74 .. -5.11) ----
+  const b2Cz = (-5.74 + -5.11) * 0.5; // -5.425
+  const b2W = 0.6;
+  // 3 stacked luxury flush drawers with realistic 1-2 mm human misalignment & brass edge pulls
+  [
+    { dy: wBodyBot + 0.15, dx: 0.0018, tilt: 0.0022 },
+    { dy: wBodyBot + 0.4, dx: -0.0008, tilt: -0.0014 },
+    { dy: wBodyBot + 0.65, dx: 0.0021, tilt: 0.0012 },
+  ].forEach(({ dy, dx, tilt }) => {
+    const df = addRounded(wardrobeAnchor, 0.028, 0.22, b2W - 0.016, 0.004, realWalnutMat, wFrontX - 0.016 + dx, dy, b2Cz, { cast: false, receive: true });
+    df.rotation.y = tilt;
+    const dh = addRounded(wardrobeAnchor, 0.018, 0.018, 0.2, 0.004, mats.brass, wFrontX + 0.01 + dx, dy + 0.02, b2Cz, { cast: false, receive: false });
+    dh.rotation.y = tilt;
+    [-0.072, 0.072].forEach((hz) => {
+      addBox(wardrobeAnchor, 0.028, 0.014, 0.014, mats.brass, wFrontX - 0.004 + dx, dy + 0.02, b2Cz + hz, { cast: false, receive: false });
+    });
+  });
+  // Shelf cap above drawers + hanging brass closet rod + 6 tailored coats/shirts on dark walnut hangers
+  const hangDeckY = wBodyBot + 0.8;
+  addBox(wardrobeAnchor, wDepth - 0.05, 0.028, b2W, realWalnutDarkMat, wCx - 0.01, hangDeckY, b2Cz);
+  const rodY = wBodyTop - 0.18;
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, b2W - 0.02, 12), mats.brass);
+  rod.rotation.x = Math.PI * 0.5;
+  rod.position.set(wCx + 0.01, rodY, b2Cz);
+  wardrobeAnchor.add(rod);
+  // Subtle vertical interior warm LED strip illuminating the hanging coats
+  addBox(wardrobeAnchor, 0.014, wBodyTop - hangDeckY - 0.1, 0.014, mats.soffitGlow, wFrontX - 0.06, (hangDeckY + wBodyTop) * 0.5, -5.71, { cast: false, receive: false });
+  // Real draped cloth hanging shirts on wooden hangers (`hanging_shirt.glb`, logo stripped + matte fabric tints + natural randomness!)
+  const shirtSpecs = [
+    { z: b2Cz - 0.23, tint: 0x2a2d32, rotY: 0.06, scale: 1.02 },
+    { z: b2Cz - 0.14, tint: 0x9f8b76, rotY: -0.05, scale: 0.96 },
+    { z: b2Cz - 0.05, tint: 0x2c3b48, rotY: 0.08, scale: 1.04 },
+    { z: b2Cz + 0.04, tint: 0xe3ddd2, rotY: -0.07, scale: 0.98 },
+    { z: b2Cz + 0.13, tint: 0x566057, rotY: 0.04, scale: 1.01 },
+    { z: b2Cz + 0.22, tint: 0x6b5a4d, rotY: -0.06, scale: 0.95 },
+  ];
+  const hangingShirtAnchors = shirtSpecs.map((spec, idx) => {
+    const sg = new THREE.Group();
+    sg.name = `anchor_hangingShirt_${idx}`;
+    sg.position.set(wCx + 0.01, rodY + 0.025, spec.z);
+    sg.userData = { rotY: spec.rotY, scale: spec.scale, tint: spec.tint };
+    uf.add(sg);
+    return sg;
+  });
+  // Framed smoked-bronze glass hinged door enclosing the hanging section (slim brushed-bronze frame + long brass handle)
+  const gdH = wBodyTop - hangDeckY - 0.04;
+  const gdCy = hangDeckY + 0.02 + gdH * 0.5;
+  addBox(wardrobeAnchor, 0.026, gdH, 0.032, mats.bronzeFrame, wFrontX + 0.008, gdCy, -5.724);
+  addBox(wardrobeAnchor, 0.026, gdH, 0.032, mats.bronzeFrame, wFrontX + 0.008, gdCy, -5.126);
+  addBox(wardrobeAnchor, 0.026, 0.032, b2W - 0.004, mats.bronzeFrame, wFrontX + 0.008, gdCy + gdH * 0.5 - 0.016, b2Cz);
+  addBox(wardrobeAnchor, 0.026, 0.032, b2W - 0.004, mats.bronzeFrame, wFrontX + 0.008, gdCy - gdH * 0.5 + 0.016, b2Cz);
+  const gdGlass = new THREE.Mesh(new THREE.PlaneGeometry(b2W - 0.068, gdH - 0.064), smokedGlassMat);
+  gdGlass.rotation.y = Math.PI * 0.5;
+  gdGlass.position.set(wFrontX + 0.01, gdCy, b2Cz);
+  wardrobeAnchor.add(gdGlass);
+  // Sleek long brushed-brass pull bar on smoked-glass door
+  addRounded(wardrobeAnchor, 0.018, 0.42, 0.016, 0.004, mats.brass, wFrontX + 0.036, hangDeckY + 0.48, -5.165, { cast: false, receive: false });
+
+  // ---- Bay 3 & Bay 4 (North Closed Floor-to-Ceiling Twin Luxury Doors, z = -7.01 .. -5.74) ----
+  [
+    { z0: -6.38, z1: -5.74, dx: 0.0016, tilt: -0.0018, handleZ: -5.81, hasMirrorStrip: false },
+    { z0: -7.01, z1: -6.38, dx: -0.0014, tilt: 0.0014, handleZ: -6.31, hasMirrorStrip: true },
+  ].forEach(({ z0, z1, dx, tilt, handleZ, hasMirrorStrip }) => {
+    const dw = z1 - z0 - 0.014;
+    const dcz = (z0 + z1) * 0.5;
+    const door = addRounded(wardrobeAnchor, 0.032, wBodyH - 0.02, dw, 0.006, realWalnutDarkMat, wFrontX - 0.004 + dx, wBodyCy, dcz);
+    door.rotation.y = tilt;
+    // Recessed brushed-bronze perimeter framing stiles
+    addBox(wardrobeAnchor, 0.036, wBodyH - 0.02, 0.018, mats.bronzeFrame, wFrontX - 0.002 + dx, wBodyCy, dcz - dw * 0.5 + 0.009, { cast: false, receive: true });
+    addBox(wardrobeAnchor, 0.036, wBodyH - 0.02, 0.018, mats.bronzeFrame, wFrontX - 0.002 + dx, wBodyCy, dcz + dw * 0.5 - 0.009, { cast: false, receive: true });
+    // Sleek vertical architectural mirror accent strip on the north door panel
+    if (hasMirrorStrip) {
+      const mStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.18, wBodyH - 0.16), darkSmokedMirrorMat);
+      mStrip.rotation.y = Math.PI * 0.5;
+      mStrip.position.set(wFrontX + 0.015 + dx, wBodyCy, dcz - 0.16);
+      wardrobeAnchor.add(mStrip);
+    }
+    // Tall luxury brushed-brass architectural handle pull (1.12m) with 2 standoffs
+    addRounded(wardrobeAnchor, 0.02, 1.12, 0.018, 0.005, mats.brass, wFrontX + 0.034 + dx, wFloorY + 1.24, handleZ, { cast: false, receive: false });
+    [-0.42, 0.42].forEach((hy) => {
+      addBox(wardrobeAnchor, 0.032, 0.016, 0.014, mats.brass, wFrontX + 0.016 + dx, wFloorY + 1.24 + hy, handleZ, { cast: false, receive: false });
+    });
+  });
+
   uf.add(wardrobeAnchor);
 
   // Balcony lounge vignette tucked tightly into the recessed SW corner against the glass & walnut wall
@@ -641,8 +1135,8 @@ export function buildInterior(mats) {
   addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, -0.58, 1.17, 0);
   addBox(stairDownGate, 0.08, 2.34, 0.08, mats.bronzeFrame, 0.58, 1.17, 0);
   addBox(stairDownGate, 1.24, 0.09, 0.08, mats.bronzeFrame, 0, 2.3, 0);
-  // Solid door leaf + frosted glass panel + mullions + real brushed-brass lever handle, lock & hinges
-  addBox(stairDownGate, 1.06, 2.16, 0.05, mats.woodDark, 0, 1.12, 0.01);
+  // Solid real-walnut door leaf + frosted glass panel + mullions + brushed-brass lever handle, lock & hinges
+  addBox(stairDownGate, 1.06, 2.16, 0.05, realWalnutDarkMat, 0, 1.12, 0.01);
   const downGateGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.65), mats.glass);
   downGateGlass.position.set(0, 1.24, 0.042);
   stairDownGate.add(downGateGlass);
@@ -677,18 +1171,18 @@ export function buildInterior(mats) {
   stairDownGate.add(sgRosette, sgNeck, sgLockEsc);
   uf.add(stairDownGate);
 
-  // Full-perimeter matte-bronze baseboards (spaced cleanly in front of plaster walls -> zero Z-fighting)
+  // Full-perimeter matte-bronze baseboards seated tightly flush against each plaster wall (zero gap, zero Z-fighting)
   addBox(uf, 0.024, 0.09, 3.74, mats.bronzeFrame, 3.225, ufY + 0.065, -4.0, { cast: false, receive: true });
-  addBox(uf, 0.025, 0.09, 2.75, mats.bronzeFrame, -4.01, ufY + 0.065, -5.58, { cast: false, receive: true });
-  addBox(uf, 0.025, 0.09, 1.15, mats.bronzeFrame, -4.01, ufY + 0.065, -2.62, { cast: false, receive: true });
+  addBox(uf, 0.025, 0.09, 2.866, mats.bronzeFrame, -4.11, ufY + 0.065, -5.617, { cast: false, receive: true });
+  addBox(uf, 0.025, 0.09, 1.076, mats.bronzeFrame, -4.11, ufY + 0.065, -2.678, { cast: false, receive: true });
 
   // Nightstand dual switches & USB/AC power outlets flanking the fluted slat wall
   extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.74, -7.05, 0, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, -2.46, 4.58, -7.05, 0, 'outlet'));
   extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.74, -7.05, 0, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 1.98, 4.58, -7.05, 0, 'outlet'));
-  // Doorway switches + smart climate thermostat mounted cleanly on the East wall paneling
-  extraPlateMats.push(addWallPlate(uf, mats, -4.0, 5.2, -4.34, Math.PI * 0.5, 'switch'));
+  // Doorway switch mounted flush against west limewash wall (x = -4.122) + east wall switch & thermostat
+  extraPlateMats.push(addWallPlate(uf, mats, -4.116, 5.2, -4.34, Math.PI * 0.5, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.2, -3.86, -Math.PI * 0.5, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.38, -5.56, -Math.PI * 0.5, 'thermostat'));
   // Master Bedroom Split Inverter AC mounted cleanly above the en-suite bathroom doorway
@@ -714,7 +1208,7 @@ export function buildInterior(mats) {
   const artFrame = new THREE.Group();
   artFrame.position.set(1.97, 5.62, -2.82);
   artFrame.rotation.y = -Math.PI * 0.5;
-  addRounded(artFrame, 0.88, 1.14, 0.036, 0.006, mats.woodDark, 0, 0, 0, { cast: false, receive: true });
+  addRounded(artFrame, 0.88, 1.14, 0.036, 0.006, realWalnutDarkMat, 0, 0, 0, { cast: false, receive: true });
   const artCanvas = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 1.03), artMat);
   artCanvas.position.set(0, 0, 0.02);
   artFrame.add(artCanvas);
@@ -727,11 +1221,12 @@ export function buildInterior(mats) {
   const eastPanelGroup = new THREE.Group();
   eastPanelGroup.name = 'EastWallArchitecturalPaneling';
   const eastPanelMat = new THREE.MeshStandardMaterial({
-    color: 0xe7ddd0,
-    map: mats.stucco.map,
-    normalMap: mats.stucco.normalMap,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughness: 0.86,
+    color: 0xe6d9c9,
+    map: bpAltCol,
+    normalMap: bpAltNor,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: bpAltRgh,
+    roughness: 0.96,
     metalness: 0.0,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -749,11 +1244,11 @@ export function buildInterior(mats) {
     { z: -5.6, w: 0.56, h: 2.08, y: ufY + 1.24 },
   ].forEach(({ z, w, h, y }) => {
     addBox(eastPanelGroup, 0.026, h, w, eastPanelMat, 3.222, y, z, { cast: false, receive: true });
-    // Slim beveled molding border
-    addBox(eastPanelGroup, 0.032, 0.032, w + 0.04, mats.woodSlat, 3.214, y + h * 0.5, z, { cast: false, receive: true });
-    addBox(eastPanelGroup, 0.032, 0.032, w + 0.04, mats.woodSlat, 3.214, y - h * 0.5, z, { cast: false, receive: true });
-    addBox(eastPanelGroup, 0.032, h + 0.03, 0.032, mats.woodSlat, 3.214, y, z - w * 0.5, { cast: false, receive: true });
-    addBox(eastPanelGroup, 0.032, h + 0.03, 0.032, mats.woodSlat, 3.214, y, z + w * 0.5, { cast: false, receive: true });
+    // Slim beveled scanned-walnut molding border
+    addBox(eastPanelGroup, 0.032, 0.032, w + 0.04, realWalnutMat, 3.214, y + h * 0.5, z, { cast: false, receive: true });
+    addBox(eastPanelGroup, 0.032, 0.032, w + 0.04, realWalnutMat, 3.214, y - h * 0.5, z, { cast: false, receive: true });
+    addBox(eastPanelGroup, 0.032, h + 0.03, 0.032, realWalnutMat, 3.214, y, z - w * 0.5, { cast: false, receive: true });
+    addBox(eastPanelGroup, 0.032, h + 0.03, 0.032, realWalnutMat, 3.214, y, z + w * 0.5, { cast: false, receive: true });
   });
   // Vertical slim brass accent inlay between door & mirror + subtle ceiling crown cove strip
   addBox(eastPanelGroup, 0.016, ufH - 0.28, 0.016, mats.brass, 3.228, ufY + (ufH - 0.2) * 0.5, -3.99, {
@@ -776,16 +1271,22 @@ export function buildInterior(mats) {
   dresserGroup.position.set(3.01, ufY + 0.02, -3.52);
   // Matte-bronze recessed plinth base
   addBox(dresserGroup, 0.34, 0.08, 0.82, mats.bronzeFrame, 0.01, 0.04, 0, { cast: true, receive: true });
-  // Walnut carcass + crisp cream stone top slab
-  addRounded(dresserGroup, 0.38, 0.66, 0.88, 0.008, mats.woodDark, 0, 0.41, 0, { cast: true, receive: true });
-  addRounded(dresserGroup, 0.4, 0.032, 0.91, 0.006, mats.fabricLinen, 0, 0.756, 0, { cast: true, receive: true });
-  // 3 stacked chamfered drawer fronts with shadow gaps & brushed-brass horizontal bar pulls
-  [0.19, 0.41, 0.63].forEach((dy) => {
-    addRounded(dresserGroup, 0.024, 0.19, 0.82, 0.004, mats.woodSlat, -0.194, dy, 0, { cast: false, receive: true });
-    // Slim brushed-brass handle bar + two standoffs
-    addRounded(dresserGroup, 0.018, 0.018, 0.24, 0.004, mats.brass, -0.232, dy + 0.015, 0, { cast: false, receive: false });
+  // Real scanned-walnut carcass + veined honed marble top slab
+  addRounded(dresserGroup, 0.38, 0.66, 0.88, 0.008, realWalnutDarkMat, 0, 0.41, 0, { cast: true, receive: true });
+  addRounded(dresserGroup, 0.4, 0.032, 0.91, 0.006, marbleMat, 0, 0.756, 0, { cast: true, receive: true });
+  // 3 stacked chamfered drawer fronts with realistic 1-2mm human misalignment & brass pulls
+  [
+    { dy: 0.19, dx: -0.0018, tilt: 0.0024 },
+    { dy: 0.41, dx: 0.0005, tilt: -0.0012 },
+    { dy: 0.63, dx: -0.0022, tilt: 0.0016 },
+  ].forEach(({ dy, dx, tilt }) => {
+    const face = addRounded(dresserGroup, 0.024, 0.19, 0.82, 0.004, realWalnutMat, -0.194 + dx, dy, 0, { cast: false, receive: true });
+    face.rotation.y = tilt;
+    // Slim brushed-brass handle bar + two standoffs matching drawer micro-offset
+    const bar = addRounded(dresserGroup, 0.018, 0.018, 0.24, 0.004, mats.brass, -0.232 + dx, dy + 0.015, 0, { cast: false, receive: false });
+    bar.rotation.y = tilt;
     [-0.085, 0.085].forEach((hz) => {
-      addBox(dresserGroup, 0.03, 0.014, 0.014, mats.brass, -0.214, dy + 0.015, hz, { cast: false, receive: false });
+      addBox(dresserGroup, 0.03, 0.014, 0.014, mats.brass, -0.214 + dx, dy + 0.015, hz, { cast: false, receive: false });
     });
   });
   // Small decorative tray & amber diffuser bottle resting cleanly on top
@@ -849,6 +1350,10 @@ export function buildInterior(mats) {
       bedsideBooks: bedsideBooksAnchor,
       ceilingLinearLamp: ceilingLampAnchor,
       wardrobe: wardrobeAnchor,
+      foldedClothes: foldedClothesAnchors,
+      hangingShirts: hangingShirtAnchors,
+      designerHandbag: designerHandbagAnchor,
+      ceramicVase: ceramicVaseAnchor,
       readingChair: readingChairAnchor,
       sideTable: sideTableAnchor,
       floorLamp: floorLampAnchor,

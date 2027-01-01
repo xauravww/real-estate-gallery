@@ -1,6 +1,41 @@
 import * as THREE from 'three';
 
 export function createSceneMaterials(textures) {
+  // Fine anisotropic brushed-metal PBR maps (gives bronzeFrame, brass & chrome real satin grain & micro-patina)
+  const bSize = 256;
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = bSize; rCanvas.height = bSize;
+  const rCtx = rCanvas.getContext('2d');
+  const rImg = rCtx.createImageData(bSize, bSize);
+  const nCanvas = document.createElement('canvas');
+  nCanvas.width = bSize; nCanvas.height = bSize;
+  const nCtx = nCanvas.getContext('2d');
+  const nImg = nCtx.createImageData(bSize, bSize);
+  const hashB = (x, y) => {
+    const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  for (let y = 0; y < bSize; y++) {
+    const rowStreak = hashB(1, y);
+    for (let x = 0; x < bSize; x++) {
+      const fine = hashB(x * 0.15, y);
+      const val = rowStreak * 0.65 + fine * 0.35;
+      const idx = (y * bSize + x) * 4;
+      const rb = Math.round(145 + val * 95);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rb; rImg.data[idx + 3] = 255;
+      const ny = Math.round(128 + (val - 0.5) * 42);
+      nImg.data[idx] = 128; nImg.data[idx + 1] = ny; nImg.data[idx + 2] = 255; nImg.data[idx + 3] = 255;
+    }
+  }
+  rCtx.putImageData(rImg, 0, 0);
+  nCtx.putImageData(nImg, 0, 0);
+  const brushedRoughTex = new THREE.CanvasTexture(rCanvas);
+  brushedRoughTex.wrapS = brushedRoughTex.wrapT = THREE.RepeatWrapping;
+  brushedRoughTex.repeat.set(3, 3);
+  const brushedNormalTex = new THREE.CanvasTexture(nCanvas);
+  brushedNormalTex.wrapS = brushedNormalTex.wrapT = THREE.RepeatWrapping;
+  brushedNormalTex.repeat.set(3, 3);
+
   const mats = {
     stucco: new THREE.MeshStandardMaterial({
       map: textures.stucco.color,
@@ -69,14 +104,22 @@ export function createSceneMaterials(textures) {
       metalness: 0.02,
     }),
     bronzeFrame: new THREE.MeshStandardMaterial({
-      color: 0x1b1d20,
-      roughness: 0.28,
+      color: 0x202226,
+      roughnessMap: brushedRoughTex,
+      normalMap: brushedNormalTex,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughness: 0.42,
       metalness: 0.86,
+      envMapIntensity: 1.25,
     }),
     brass: new THREE.MeshStandardMaterial({
-      color: 0xc8a46f,
-      roughness: 0.24,
-      metalness: 0.9,
+      color: 0xc9a672,
+      roughnessMap: brushedRoughTex,
+      normalMap: brushedNormalTex,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+      roughness: 0.34,
+      metalness: 0.92,
+      envMapIntensity: 1.38,
     }),
     // True Low-E architectural glass reflecting the live Preetham sky PMREM
     glass: new THREE.MeshPhysicalMaterial({
@@ -267,9 +310,12 @@ export function createSceneMaterials(textures) {
     }),
     chrome: new THREE.MeshStandardMaterial({
       color: 0xe6ecf2,
-      roughness: 0.12,
+      roughnessMap: brushedRoughTex,
+      normalMap: brushedNormalTex,
+      normalScale: new THREE.Vector2(0.16, 0.16),
+      roughness: 0.18,
       metalness: 0.96,
-      envMapIntensity: 1.4,
+      envMapIntensity: 1.45,
     }),
     solarPanel: new THREE.MeshPhysicalMaterial({
       color: 0x142236,
@@ -288,6 +334,8 @@ export function createSceneMaterials(textures) {
   return {
     ...mats,
     dispose() {
+      brushedRoughTex.dispose();
+      brushedNormalTex.dispose();
       Object.values(mats).forEach((m) => m.dispose());
     },
   };

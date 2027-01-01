@@ -49,6 +49,15 @@ export function createAssetLoader(renderer) {
         if ('envMapIntensity' in mat) {
           mat.envMapIntensity = envIntensity;
         }
+        // Subtle PBR sanity pass: prevent fake plastic specular shine on imported matte fabrics & paper
+        if (!mat.metalness || mat.metalness < 0.15) {
+          const hint = `${node.name} ${mat.name}`;
+          if (/fabric|cloth|linen|cotton|duvet|pillow|sheet|blanket|rug|carpet|book|paper|cardboard/i.test(hint)) {
+            mat.roughness = Math.max(mat.roughness ?? 0.9, 0.88);
+          } else if (/wood|oak|walnut|timber|veneer|cabinet|wardrobe/i.test(hint)) {
+            mat.roughness = Math.min(Math.max(mat.roughness ?? 0.52, 0.42), 0.68);
+          }
+        }
         if (mat.map) {
           mat.map.colorSpace = THREE.SRGBColorSpace;
           mat.map.anisotropy = maxAniso;
@@ -192,6 +201,20 @@ export function createAssetLoader(renderer) {
             const treeScale = slot.userData?.scale ?? 1;
             clone.scale.setScalar(treeScale);
             clone.rotation.y = slot.userData?.rotY ?? 0;
+            // Support per-instance matte fabric tint & logo stripping (e.g., hanging shirts)
+            if (cfg.stripBaseColor || slot.userData?.tint != null) {
+              clone.traverse((node) => {
+                if (!node.isMesh || !node.material) return;
+                const srcMat = Array.isArray(node.material) ? node.material[0] : node.material;
+                const m = srcMat.clone();
+                if (cfg.stripBaseColor) m.map = null;
+                if (slot.userData?.tint != null) m.color.setHex(slot.userData.tint);
+                if (cfg.forceRoughness != null) m.roughness = cfg.forceRoughness;
+                m.needsUpdate = true;
+                loadedMaterials.add(m);
+                node.material = m;
+              });
+            }
             slot.children.forEach((child) => {
               child.visible = false;
             });

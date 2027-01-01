@@ -485,7 +485,13 @@ export function buildVilla(mats) {
   addBox(roofStair, oW - 0.06, 0.022, 0.032, mats.soffitGlow, oCx, 7.06, open.minZ + 0.06, { cast: false, receive: false });
   addBox(roofStair, oW - 0.06, 0.022, 0.032, mats.soffitGlow, oCx, 7.06, open.maxZ - 0.06, { cast: false, receive: false });
 
-  // Floating walnut treads suspended by slim steel tension rods & brass couplers
+  // Floating walnut treads suspended by slim brushed-steel tension rods & brass couplers
+  // (subtle individual walnut tint variance per tread so no two treads read identically!)
+  const treadMats = [0.92, 0.98, 1.04].map((mul) => {
+    const m = mats.woodDark.clone();
+    m.color.multiplyScalar(mul);
+    return m;
+  });
   const riseStep = (ROOF_STAIR.roofY - ROOF_STAIR.floorY) / ROOF_STAIR.risers;
   const rodZs = [ROOF_STAIR.centerZ - ROOF_STAIR.treadWidthZ * 0.46, ROOF_STAIR.centerZ + ROOF_STAIR.treadWidthZ * 0.46];
   for (let i = 0; i < ROOF_STAIR.treadCount; i++) {
@@ -498,7 +504,7 @@ export function buildVilla(mats) {
       ROOF_STAIR.treadThickness,
       ROOF_STAIR.treadWidthZ,
       0.012,
-      mats.woodDark,
+      treadMats[i % treadMats.length],
       tx,
       midY,
       ROOF_STAIR.centerZ

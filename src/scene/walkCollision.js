@@ -285,7 +285,8 @@ export const SOLID_BOXES = [
   { minX: -1.5, maxX: 1.0, minZ: -6.95, maxZ: -4.4, minY: 3.98, maxY: 5.35 },
   { minX: -2.2, maxX: 1.7, minZ: -7.02, maxZ: -6.36, minY: 3.98, maxY: 4.85 },
   { minX: 1.98, maxX: 2.12, minZ: -3.55, maxZ: -2.1, minY: 3.98, maxY: 7.2 },
-  { minX: -3.82, maxX: -3.18, minZ: -7.0, maxZ: -4.8, minY: 3.98, maxY: 7.2 },
+  // Bespoke floor-to-ceiling Italian wardrobe exact blocker (x: -4.11..-3.50, z: -7.05..-4.48)
+  { minX: -4.12, maxX: -3.44, minZ: -7.06, maxZ: -4.46, minY: 3.98, maxY: 7.2 },
   { minX: 2.58, maxX: 3.22, minZ: -3.98, maxZ: -3.06, minY: 3.98, maxY: 5.75 },
 
   // Master -> Rooftop hanging stair side guardrails & floor-level under-stair blocker.

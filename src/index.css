@@ -52,6 +52,19 @@ body,
   z-index: 0;
 }
 
+/* Zero-GPU-cost cinematic lens vignette (subtle edge falloff inspired by camera post-processing) */
+.canvas-wrap::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    transparent 58%,
+    rgba(12, 10, 8, 0.20) 100%
+  );
+}
+
 .villa-canvas {
   display: block;
   width: 100%;

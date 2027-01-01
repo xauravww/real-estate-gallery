@@ -178,14 +178,15 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       target.interiorEmissive * 1.05,
       t
     );
+    // Natural window-first interior lighting: walls catch real sun & shadow rather than self-glowing flatly
     materials.interiorWall.emissiveIntensity = THREE.MathUtils.lerp(
       materials.interiorWall.emissiveIntensity,
-      target.interiorEmissive * 0.42,
+      target.interiorEmissive * 0.16,
       t
     );
     materials.sheerCurtain.emissiveIntensity = THREE.MathUtils.lerp(
       materials.sheerCurtain.emissiveIntensity,
-      target.interiorEmissive * 0.28,
+      target.interiorEmissive * 0.24,
       t
     );
     materials.interiorCeilingGlow.emissiveIntensity = THREE.MathUtils.lerp(
