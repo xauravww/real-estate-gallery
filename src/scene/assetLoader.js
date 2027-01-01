@@ -421,6 +421,21 @@ export function createAssetLoader(renderer) {
     const entries = Object.entries(overrides).filter(([, cfg]) => cfg.enabled);
     if (!entries.length) return;
 
+    // Cache loaded textures by url+repeat so shared Poly Haven maps (e.g. plaster, concrete, walnut)
+    // only fetch and upload to GPU once!
+    const texCache = new Map();
+    const loadSharedTex = (url, isColor, repeat) => {
+      if (!url) return Promise.resolve(null);
+      const cacheKey = `${url}|${isColor ? 1 : 0}|${repeat[0]},${repeat[1]}`;
+      if (!texCache.has(cacheKey)) {
+        texCache.set(
+          cacheKey,
+          textureLoader.loadAsync(url).then((t) => configureTexture(t, isColor, repeat))
+        );
+      }
+      return texCache.get(cacheKey);
+    };
+
     await Promise.all(
       entries.map(async ([matKey, cfg]) => {
         const mat = materials[matKey];
@@ -428,17 +443,20 @@ export function createAssetLoader(renderer) {
         const repeat = cfg.repeat || [1, 1];
         try {
           const [colorMap, normalMap, roughMap] = await Promise.all([
-            cfg.color ? textureLoader.loadAsync(cfg.color) : Promise.resolve(null),
-            cfg.normal ? textureLoader.loadAsync(cfg.normal) : Promise.resolve(null),
-            cfg.roughness ? textureLoader.loadAsync(cfg.roughness) : Promise.resolve(null),
+            loadSharedTex(cfg.color, true, repeat),
+            loadSharedTex(cfg.normal, false, repeat),
+            loadSharedTex(cfg.roughness, false, repeat),
           ]);
-          if (colorMap) mat.map = configureTexture(colorMap, true, repeat);
-          if (normalMap) mat.normalMap = configureTexture(normalMap, false, repeat);
-          if (roughMap) {
-            mat.roughnessMap = configureTexture(roughMap, false, repeat);
-            mat.roughness = 1.0;
-          }
-          mat.needsUpdate = true;
+          const targets = [mat, ...(mat.userData?.derivedMats || [])];
+          targets.forEach((m) => {
+            if (colorMap) m.map = colorMap;
+            if (normalMap) m.normalMap = normalMap;
+            if (roughMap) {
+              m.roughnessMap = roughMap;
+              m.roughness = cfg.roughnessFactor ?? 1.0;
+            }
+            m.needsUpdate = true;
+          });
         } catch {
           // Retain procedural fallback if optional override map is missing
         }

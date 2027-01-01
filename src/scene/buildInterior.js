@@ -922,30 +922,30 @@ export function buildInterior(mats) {
   addBox(gf, 2.0, 0.052, 0.66, marbleMat, -4.94, gfY + 0.925, -6.88);
   addBox(gf, 2.0, 0.72, 0.022, marbleMat, -4.94, gfY + 1.31, -7.186, { cast: false, receive: true });
 
-  // REAL `gas_cooktop.glb` (horrd CC0 brushed steel 4-burner w/ cast-iron grates!)
+  // REAL `gas_cooktop.glb` (brushed steel 4-burner w/ cast-iron grates)
   const gfCooktopAnchor = new THREE.Group();
   gfCooktopAnchor.name = 'anchor_gfGasCooktop';
   gfCooktopAnchor.position.set(-5.28, gfY + 0.952, -6.88);
   gfCooktopAnchor.userData = { rotY: -Math.PI * 0.5, scale: 1.0 };
   gf.add(gfCooktopAnchor);
 
-  // REAL `espresso_machine.glb` (191 KB matte-black & chrome home espresso maker!)
+  // REAL `espresso_machine.glb` (matte-black & chrome home espresso maker)
   const espressoAnchor = new THREE.Group();
   espressoAnchor.name = 'anchor_espressoMachine';
   espressoAnchor.position.set(-4.36, gfY + 0.952, -6.86);
   gf.add(espressoAnchor);
 
-  // Upgraded architectural range hood (baffle grease filters + warm task LEDs + duct to ceiling)
-  addBox(gf, 0.96, 0.12, 0.52, mats.bronzeFrame, -5.28, gfY + 2.26, -6.92);
-  addBox(gf, 0.84, 0.02, 0.4, mats.chrome, -5.28, gfY + 2.2, -6.92, { cast: false, receive: false });
-  [-5.56, -5.0].forEach((lx) => {
-    addBox(gf, 0.14, 0.012, 0.06, mats.soffitGlow, lx, gfY + 2.195, -6.8, { cast: false, receive: false });
+  // Flush range hood + duct (recessed cleanly against north wall so cabinet never overlaps)
+  addBox(gf, 0.92, 0.09, 0.48, mats.bronzeFrame, -5.28, gfY + 2.24, -6.95);
+  addBox(gf, 0.82, 0.018, 0.38, mats.chrome, -5.28, gfY + 2.19, -6.95, { cast: false, receive: false });
+  [-5.55, -5.01].forEach((lx) => {
+    addBox(gf, 0.14, 0.012, 0.06, mats.soffitGlow, lx, gfY + 2.18, -6.84, { cast: false, receive: false });
   });
-  addBox(gf, 0.32, 0.88, 0.28, mats.bronzeFrame, -5.28, gfY + 2.74, -7.02);
+  addBox(gf, 0.28, 0.94, 0.24, mats.bronzeFrame, -5.28, gfY + 2.75, -7.06);
 
-  // Overhead scanned-walnut wall cabinet flanking hood + warm under-cabinet LED strip
-  addRounded(gf, 0.82, 0.86, 0.34, 0.008, realWalnutDarkMat, -4.34, gfY + 2.48, -7.01);
-  addBox(gf, 0.78, 0.016, 0.022, mats.soffitGlow, -4.34, gfY + 2.044, -6.92, { cast: false, receive: false });
+  // Fluted walnut upper cabinet set cleanly to the right of the hood (zero overlap)
+  addRounded(gf, 0.68, 0.78, 0.28, 0.008, realWalnutDarkMat, -4.44, gfY + 2.52, -7.04);
+  addBox(gf, 0.64, 0.014, 0.02, mats.soffitGlow, -4.44, gfY + 2.125, -6.96, { cast: false, receive: false });
 
   // REAL potted plant GLBs replacing flat paper `addIndoorPlant()` leaf cards (§9 #3!)
   const gfMonsteraAnchor = new THREE.Group();

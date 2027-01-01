@@ -140,10 +140,15 @@ export function buildEnvironment(mats, textures, lighting) {
   mats.grass.needsUpdate = true;
 
   // Muted architectural wood-slat & stone-paver tone variants (Normiepedia §7 randomness — never identical grids!)
+  // Register on parent material's derivedMats so scanned PBR overrides propagate to every variant too.
+  mats.woodSlat.userData.derivedMats = mats.woodSlat.userData.derivedMats || [];
+  mats.paver.userData.derivedMats = mats.paver.userData.derivedMats || [];
   const slatTones = [0xb98657, 0xc39162, 0xaa794d, 0x9e6f46].map((hex) => {
     const m = mats.woodSlat.clone();
     m.color.setHex(hex);
     m.roughness = 0.58 + rng() * 0.1;
+    m.userData = { worldTileSize: mats.woodSlat.userData.worldTileSize };
+    mats.woodSlat.userData.derivedMats.push(m);
     ownedMats.push(m);
     return m;
   });
@@ -151,6 +156,8 @@ export function buildEnvironment(mats, textures, lighting) {
     const m = mats.paver.clone();
     m.color.setHex(hex);
     m.roughness = 0.84 + rng() * 0.08;
+    m.userData = { worldTileSize: mats.paver.userData.worldTileSize };
+    mats.paver.userData.derivedMats.push(m);
     ownedMats.push(m);
     return m;
   });

@@ -875,7 +875,7 @@ export function buildBathroom(mats) {
   // =========================================================================
   const toiletAnchor = new THREE.Group();
   toiletAnchor.name = 'anchor_bathToilet';
-  toiletAnchor.position.set(-8.44, floorTop, -6.3);
+  toiletAnchor.position.set(-8.44, floorTop, -6.28);
   addRounded(toiletAnchor, 0.42, 0.42, 0.62, 0.08, porcelainMat, 0, 0.21, 0);
   addBox(toiletAnchor, 0.4, 0.36, 0.18, porcelainMat, 0, 0.56, -0.22);
   bath.add(toiletAnchor);
@@ -889,52 +889,52 @@ export function buildBathroom(mats) {
   });
   addBox(bath, 0.028, 0.024, 0.94, mats.bronzeFrame, -7.88, ufY + 2.0, -6.18, { cast: false, receive: false });
 
-  // Entity 24: Brushed-brass bidet hand spray / jet spray (shattaf) with wall rosette, valve & braided hose
+  // Entity 24: Brushed-brass bidet hand spray / jet spray (shattaf) on West wall (-8.88) clear of toilet
   const spray = new THREE.Group();
   spray.name = 'ToiletHandSpray';
   const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.014, 16), mats.brass);
-  flange.rotation.x = Math.PI * 0.5;
-  flange.position.set(-8.08, ufY + 0.42, -6.642);
+  flange.rotation.z = Math.PI * 0.5;
+  flange.position.set(-8.886, ufY + 0.42, -6.28);
   const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.06, 12), mats.brass);
-  valve.rotation.x = Math.PI * 0.5;
-  valve.position.set(-8.08, ufY + 0.42, -6.612);
-  const valveLever = addRounded(spray, 0.048, 0.012, 0.012, 0.003, mats.brass, -8.062, ufY + 0.445, -6.588, {
+  valve.rotation.z = Math.PI * 0.5;
+  valve.position.set(-8.856, ufY + 0.42, -6.28);
+  const valveLever = addRounded(spray, 0.012, 0.012, 0.048, 0.003, mats.brass, -8.832, ufY + 0.445, -6.262, {
     cast: false,
     receive: false,
   });
-  const holster = addRounded(spray, 0.04, 0.044, 0.056, 0.008, mats.brass, -8.08, ufY + 0.66, -6.622, {
+  const holster = addRounded(spray, 0.056, 0.044, 0.04, 0.008, mats.brass, -8.868, ufY + 0.66, -6.28, {
     cast: false,
     receive: false,
   });
   const gunHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.125, 14), mats.brass);
-  gunHandle.position.set(-8.08, ufY + 0.66, -6.585);
-  gunHandle.rotation.x = 0.22;
+  gunHandle.position.set(-8.828, ufY + 0.66, -6.28);
+  gunHandle.rotation.z = -0.22;
   const gunHead = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.013, 0.054, 14), mats.brass);
-  gunHead.position.set(-8.08, ufY + 0.72, -6.565);
-  gunHead.rotation.x = Math.PI * 0.44;
+  gunHead.position.set(-8.808, ufY + 0.72, -6.28);
+  gunHead.rotation.z = -Math.PI * 0.44;
   const gunFace = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.008, 14), siliconeMat);
-  gunFace.position.set(-8.08, ufY + 0.715, -6.537);
-  gunFace.rotation.x = Math.PI * 0.44;
-  const gunTrigger = addBox(spray, 0.012, 0.052, 0.012, mats.bronzeFrame, -8.08, ufY + 0.68, -6.598, {
+  gunFace.position.set(-8.78, ufY + 0.715, -6.28);
+  gunFace.rotation.z = -Math.PI * 0.44;
+  const gunTrigger = addBox(spray, 0.012, 0.052, 0.012, mats.bronzeFrame, -8.842, ufY + 0.68, -6.28, {
     cast: false,
     receive: false,
   });
-  gunTrigger.rotation.x = -0.25;
+  gunTrigger.rotation.z = 0.25;
   const hoseCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-8.08, ufY + 0.41, -6.598),
-    new THREE.Vector3(-8.095, ufY + 0.24, -6.548),
-    new THREE.Vector3(-8.068, ufY + 0.19, -6.53),
-    new THREE.Vector3(-8.08, ufY + 0.36, -6.56),
-    new THREE.Vector3(-8.08, ufY + 0.6, -6.598),
+    new THREE.Vector3(-8.842, ufY + 0.41, -6.28),
+    new THREE.Vector3(-8.795, ufY + 0.24, -6.265),
+    new THREE.Vector3(-8.778, ufY + 0.19, -6.28),
+    new THREE.Vector3(-8.805, ufY + 0.36, -6.295),
+    new THREE.Vector3(-8.842, ufY + 0.6, -6.28),
   ]);
   const hoseMesh = new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 24, 0.0075, 8, false), mats.bronzeFrame);
   spray.add(flange, valve, valveLever, holster, gunHandle, gunHead, gunFace, gunTrigger, hoseMesh);
   bath.add(spray);
 
-  // Entity 25–27: Toilet brush, Trash bin & TP holder with brass wall rosette & end-stop
+  // Entity 25–27: Toilet brush, Trash bin & TP holder seated flush on floor/wall
   const toiletBrushAnchor = new THREE.Group();
   toiletBrushAnchor.name = 'anchor_toiletBrush';
-  toiletBrushAnchor.position.set(-8.78, ufY + 0.14, -6.57);
+  toiletBrushAnchor.position.set(-8.72, floorTop, -5.88);
   toiletBrushAnchor.rotation.y = 0.32;
   bath.add(toiletBrushAnchor);
 

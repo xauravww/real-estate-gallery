@@ -76,21 +76,25 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   );
   scene.add(hemiLight);
 
-  // Primary shadow-casting DirectionalLight with tightly fitted frustum
+  // Primary shadow-casting DirectionalLight with crisp static 2K shadow map (autoUpdate=false -> zero per-frame cost!)
+  const isTouch =
+    typeof window !== 'undefined' &&
+    (navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)')?.matches);
+  const shadowRes = isTouch ? 1536 : 2048;
   const sunLight = new THREE.DirectionalLight(initialPreset.sunColor, initialPreset.sunIntensity);
   sunLight.position.set(...initialPreset.sunPos);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
-  sunLight.shadow.radius = 2.1;
-  sunLight.shadow.bias = -0.00018;
-  sunLight.shadow.normalBias = 0.014;
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
+  sunLight.shadow.radius = 1.65;
+  sunLight.shadow.bias = -0.00016;
+  sunLight.shadow.normalBias = 0.016;
   const sc = sunLight.shadow.camera;
   sc.near = 2;
-  sc.far = 96;
-  sc.left = -20;
-  sc.right = 20;
-  sc.top = 18;
-  sc.bottom = -18;
+  sc.far = 92;
+  sc.left = -18;
+  sc.right = 18;
+  sc.top = 16;
+  sc.bottom = -16;
   scene.add(sunLight);
   scene.add(sunLight.target);
   sunLight.target.position.set(0, 1.8, 0);

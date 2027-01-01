@@ -1,9 +1,35 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// Projects distortion-free triplanar world-space box UVs directly onto geometry vertices
+// so a 20m slab and a 1.5m column share the exact same crisp texel density (zero stretching!).
+function projectWorldBoxUVs(geometry, tileSize) {
+  const pos = geometry.attributes.position;
+  const nor = geometry.attributes.normal;
+  const uv = geometry.attributes.uv;
+  if (!pos || !nor || !uv || !tileSize || tileSize <= 0) return;
+  const inv = 1 / tileSize;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ax = Math.abs(nor.getX(i));
+    const ay = Math.abs(nor.getY(i));
+    const az = Math.abs(nor.getZ(i));
+    if (ay >= ax && ay >= az) {
+      uv.setXY(i, x * inv, z * inv);
+    } else if (ax >= az) {
+      uv.setXY(i, z * inv, y * inv);
+    } else {
+      uv.setXY(i, x * inv, y * inv);
+    }
+  }
+  uv.needsUpdate = true;
+}
+
 // Merges static architectural meshes (walls, slats, fence louvers, baseboards, mullions, trims, pavers)
 // that share the exact same material & shadow flags into one batched BufferGeometry per group.
-// Cuts ~900–1,200 static WebGL draw calls down to ~40–60 with 100% identical visuals.
+// Cuts ~900–1,200 static WebGL draw calls down to ~40–60 with crisp world-space UVs.
 export function batchStaticMeshes(root, { excludeObjects = [] } = {}) {
   root.updateMatrixWorld(true);
   const excluded = new Set(excludeObjects.filter(Boolean));
@@ -65,11 +91,46 @@ export function batchStaticMeshes(root, { excludeObjects = [] } = {}) {
 
   const mergedMeshes = [];
   const tempMatrix = new THREE.Matrix4();
+  const singleWorldMat = new THREE.Matrix4();
+  const singleNormalMat = new THREE.Matrix3();
+  const tmpPos = new THREE.Vector3();
+  const tmpNor = new THREE.Vector3();
   let removedCount = 0;
 
   buckets.forEach((bucket) => {
-    // Only merge when there are 2+ meshes sharing the bucket
-    if (bucket.meshes.length < 2) return;
+    const worldTileSize = bucket.material?.userData?.worldTileSize;
+
+    // For singleton meshes with worldTileSize, still project world-space UVs in-place
+    if (bucket.meshes.length < 2) {
+      if (worldTileSize && bucket.hasUv && bucket.hasNormal) {
+        const m = bucket.meshes[0];
+        const g = m.geometry;
+        const pos = g.attributes.position;
+        const nor = g.attributes.normal;
+        const uv = g.attributes.uv;
+        if (pos && nor && uv) {
+          singleWorldMat.multiplyMatrices(rootInverse, m.matrixWorld);
+          singleNormalMat.getNormalMatrix(singleWorldMat);
+          const inv = 1 / worldTileSize;
+          for (let i = 0; i < pos.count; i++) {
+            tmpPos.fromBufferAttribute(pos, i).applyMatrix4(singleWorldMat);
+            tmpNor.fromBufferAttribute(nor, i).applyMatrix3(singleNormalMat).normalize();
+            const ax = Math.abs(tmpNor.x);
+            const ay = Math.abs(tmpNor.y);
+            const az = Math.abs(tmpNor.z);
+            if (ay >= ax && ay >= az) {
+              uv.setXY(i, tmpPos.x * inv, tmpPos.z * inv);
+            } else if (ax >= az) {
+              uv.setXY(i, tmpPos.z * inv, tmpPos.y * inv);
+            } else {
+              uv.setXY(i, tmpPos.x * inv, tmpPos.y * inv);
+            }
+          }
+          uv.needsUpdate = true;
+        }
+      }
+      return;
+    }
 
     const geos = [];
     for (let i = 0; i < bucket.meshes.length; i++) {
@@ -88,6 +149,9 @@ export function batchStaticMeshes(root, { excludeObjects = [] } = {}) {
       // Transform into root local space
       tempMatrix.multiplyMatrices(rootInverse, m.matrixWorld);
       g.applyMatrix4(tempMatrix);
+      if (worldTileSize && bucket.hasUv && bucket.hasNormal) {
+        projectWorldBoxUVs(g, worldTileSize);
+      }
       geos.push(g);
     }
 

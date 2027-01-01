@@ -338,7 +338,7 @@ export function buildPowderRoom(mats) {
   [-0.015, 0.015].forEach((rx) => addBox(sw, 0.022, 0.042, 0.01, switchIvoryMat, rx, 0, 0.009, { cast: false, receive: false }));
   pr.add(sw);
 
-  // ---- Real GLB Sanitaryware & Accessories (0 KB extra download — reuses en-suite bathroom GLBs!) ----
+  // ---- Real GLB Sanitaryware & Accessories (reuses en-suite bathroom GLBs; toilet only, no tub) ----
   const toiletAnchor = new THREE.Group();
   toiletAnchor.name = 'anchor_powderToilet';
   toiletAnchor.position.set(-3.72, floorTop, -9.16);
