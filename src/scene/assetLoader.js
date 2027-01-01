@@ -120,15 +120,23 @@ export function createAssetLoader(renderer) {
     });
   }
 
-  async function loadAndAttachModels(manifest, anchors) {
+  async function loadAndAttachModels(manifest, anchors, { onBatchLoaded, keysFilter = null, batchSize = 3, delayMs = 24, skipClear = false } = {}) {
     const results = { loaded: [], failed: [] };
-    const entries = Object.entries(manifest).filter(([, cfg]) => cfg.enabled && cfg.url);
+    const filterSet = keysFilter ? new Set(keysFilter) : null;
+    const entries = Object.entries(manifest).filter(([k, cfg]) => cfg.enabled && cfg.url && (!filterSet || filterSet.has(k)));
     if (!entries.length) return results;
 
-    clearDynamicBoxes();
+    if (!skipClear) clearDynamicBoxes();
 
-    // Yield cleanly to browser UI/paint between batches (setTimeout never stalls in background tabs)
-    const yieldFrame = () => new Promise((resolve) => setTimeout(resolve, 16));
+    // Yield cleanly to browser UI/paint between batches (never freezes tab or stalls in background tabs)
+    const yieldFrame = () =>
+      new Promise((resolve) => {
+        if (delayMs >= 40 && typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(() => setTimeout(resolve, 16), { timeout: 350 });
+        } else {
+          setTimeout(resolve, delayMs);
+        }
+      });
 
     const loadOne = async ([key, cfg]) => {
       const anchorTarget = anchors[cfg.anchor];
@@ -214,11 +222,10 @@ export function createAssetLoader(renderer) {
       }
     };
 
-    // Stream models in small batches (4 at a time) with frame yields so the main thread never freezes
-    const BATCH_SIZE = 4;
-    for (let i = 0; i < entries.length; i += BATCH_SIZE) {
-      await Promise.all(entries.slice(i, i + BATCH_SIZE).map(loadOne));
-      if (i + BATCH_SIZE < entries.length) await yieldFrame();
+    for (let i = 0; i < entries.length; i += batchSize) {
+      await Promise.all(entries.slice(i, i + batchSize).map(loadOne));
+      onBatchLoaded?.();
+      if (i + batchSize < entries.length) await yieldFrame();
     }
 
     return results;

@@ -23,7 +23,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   envScene.add(envSky);
 
   const groundBounce = new THREE.Mesh(
-    new THREE.CircleGeometry(195, 24),
+    new THREE.CircleGeometry(195, 8),
     new THREE.MeshBasicMaterial({ color: 0x625848 })
   );
   groundBounce.rotation.x = -Math.PI * 0.5;
@@ -31,7 +31,6 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   envScene.add(groundBounce);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
   let currentEnvRT = null;
 
   function applySkyUniforms(targetUniforms, preset, sunDirVec, showDisc) {
@@ -47,14 +46,18 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   }
 
   function bakeEnvironment(preset, sunDirVec) {
+    // Disable volumetric cloud raymarching inside the blurred reflection cubemap (10x faster startup bake;
+    // the visible sky dome in the main scene still keeps full volumetric clouds!)
     applySkyUniforms(envSky.material.uniforms, preset, sunDirVec, 0);
+    envSky.material.uniforms.cloudCoverage.value = 0;
+    envSky.material.uniforms.cloudDensity.value = 0;
     // Tint lower hemisphere bounce subtly per time of day
     if (preset.id === 'evening') groundBounce.material.color.setHex(0x181c26);
     else if (preset.id === 'golden') groundBounce.material.color.setHex(0x6e5942);
     else groundBounce.material.color.setHex(0x6c7560);
 
     const prevRT = currentEnvRT;
-    currentEnvRT = pmrem.fromScene(envScene, 0.03);
+    currentEnvRT = pmrem.fromScene(envScene, 0.04);
     scene.environment = currentEnvRT.texture;
     scene.environmentIntensity = preset.envIntensity;
     if (prevRT) prevRT.dispose();
@@ -121,7 +124,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
 
   renderer.toneMappingExposure = initialPreset.exposure;
   applySkyUniforms(skyUniforms, initialPreset, currentSunDir, initialPreset.showSunDisc);
-  bakeEnvironment(initialPreset, currentSunDir);
+  // Seed scene.environment asynchronously on first post-paint frame via ensureEnvBaked()
 
   function applyPreset(preset, instant = false) {
     target = preset;
@@ -213,8 +216,19 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     poolGlowLight.intensity = THREE.MathUtils.lerp(poolGlowLight.intensity, target.poolLightIntensity * 1.5, t);
   }
 
-  return {
-    applyPreset,
+    // Defer initial cubemap bake slightly so React paints the loader frame first
+    let envBakePending = true;
+    const origApplyPreset = applyPreset;
+    return {
+    applyPreset(preset, instant = false) {
+      envBakePending = false;
+      origApplyPreset(preset, instant);
+    },
+    ensureEnvBaked() {
+      if (!envBakePending) return;
+      envBakePending = false;
+      bakeEnvironment(target, currentSunDir);
+    },
     update,
     getSunDirection: () => currentSunDir,
     getSunColor: () => sunLight.color,

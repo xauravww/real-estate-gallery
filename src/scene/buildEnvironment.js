@@ -383,8 +383,8 @@ export function buildEnvironment(mats, textures, lighting) {
 
   const waterGeo = new THREE.PlaneGeometry(poolW - 0.04, poolD - 0.04);
   const water = new Water(waterGeo, {
-    textureWidth: 512,
-    textureHeight: 512,
+    textureWidth: 256,
+    textureHeight: 256,
     waterNormals: textures.waterNormals,
     sunDirection: lighting.getSunDirection().clone(),
     sunColor: lighting.getSunColor().getHex(),

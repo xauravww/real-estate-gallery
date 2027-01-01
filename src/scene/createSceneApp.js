@@ -28,6 +28,9 @@ export function createSceneApp(
   );
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Static directional shadows only re-bake when lighting changes or a GLB batch attaches!
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
   const scene = new THREE.Scene();
@@ -66,14 +69,81 @@ export function createSceneApp(
   scene.add(environment.group);
   scene.add(villa.group);
 
-  // Clean r188 GLTFLoader + Draco + KTX2 + Meshopt + scanned PBR override pipeline
+  // True 2-tier lazy loading:
+  // - Tier 1 (EAGER): hero exterior/balcony/terrace models visible right on landing
+  // - Tier 2 (LAZY): interior micro-props streamed lazily during idle (or immediately when entering a room)
   const anchors = { ...environment.anchors, ...villa.anchors };
   const assetLoader = createAssetLoader(renderer);
   assetLoader.applyPBROverrides(PBR_TEXTURE_OVERRIDES, materials);
-  const assetPromise = assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors).then((res) => {
-    if (window.__auraVilla) window.__auraVilla.assets = res;
-    return res;
-  });
+  const EAGER_KEYS = [
+    'suv',
+    'patioSofaSet',
+    'readingChair',
+    'sideTable',
+    'floorLamp',
+    'roofSofaBench',
+    'sunLoungers',
+    'patioUmbrella',
+    'barStools',
+    'bbqGrill',
+    'firePitBowl',
+    'rooftopLanterns',
+    'terracePlant',
+    'rooftopPlants',
+    'masterBed',
+    'livingSofa',
+  ];
+  const eagerSet = new Set(EAGER_KEYS);
+  const LAZY_KEYS = Object.keys(MODEL_MANIFEST).filter((k) => !eagerSet.has(k) && MODEL_MANIFEST[k].enabled);
+  const markShadowDirty = () => {
+    renderer.shadowMap.needsUpdate = true;
+  };
+
+  let lazyStarted = false;
+  let lazyPromise = null;
+  let allResults = { loaded: [], failed: [] };
+
+  const startLazyInteriorLoad = () => {
+    if (lazyStarted) return lazyPromise;
+    lazyStarted = true;
+    lazyPromise = assetLoader
+      .loadAndAttachModels(MODEL_MANIFEST, anchors, {
+        keysFilter: LAZY_KEYS,
+        batchSize: 2,
+        delayMs: 80,
+        skipClear: true,
+        onBatchLoaded: markShadowDirty,
+      })
+      .then((res) => {
+        allResults = {
+          loaded: [...allResults.loaded, ...res.loaded],
+          failed: [...allResults.failed, ...res.failed],
+        };
+        if (window.__auraVilla) window.__auraVilla.assets = allResults;
+        markShadowDirty();
+        return allResults;
+      });
+    return lazyPromise;
+  };
+
+  // Start Tier 1 AFTER the initial paint frame so SceneLoader renders immediately
+  const assetPromise = new Promise((resolve) => setTimeout(resolve, 40))
+    .then(() =>
+      assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors, {
+        keysFilter: EAGER_KEYS,
+        batchSize: 3,
+        delayMs: 24,
+        onBatchLoaded: markShadowDirty,
+      })
+    )
+    .then((res) => {
+      allResults = res;
+      if (window.__auraVilla) window.__auraVilla.assets = allResults;
+      markShadowDirty();
+      // Gently stream interior micro-props in idle background after hero scene is live
+      setTimeout(startLazyInteriorLoad, 450);
+      return res;
+    });
 
   function zoneFromViewpoint(view) {
     if (!view) return 'exterior';
@@ -89,6 +159,7 @@ export function createSceneApp(
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
     savedOrbitView = vp;
+    if (vp.zone === 'interior') startLazyInteriorLoad();
     if (walkMode) {
       walkController.enable(zoneFromViewpoint(vp), { restoreSaved: false });
     } else {
@@ -99,6 +170,7 @@ export function createSceneApp(
   function setWalkMode(active, startZone, { restoreSaved = false } = {}) {
     walkMode = Boolean(active);
     if (walkMode) {
+      startLazyInteriorLoad();
       cameraRig.controls.enabled = false;
       if (walkController.isEnabled?.()) {
         // Already enabled (e.g. after setViewpoint synced zone): keep that position
@@ -142,6 +214,9 @@ export function createSceneApp(
     const preset = LIGHTING_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     lighting.applyPreset(preset, false);
+    // Re-bake directional sun shadow once per preset transition burst
+    setTimeout(markShadowDirty, 450);
+    markShadowDirty();
   }
 
   function handleResize() {
@@ -158,28 +233,43 @@ export function createSceneApp(
   const timer = new THREE.Timer();
   timer.connect(document);
   let reportedFirstFrame = false;
+  let disposed = false;
 
-  renderer.setAnimationLoop(() => {
-    timer.update();
-    const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
-    const elapsed = timer.getElapsed();
+  // Bake lightweight cloud-free PMREM *before* the very first render so Three.js
+  // never compiles every PBR shader twice (once without USE_ENVMAP, once with it).
+  lighting.ensureEnvBaked?.();
 
-    assetLoader.update(dt);
-    lighting.update(dt);
-    environment.update(elapsed);
+  // Start rendering after parallel shader pre-compile when supported by the GPU driver.
+  const startLoop = () => {
+    if (disposed) return;
+    renderer.setAnimationLoop(() => {
+      timer.update();
+      const dt = Math.min(Math.max(timer.getDelta(), 0), 0.1);
+      const elapsed = timer.getElapsed();
 
-    if (walkMode) {
-      walkController.update(dt);
-    } else {
-      cameraRig.update(dt);
-    }
-    renderer.render(scene, camera);
+      assetLoader.update(dt);
+      lighting.update(dt);
+      environment.update(elapsed);
 
-    if (!reportedFirstFrame) {
-      reportedFirstFrame = true;
-      onFirstFrame?.();
-    }
-  });
+      if (walkMode) {
+        walkController.update(dt);
+      } else {
+        cameraRig.update(dt);
+      }
+      renderer.render(scene, camera);
+
+      if (!reportedFirstFrame) {
+        reportedFirstFrame = true;
+        onFirstFrame?.();
+      }
+    });
+  };
+
+  if (typeof renderer.compileAsync === 'function') {
+    renderer.compileAsync(scene, camera).then(startLoop, startLoop);
+  } else {
+    startLoop();
+  }
 
   window.__auraVilla = {
     renderer,
@@ -205,6 +295,7 @@ export function createSceneApp(
     setTouchSprint: (s) => walkController.setTouchSprint(s),
     triggerJump: () => walkController.triggerJump(),
     dispose() {
+      disposed = true;
       renderer.setAnimationLoop(null);
       timer.dispose();
       window.removeEventListener('resize', handleResize);

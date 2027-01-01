@@ -21,42 +21,52 @@ export function VillaCanvas({
     if (!canvas) return undefined;
     let cancelled = false;
     let revealTimer = null;
+    let mountTimer = null;
+    let createdApp = null;
 
-    try {
-      onLoadPhase?.('loading');
-      const app = createSceneApp(canvas, {
-        initialView: activeView,
-        initialPreset: activePreset,
-        onPortalChange,
-        onExitWalk,
-        onFirstFrame: () => {
-          if (cancelled) return;
-          onLoadPhase?.('hydrating');
-          const finish = () => {
-            if (!cancelled) onLoadPhase?.('ready');
-          };
-          // Give local/cached .glb models a short moment to attach before revealing,
-          // but never trap users on a slow connection.
-          revealTimer = window.setTimeout(finish, 1500);
-          Promise.resolve(app.assetPromise).finally(() => {
-            if (revealTimer) window.clearTimeout(revealTimer);
-            window.requestAnimationFrame(finish);
-          });
-        },
-      });
-      appRef.current = app;
-      return () => {
-        cancelled = true;
-        if (revealTimer) window.clearTimeout(revealTimer);
-        appRef.current = null;
-        app.dispose();
-      };
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to initialize 3D view.');
-      setErrorStack(err instanceof Error && err.stack ? err.stack : '');
-      onLoadPhase?.('ready');
-      return undefined;
-    }
+    onLoadPhase?.('loading');
+    // Yield one frame so React paints the branded SceneLoader immediately on hard reload
+    mountTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      try {
+        const app = createSceneApp(canvas, {
+          initialView: activeView,
+          initialPreset: activePreset,
+          onPortalChange,
+          onExitWalk,
+          onFirstFrame: () => {
+            if (cancelled) return;
+            onLoadPhase?.('hydrating');
+            const finish = () => {
+              if (!cancelled) onLoadPhase?.('ready');
+            };
+            // Reveal quickly once hero geometry is live; Tier 2 interior micro-props stream silently
+            revealTimer = window.setTimeout(finish, 900);
+            Promise.resolve(app.assetPromise).finally(() => {
+              if (revealTimer) window.clearTimeout(revealTimer);
+              window.requestAnimationFrame(finish);
+            });
+          },
+        });
+        createdApp = app;
+        appRef.current = app;
+        if (walkMode) {
+          app.setWalkMode(true, walkZone, { restoreSaved: true });
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to initialize 3D view.');
+        setErrorStack(err instanceof Error && err.stack ? err.stack : '');
+        onLoadPhase?.('ready');
+      }
+    }, 20);
+
+    return () => {
+      cancelled = true;
+      if (mountTimer) window.clearTimeout(mountTimer);
+      if (revealTimer) window.clearTimeout(revealTimer);
+      appRef.current = null;
+      createdApp?.dispose();
+    };
   // Mount scene once; view, lighting & walk mode sync via effects below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
