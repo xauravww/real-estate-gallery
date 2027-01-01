@@ -100,6 +100,7 @@ export function createSceneApp(
     'rooftopPlants',
     'masterBed',
     'livingSofa',
+    'coffeeTable',
   ];
   const eagerSet = new Set(EAGER_KEYS);
   const LAZY_KEYS = Object.keys(MODEL_MANIFEST).filter((k) => !eagerSet.has(k) && MODEL_MANIFEST[k].enabled);

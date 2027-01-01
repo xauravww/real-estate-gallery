@@ -350,72 +350,212 @@ export function buildInterior(mats) {
   ];
 
   // =========================================================================
-  // 1. GROUND FLOOR — LIVING LOUNGE, DINING AREA & OPEN KITCHEN ISLAND
-  // Bounds: X [-5.94, 5.14], Z [-7.27, -1.25], Floor y = 0.28, Ceiling y = 3.44
+  // 1. GROUND FLOOR — LIVING LOUNGE, DINING AREA & OPEN KITCHEN (Photoreal Pass)
+  // Bounds: X [-5.94, 5.14], Z [-7.20, -1.25], Floor y = 0.28, Ceiling y = 3.40
   // =========================================================================
   const gfY = 0.28;
+  const gfFloorTop = gfY + 0.02; // 0.30
   const gfH = 3.3;
   const gfMid = gfY + gfH * 0.5;
   const gf = new THREE.Group();
   gf.name = 'GroundFloorInterior';
 
-  // Warm oak interior flooring (strictly elevated 0.01 above concrete plinth -> zero Z-fighting)
+  // Warm scanned oak interior flooring + soft perimeter & furniture contact AO overlay
   const gfFloor = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.02, 6.02), oakFloorMat);
   gfFloor.position.set(-0.4, gfY + 0.01, -4.26);
   gfFloor.receiveShadow = true;
   gf.add(gfFloor);
 
-  // Interior north back wall: clean warm plaster behind kitchen & lintel (no stretched mini-art above door);
-  // mural art panel only spans the main living/dining zone east of the bathroom doorway (x = -2.75..5.05).
-  const addWallMatPanel = (w, h, x, y, mat) => {
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    panel.position.set(x, y, -7.2);
-    gf.add(panel);
+  const gfAoC = document.createElement('canvas');
+  gfAoC.width = 512;
+  gfAoC.height = 288;
+  const gfAoCtx = gfAoC.getContext('2d');
+  gfAoCtx.clearRect(0, 0, 512, 288);
+  const gfEdge = (x0, y0, x1, y1, a) => {
+    const g = gfAoCtx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `rgba(18,14,10,${a})`);
+    g.addColorStop(1, 'rgba(18,14,10,0)');
+    gfAoCtx.fillStyle = g;
+    gfAoCtx.fillRect(0, 0, 512, 288);
   };
-  addWallMatPanel(2.4, gfH - 0.22, -4.85, gfMid, mats.interiorWall);
-  addWallMatPanel(7.8, gfH - 0.22, 1.15, gfMid, mats.interiorLiving);
-  addWallMatPanel(0.9, 1.0, -3.2, 2.98, mats.interiorWall);
+  gfEdge(0, 0, 0, 32, 0.32); // north wall
+  gfEdge(0, 0, 32, 0, 0.32); // west wall
+  const gfSpot = (wx, wz, rx, rz, a) => {
+    const cx = ((wx + 5.95) / 11.1) * 512;
+    const cy = ((wz + 7.27) / 6.02) * 288;
+    const prx = (rx / 11.1) * 512;
+    const pry = (rz / 6.02) * 288;
+    gfAoCtx.save();
+    gfAoCtx.translate(cx, cy);
+    gfAoCtx.scale(1, pry / prx);
+    const g = gfAoCtx.createRadialGradient(0, 0, prx * 0.22, 0, 0, prx);
+    g.addColorStop(0, `rgba(16,12,9,${a})`);
+    g.addColorStop(0.65, `rgba(16,12,9,${a * 0.45})`);
+    g.addColorStop(1, 'rgba(16,12,9,0)');
+    gfAoCtx.fillStyle = g;
+    gfAoCtx.beginPath();
+    gfAoCtx.arc(0, 0, prx, 0, Math.PI * 2);
+    gfAoCtx.fill();
+    gfAoCtx.restore();
+  };
+  gfSpot(-0.15, -4.65, 1.85, 0.95, 0.42); // sofa
+  gfSpot(0.15, -3.28, 0.85, 0.55, 0.32); // coffee table
+  gfSpot(1.75, -5.25, 0.38, 0.38, 0.3); // floor lamp
+  gfSpot(-5.66, -2.95, 0.48, 1.25, 0.38); // media console
+  gfSpot(-4.99, -5.35, 1.2, 0.62, 0.42); // kitchen peninsula
+  gfSpot(-4.94, -6.88, 1.2, 0.48, 0.4); // rear kitchen counter
+  gfSpot(-5.45, -1.75, 0.48, 0.48, 0.32); // monstera plant
+  gfSpot(0.0, -6.65, 0.48, 0.48, 0.32); // palm plant
+  const gfAoTex = new THREE.CanvasTexture(gfAoC);
+  gfAoTex.colorSpace = THREE.SRGBColorSpace;
+  oakMaps.push(gfAoTex);
+  const gfAoMat = new THREE.MeshBasicMaterial({
+    map: gfAoTex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  extraPlateMats.push(gfAoMat);
+  const gfFloorAo = new THREE.Mesh(new THREE.PlaneGeometry(11.1, 6.02), gfAoMat);
+  gfFloorAo.rotation.x = -Math.PI * 0.5;
+  gfFloorAo.position.set(-0.4, gfFloorTop + 0.003, -4.26);
+  gf.add(gfFloorAo);
 
-  // ---- Living Lounge (center-left, facing front glass & west TV media wall) ----
-  addRounded(gf, 4.3, 0.035, 3.1, 0.015, mats.fabricTaupe, -0.1, gfY + 0.035, -4.05, { cast: false, receive: true });
+  // Scanned limewash plaster North wall (1-2.4mm wave, continuous around powder doorway, ZERO emissive!)
+  const addGfNorthPlaster = (w, h, xCenter, yCenter) => {
+    const geo = new THREE.PlaneGeometry(w, h, Math.max(4, Math.round(w * 2)), 8);
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      const wx = xCenter + pos.getX(i);
+      const wy = yCenter + pos.getY(i);
+      pos.setZ(i, Math.sin(wx * 1.4 + wy * 0.8) * 0.002 + Math.cos(wx * 3.1 - wy * 2.2) * 0.001);
+      uv.setXY(i, (wx + 5.95) / 3.4, (wy - gfY) / 2.6);
+    }
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, bedPlasterMat);
+    m.position.set(xCenter, yCenter, -7.2);
+    m.receiveShadow = true;
+    gf.add(m);
+  };
+  addGfNorthPlaster(2.3, gfH - 0.18, -4.8, gfMid); // behind kitchen (x = -5.95..-3.65)
+  addGfNorthPlaster(7.9, gfH - 0.18, 1.2, gfMid); // main living/dining wall (x = -2.75..5.15)
+  addGfNorthPlaster(0.92, 0.94, -3.2, gfY + 2.66); // continuous lintel over powder doorway
 
-  // Swappable anchor for `living_sofa.glb` (floor at local y=0)
+  // Shifted scanned plaster West wall (zero repeating mark!) + walnut slat TV accent panel
+  const gfWestGeo = new THREE.PlaneGeometry(6.0, gfH - 0.18, 12, 8);
+  const gfWestPos = gfWestGeo.attributes.position;
+  for (let i = 0; i < gfWestPos.count; i++) {
+    gfWestPos.setZ(i, Math.sin(gfWestPos.getX(i) * 1.6 + gfWestPos.getY(i) * 0.7) * 0.0016);
+  }
+  gfWestGeo.computeVertexNormals();
+  const gfWestWall = new THREE.Mesh(gfWestGeo, bedPlasterAltMat);
+  gfWestWall.rotation.y = Math.PI * 0.5;
+  gfWestWall.position.set(-5.93, gfMid, -4.26);
+  gfWestWall.receiveShadow = true;
+  gf.add(gfWestWall);
+
+  // Scanned micro-grain plaster ceiling + matte-bronze perimeter baseboards
+  const gfCeil = new THREE.Mesh(new THREE.PlaneGeometry(11.1, 6.0), bedCeilingMat);
+  gfCeil.rotation.x = Math.PI * 0.5;
+  gfCeil.position.set(-0.4, gfY + gfH - 0.16, -4.26);
+  gfCeil.receiveShadow = true;
+  gf.add(gfCeil);
+
+  addBox(gf, 2.3, 0.09, 0.024, mats.bronzeFrame, -4.8, gfFloorTop + 0.045, -7.188, { cast: false, receive: true });
+  addBox(gf, 7.9, 0.09, 0.024, mats.bronzeFrame, 1.2, gfFloorTop + 0.045, -7.188, { cast: false, receive: true });
+  addBox(gf, 0.024, 0.09, 5.96, mats.bronzeFrame, -5.918, gfFloorTop + 0.045, -4.26, { cast: false, receive: true });
+
+  // Framed woven-canvas minimalist gallery artwork on north wall behind sofa (replaces flat stretched mural!)
+  addBox(gf, 1.62, 1.98, 0.036, mats.bronzeFrame, -0.15, gfY + 1.88, -7.18, { cast: false, receive: true });
+  const gfArt = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.86), artMat);
+  gfArt.position.set(-0.15, gfY + 1.88, -7.158);
+  gf.add(gfArt);
+
+  // Flush brushed-brass light switches (powder doorway latch side & front glass entry)
+  extraPlateMats.push(addWallPlate(gf, mats, -2.55, gfY + 1.18, -7.188, 0, 'switch'));
+  extraPlateMats.push(addWallPlate(gf, mats, -5.916, gfY + 1.18, -1.62, Math.PI * 0.5, 'switch'));
+
+  // ---- Living Lounge (real GLB rug, sofa, Noguchi coffee table, floor lamp, vase, books & candle!) ----
+  const gfRugAnchor = new THREE.Group();
+  gfRugAnchor.name = 'anchor_gfLivingRug';
+  gfRugAnchor.position.set(-0.1, gfFloorTop + 0.002, -4.05);
+  gfRugAnchor.userData = { rotY: 0.015, scale: 1.0 };
+  addRounded(gfRugAnchor, 4.3, 0.02, 3.1, 0.01, mats.fabricTaupe, 0, 0.01, 0, { cast: false, receive: true });
+  gf.add(gfRugAnchor);
+
   const livingSofaAnchor = new THREE.Group();
   livingSofaAnchor.name = 'anchor_livingSofa';
-  livingSofaAnchor.position.set(-0.15, gfY + 0.02, -4.65);
+  livingSofaAnchor.position.set(-0.15, gfFloorTop, -4.65);
   addRounded(livingSofaAnchor, 3.25, 0.4, 1.0, 0.08, mats.fabricLinen, 0, 0.22, -0.15);
   addRounded(livingSofaAnchor, 3.25, 0.48, 0.26, 0.07, mats.fabricLinen, 0, 0.62, -0.52);
-  addRounded(livingSofaAnchor, 0.98, 0.4, 1.52, 0.08, mats.fabricLinen, -1.14, 0.22, 0.85);
-  addRounded(livingSofaAnchor, 0.46, 0.34, 0.14, 0.04, mats.fabricTeal, 0.85, 0.56, -0.32);
-  addRounded(livingSofaAnchor, 0.46, 0.34, 0.14, 0.04, mats.fabricTeal, -0.68, 0.56, -0.32);
-  addRounded(livingSofaAnchor, 0.42, 0.3, 0.14, 0.04, mats.fabricTaupe, 1.24, 0.54, -0.3);
-  // Draped throw blanket over chaise edge
-  addRounded(livingSofaAnchor, 0.55, 0.42, 0.12, 0.03, mats.fabricTeal, -1.14, 0.25, 1.62);
   gf.add(livingSofaAnchor);
 
-  // Sculpted walnut coffee table with ceramic vase & art books
-  addRounded(gf, 1.62, 0.085, 0.86, 0.025, mats.woodDark, 0.15, gfY + 0.38, -3.28);
-  addBox(gf, 0.08, 0.32, 0.6, mats.bronzeFrame, -0.45, gfY + 0.18, -3.28);
-  addBox(gf, 0.08, 0.32, 0.6, mats.bronzeFrame, 0.75, gfY + 0.18, -3.28);
-  const vase = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.095, 0.26, 12), mats.fabricLinen);
-  vase.position.set(0.35, gfY + 0.55, -3.28);
-  gf.add(vase);
-  addBox(gf, 0.34, 0.045, 0.26, bookMats[1], -0.18, gfY + 0.445, -3.24);
-  addBox(gf, 0.28, 0.038, 0.22, bookMats[2], -0.18, gfY + 0.486, -3.24);
+  // Real sculptural Noguchi glass & ash coffee table (`coffee_table.glb`, 86 KB!) + real vase & books
+  const coffeeTableAnchor = new THREE.Group();
+  coffeeTableAnchor.name = 'anchor_coffeeTable';
+  coffeeTableAnchor.position.set(0.15, gfFloorTop, -3.28);
+  addRounded(coffeeTableAnchor, 1.32, 0.04, 0.86, 0.02, realWalnutDarkMat, 0, 0.36, 0);
+  gf.add(coffeeTableAnchor);
 
-  // Brass standing arc floor lamp beside sofa
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.05, 14), mats.bronzeFrame);
-  lampBase.position.set(1.75, gfY + 0.045, -5.25);
-  const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.02, 1.68, 8), mats.brass);
-  lampStem.position.set(1.75, gfY + 0.88, -5.25);
-  const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.26, 14), mats.interiorCeilingGlow);
-  lampShade.position.set(1.75, gfY + 1.72, -5.25);
-  gf.add(lampBase, lampStem, lampShade);
+  const gfVaseAnchor = new THREE.Group();
+  gfVaseAnchor.name = 'anchor_gfCeramicVase';
+  gfVaseAnchor.position.set(0.38, gfFloorTop + 0.385, -3.28);
+  gfVaseAnchor.userData = { rotY: 0.5, scale: 1.0 };
+  gf.add(gfVaseAnchor);
 
-  // West Wall Media Console & Flat OLED TV + real GLB Inverter Split AC (`split_ac.glb`) mounted flush above TV
-  addRounded(gf, 0.44, 0.46, 2.0, 0.02, cabinetMat, -5.66, gfY + 0.25, -2.95);
-  addBox(gf, 0.05, 0.96, 1.62, mats.bronzeFrame, -5.85, gfY + 1.38, -2.95, { cast: false, receive: false });
-  addBox(gf, 0.055, 0.9, 1.56, oledScreenMat, -5.84, gfY + 1.38, -2.95, { cast: false, receive: false });
+  const gfBooksAnchor = new THREE.Group();
+  gfBooksAnchor.name = 'anchor_gfBooks';
+  gfBooksAnchor.position.set(-0.12, gfFloorTop + 0.385, -3.25);
+  gfBooksAnchor.userData = { rotY: -0.22, scale: 1.15 };
+  gf.add(gfBooksAnchor);
+
+  // Real tripod floor lamp (`floor_lamp.glb`, reuses existing GLB — 0 KB extra!)
+  const gfFloorLampAnchor = new THREE.Group();
+  gfFloorLampAnchor.name = 'anchor_gfFloorLamp';
+  gfFloorLampAnchor.position.set(1.75, gfFloorTop, -5.25);
+  gfFloorLampAnchor.userData = { rotY: -0.45, scale: 1.0 };
+  gf.add(gfFloorLampAnchor);
+
+  // West Wall Scanned-Walnut Media Console (3 misaligned doors + brass pulls + marble top) + OLED TV + soundbar + backlit halo
+  const tvCon = new THREE.Group();
+  tvCon.name = 'LivingMediaConsole';
+  tvCon.position.set(-5.67, gfFloorTop, -2.95);
+  addBox(tvCon, 0.36, 0.08, 1.9, mats.bronzeFrame, -0.02, 0.04, 0, { cast: false, receive: true });
+  addRounded(tvCon, 0.42, 0.36, 2.0, 0.008, realWalnutDarkMat, 0, 0.26, 0, { cast: true, receive: true });
+  addRounded(tvCon, 0.44, 0.032, 2.04, 0.006, marbleMat, 0, 0.456, 0, { cast: true, receive: true });
+  [-0.64, 0, 0.64].forEach((dz, i) => {
+    const dx = i === 1 ? -0.0016 : i === 0 ? 0.0018 : -0.0008;
+    const door = addRounded(tvCon, 0.022, 0.32, 0.62, 0.004, realWalnutMat, 0.214 + dx, 0.26, dz, { cast: false, receive: true });
+    door.rotation.y = (i - 1) * 0.002;
+    addRounded(tvCon, 0.016, 0.016, 0.16, 0.004, mats.brass, 0.236 + dx, 0.34, dz, { cast: false, receive: false });
+  });
+  // Slim matte-black Dolby Atmos soundbar centered on console top
+  addRounded(tvCon, 0.09, 0.056, 0.92, 0.01, mats.bronzeFrame, 0.04, 0.5, 0, { cast: false, receive: true });
+  gf.add(tvCon);
+
+  // Real scented candle on console top (`scented_candle.glb`)
+  const gfCandleAnchor = new THREE.Group();
+  gfCandleAnchor.name = 'anchor_gfScentedCandle';
+  gfCandleAnchor.position.set(-5.64, gfFloorTop + 0.472, -3.62);
+  gfCandleAnchor.userData = { rotY: 0.4, scale: 1.05 };
+  gf.add(gfCandleAnchor);
+
+  // Vertical walnut acoustic slat feature panel behind wall-mounted OLED TV
+  for (let i = 0; i < 16; i++) {
+    const sz = -3.88 + i * 0.124;
+    const dx = ((i % 3) - 1) * 0.002;
+    addBox(gf, 0.032, 2.02, 0.068, i % 2 === 0 ? realWalnutMat : realWalnutDarkMat, -5.908 + dx, gfY + 1.44, sz, { cast: false, receive: true });
+  }
+  // Wall-mounted OLED TV + warm backlit LED halo
+  addBox(gf, 0.018, 0.98, 1.66, mats.soffitGlow, -5.885, gfY + 1.38, -2.95, { cast: false, receive: false });
+  addBox(gf, 0.048, 0.96, 1.62, mats.bronzeFrame, -5.855, gfY + 1.38, -2.95, { cast: false, receive: false });
+  addBox(gf, 0.052, 0.9, 1.56, oledScreenMat, -5.845, gfY + 1.38, -2.95, { cast: false, receive: false });
+
+  // Living Room real GLB Split Inverter AC (`split_ac.glb`) mounted flush above TV
   const splitAcAnchors = [];
   const gfAcAnchor = new THREE.Group();
   gfAcAnchor.name = 'anchor_splitAC_living';
@@ -428,20 +568,64 @@ export function buildInterior(mats) {
   gf.add(gfAcAnchor);
   splitAcAnchors.push(gfAcAnchor);
 
-  // Vertical wood slat privacy screen east of the bathroom doorway (keeps a 1.3m wide corridor to the door)
+  // Scanned 3-tone walnut slat privacy screen east of powder doorway + bronze top/bottom channels
+  addBox(gf, 0.09, 0.032, 0.88, mats.bronzeFrame, -2.28, gfFloorTop + 0.016, -6.7, { cast: false, receive: true });
+  addBox(gf, 0.09, 0.032, 0.88, mats.bronzeFrame, -2.28, gfY + gfH - 0.18, -6.7, { cast: false, receive: true });
   for (let i = 0; i < 4; i++) {
-    addBox(gf, 0.06, gfH - 0.34, 0.14, mats.woodSlat, -2.28, gfMid, -7.02 + i * 0.22, { cast: false, receive: false });
+    const dx = ((i % 3) - 1) * 0.002;
+    addBox(gf, 0.06, gfH - 0.22, 0.135, i % 2 === 0 ? realWalnutMat : realWalnutDarkMat, -2.28 + dx, gfMid - 0.02, -7.02 + i * 0.215, {
+      cast: true,
+      receive: true,
+    });
   }
 
-  // ---- Compact West Kitchen Peninsula (leaves a 1.3m unobstructed corridor straight to bathroom door) ----
-  addRounded(gf, 1.9, 0.9, 0.76, 0.02, cabinetMat, -4.99, gfY + 0.47, -5.35);
-  addBox(gf, 1.96, 0.06, 0.84, marbleMat, -4.99, gfY + 0.94, -5.35);
-  addBox(gf, 0.07, 0.92, 0.84, marbleMat, -4.02, gfY + 0.48, -5.35);
-  // Recessed sink basin & brass gooseneck faucet
-  addBox(gf, 0.56, 0.02, 0.42, mats.bronzeFrame, -4.85, gfY + 0.962, -5.35, { cast: false, receive: false });
-  addBox(gf, 0.035, 0.34, 0.035, mats.brass, -4.85, gfY + 1.13, -5.54, { cast: false, receive: false });
-  addBox(gf, 0.035, 0.035, 0.18, mats.brass, -4.85, gfY + 1.3, -5.45, { cast: false, receive: false });
-  [-5.35, -4.82, -4.29].forEach((sx) => addBarStool(gf, mats, sx, gfY + 0.02, -4.72));
+  // ---- Open Kitchen Peninsula (3-tone fluted walnut, marble waterfall w/ REAL sink cutout, `kitchen_sink.glb`, 3 real `bar_stool.glb`!) ----
+  const pHoleX0 = -5.19;
+  const pHoleX1 = -4.51;
+  const pHoleZ0 = -5.56;
+  const pHoleZ1 = -5.14;
+  // Recessed dark bronze toe-kick + warm under-lip LED strip
+  addBox(gf, 1.82, 0.09, 0.64, mats.bronzeFrame, -4.99, gfFloorTop + 0.045, -5.35, { cast: false, receive: true });
+  addBox(gf, 1.76, 0.018, 0.018, mats.soffitGlow, -4.99, gfFloorTop + 0.085, -5.02, { cast: false, receive: false });
+  // Split walnut carcass cleanly beneath the hollow stainless sink bowl (zero wood clipping!)
+  addRounded(gf, pHoleX0 - -5.94, 0.81, 0.76, 0.01, realWalnutDarkMat, (-5.94 + pHoleX0) * 0.5, gfFloorTop + 0.495, -5.35);
+  addRounded(gf, -4.04 - pHoleX1, 0.81, 0.76, 0.01, realWalnutDarkMat, (pHoleX1 + -4.04) * 0.5, gfFloorTop + 0.495, -5.35);
+  addRounded(gf, pHoleX1 - pHoleX0, 0.54, 0.76, 0.01, realWalnutDarkMat, (pHoleX0 + pHoleX1) * 0.5, gfFloorTop + 0.36, -5.35);
+  addBox(gf, pHoleX1 - pHoleX0, 0.27, 0.04, realWalnutDarkMat, (pHoleX0 + pHoleX1) * 0.5, gfFloorTop + 0.765, -4.99, { cast: false, receive: true });
+  // Fluted vertical walnut slats along the south bar-facing front
+  for (let i = 0; i < 18; i++) {
+    const sx = -5.88 + i * 0.104;
+    const dz = ((i % 3) - 1) * 0.0018;
+    addBox(gf, 0.042, 0.76, 0.026, i % 2 === 0 ? realWalnutMat : realWalnutDarkMat, sx, gfFloorTop + 0.48, -4.96 + dz, {
+      cast: false,
+      receive: true,
+    });
+  }
+  // Calacatta marble waterfall slab cut cleanly around the real stainless double-bowl sink!
+  const kpTopY = gfY + 0.94;
+  const kpH = 0.056;
+  addBox(gf, pHoleX0 - -5.97, kpH, 0.84, marbleMat, (-5.97 + pHoleX0) * 0.5, kpTopY, -5.35);
+  addBox(gf, -4.01 - pHoleX1, kpH, 0.84, marbleMat, (pHoleX1 + -4.01) * 0.5, kpTopY, -5.35);
+  addBox(gf, pHoleX1 - pHoleX0, kpH, pHoleZ0 - -5.77, marbleMat, (pHoleX0 + pHoleX1) * 0.5, kpTopY, (-5.77 + pHoleZ0) * 0.5);
+  addBox(gf, pHoleX1 - pHoleX0, kpH, -4.93 - pHoleZ1, marbleMat, (pHoleX0 + pHoleX1) * 0.5, kpTopY, (pHoleZ1 + -4.93) * 0.5);
+  addBox(gf, 0.07, 0.94, 0.84, marbleMat, -4.01, gfY + 0.49, -5.35);
+
+  // REAL `kitchen_sink.glb` (82 KB stainless double-bowl sink w/ faucet facing South over bowl!)
+  const gfSinkAnchor = new THREE.Group();
+  gfSinkAnchor.name = 'anchor_gfKitchenSink';
+  gfSinkAnchor.position.set(-4.85, kpTopY + kpH * 0.5, -5.35);
+  gfSinkAnchor.userData = { rotY: -Math.PI * 0.5, scale: 0.94 };
+  gf.add(gfSinkAnchor);
+
+  // 3 REAL `bar_stool.glb` stools facing North (-Z) toward the peninsula overhang (organic slight angle!)
+  const gfBarStoolAnchors = [-5.35, -4.82, -4.29].map((sx, i) => {
+    const g = new THREE.Group();
+    g.name = `anchor_gfBarStool_${i}`;
+    g.position.set(sx, gfFloorTop, -4.7);
+    g.userData = { rotY: Math.PI * 0.5 + (i - 1) * 0.06, scale: 0.98 };
+    gf.add(g);
+    return g;
+  });
 
   // ---- Architectural L-Shaped Staircase + Landing + Glass Lift Shaft (Ground -> Master -> Rooftop) ----
   const stairGroup = new THREE.Group();
@@ -626,21 +810,65 @@ export function buildInterior(mats) {
   gf.add(liftRoof);
   gf.add(stairGroup);
 
-  // Ground floor linear ceiling cove light + kitchen counter + indoor plant
-  addBox(gf, 4.8, 0.05, 0.18, mats.interiorCeilingGlow, -0.1, gfY + gfH - 0.18, -3.55, { cast: false, receive: false });
+  // Ground floor linear ceiling lamp (`ceiling_linear_lamp.glb`)
+  const gfCeilingLampAnchor = new THREE.Group();
+  gfCeilingLampAnchor.name = 'anchor_gfCeilingLamp';
+  gfCeilingLampAnchor.position.set(-0.1, gfY + gfH - 0.17, -3.55);
+  gfCeilingLampAnchor.userData = { rotY: 0, scale: 1.0 };
+  addBox(gfCeilingLampAnchor, 2.2, 0.05, 0.14, mats.interiorCeilingGlow, 0, -0.025, 0, { cast: false, receive: false });
+  gf.add(gfCeilingLampAnchor);
 
-  // NW kitchen counter shifted cleanly west of the powder-room doorway (x = -5.92..-3.96)
-  addRounded(gf, 1.96, 0.88, 0.62, 0.02, mats.woodDark, -4.94, gfY + 0.44, -6.88);
-  addBox(gf, 2.0, 0.05, 0.66, mats.travertine, -4.94, gfY + 0.9, -6.88);
-  addBox(gf, 0.68, 0.02, 0.44, mats.bronzeFrame, -5.28, gfY + 0.935, -6.88, { cast: false, receive: false });
-  addBox(gf, 0.5, 0.02, 0.4, mats.brass, -4.42, gfY + 0.935, -6.88, { cast: false, receive: false });
-  // Range hood + vertical chimney duct anchored cleanly into ceiling (no floating hood)
-  addBox(gf, 0.95, 0.16, 0.52, mats.bronzeFrame, -5.28, gfY + 2.28, -6.9);
-  addBox(gf, 0.32, 0.92, 0.28, mats.bronzeFrame, -5.28, gfY + 2.82, -6.98);
+  // NW Rear Kitchen Wall (scanned walnut lower & upper cabinets, Calacatta marble top/backsplash,
+  // REAL `gas_cooktop.glb`, detailed range hood w/ baffles & task LEDs, REAL `espresso_machine.glb`!)
+  addRounded(gf, 1.96, 0.88, 0.62, 0.012, realWalnutDarkMat, -4.94, gfY + 0.46, -6.88);
+  [-5.6, -4.94, -4.28].forEach((dx, i) => {
+    const df = addRounded(gf, 0.62, 0.78, 0.022, 0.004, realWalnutMat, dx, gfY + 0.48, -6.56 + (i === 1 ? 0.002 : -0.001), {
+      cast: false,
+      receive: true,
+    });
+    df.rotation.y = (i - 1) * 0.002;
+    addRounded(gf, 0.18, 0.016, 0.016, 0.004, mats.brass, dx, gfY + 0.78, -6.54, { cast: false, receive: false });
+  });
+  addBox(gf, 2.0, 0.052, 0.66, marbleMat, -4.94, gfY + 0.925, -6.88);
+  addBox(gf, 2.0, 0.72, 0.022, marbleMat, -4.94, gfY + 1.31, -7.186, { cast: false, receive: true });
 
-  // Indoor plants clear of walls & furniture
-  addIndoorPlant(gf, mats, -5.45, gfY + 0.02, -1.75, 0.92);
-  addIndoorPlant(gf, mats, 0.0, gfY + 0.02, -6.65, 0.85);
+  // REAL `gas_cooktop.glb` (horrd CC0 brushed steel 4-burner w/ cast-iron grates!)
+  const gfCooktopAnchor = new THREE.Group();
+  gfCooktopAnchor.name = 'anchor_gfGasCooktop';
+  gfCooktopAnchor.position.set(-5.28, gfY + 0.952, -6.88);
+  gfCooktopAnchor.userData = { rotY: -Math.PI * 0.5, scale: 1.0 };
+  gf.add(gfCooktopAnchor);
+
+  // REAL `espresso_machine.glb` (191 KB matte-black & chrome home espresso maker!)
+  const espressoAnchor = new THREE.Group();
+  espressoAnchor.name = 'anchor_espressoMachine';
+  espressoAnchor.position.set(-4.36, gfY + 0.952, -6.86);
+  gf.add(espressoAnchor);
+
+  // Upgraded architectural range hood (baffle grease filters + warm task LEDs + duct to ceiling)
+  addBox(gf, 0.96, 0.12, 0.52, mats.bronzeFrame, -5.28, gfY + 2.26, -6.92);
+  addBox(gf, 0.84, 0.02, 0.4, mats.chrome, -5.28, gfY + 2.2, -6.92, { cast: false, receive: false });
+  [-5.56, -5.0].forEach((lx) => {
+    addBox(gf, 0.14, 0.012, 0.06, mats.soffitGlow, lx, gfY + 2.195, -6.8, { cast: false, receive: false });
+  });
+  addBox(gf, 0.32, 0.88, 0.28, mats.bronzeFrame, -5.28, gfY + 2.74, -7.02);
+
+  // Overhead scanned-walnut wall cabinet flanking hood + warm under-cabinet LED strip
+  addRounded(gf, 0.82, 0.86, 0.34, 0.008, realWalnutDarkMat, -4.34, gfY + 2.48, -7.01);
+  addBox(gf, 0.78, 0.016, 0.022, mats.soffitGlow, -4.34, gfY + 2.044, -6.92, { cast: false, receive: false });
+
+  // REAL potted plant GLBs replacing flat paper `addIndoorPlant()` leaf cards (§9 #3!)
+  const gfMonsteraAnchor = new THREE.Group();
+  gfMonsteraAnchor.name = 'anchor_gfPlantMonstera';
+  gfMonsteraAnchor.position.set(-5.45, gfFloorTop, -1.75);
+  gfMonsteraAnchor.userData = { rotY: 0.75, scale: 1.05 };
+  gf.add(gfMonsteraAnchor);
+
+  const gfPalmAnchor = new THREE.Group();
+  gfPalmAnchor.name = 'anchor_gfPottedPalm';
+  gfPalmAnchor.position.set(0.0, gfFloorTop, -6.65);
+  gfPalmAnchor.userData = { rotY: -0.4, scale: 1.08 };
+  gf.add(gfPalmAnchor);
   interior.add(gf);
 
   // =========================================================================
@@ -1414,25 +1642,31 @@ export function buildInterior(mats) {
     group: interior,
     anchors: {
       livingSofa: livingSofaAnchor,
+      coffeeTable: coffeeTableAnchor,
+      espressoMachine: espressoAnchor,
       masterBed: masterBedAnchor,
-      bedroomRug: bedroomRugAnchor,
+      bedroomRug: [bedroomRugAnchor, gfRugAnchor],
       nightstands: nightstandAnchors,
       bedsideLamps: bedsideLampAnchors,
       alarmClock: alarmClockAnchor,
-      scentedCandle: scentedCandleAnchor,
-      bedsideBooks: bedsideBooksAnchor,
-      ceilingLinearLamp: ceilingLampAnchor,
+      scentedCandle: [scentedCandleAnchor, gfCandleAnchor],
+      bedsideBooks: [bedsideBooksAnchor, gfBooksAnchor],
+      ceilingLinearLamp: [ceilingLampAnchor, gfCeilingLampAnchor],
       wardrobe: wardrobeAnchor,
       foldedClothes: foldedClothesAnchors,
       hangingShirts: hangingShirtAnchors,
       designerHandbag: designerHandbagAnchor,
-      ceramicVase: ceramicVaseAnchor,
+      ceramicVase: [ceramicVaseAnchor, gfVaseAnchor],
       wickerCrates: wickerCrateAnchors,
       splitACs: splitAcAnchors,
       readingChair: readingChairAnchor,
       sideTable: sideTableAnchor,
-      floorLamp: floorLampAnchor,
-      plantMonstera: plantMonsteraAnchor,
+      floorLamp: [floorLampAnchor, gfFloorLampAnchor],
+      plantMonstera: [plantMonsteraAnchor, gfMonsteraAnchor],
+      pottedPalm: [gfPalmAnchor],
+      barStools: gfBarStoolAnchors,
+      gasCooktop: [gfCooktopAnchor],
+      kitchenSink: [gfSinkAnchor],
       plantFiddle: plantFiddleAnchor,
       fullLengthMirror: mirrorAnchor,
     },

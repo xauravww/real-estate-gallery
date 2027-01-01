@@ -233,6 +233,8 @@ export const SOLID_BOXES = [
   { minX: -2.25, maxX: -1.95, minZ: -9.85, maxZ: -7.55, minY: 0, maxY: 3.3 },
   { minX: -4.45, maxX: -1.95, minZ: -9.85, maxZ: -9.55, minY: 0, maxY: 3.3 },
   { minX: -4.15, maxX: -2.25, minZ: -9.6, maxZ: -8.55, minY: 0, maxY: 1.25 },
+  // Solid open door leaf collider inside Rear Powder Room (prevents walking/orbiting through the door!)
+  { minX: -3.66, maxX: -3.54, minZ: -8.52, maxZ: -7.62, minY: 0.28, maxY: 2.55 },
 
   // Ground floor interior furniture blockers
   { minX: -1.8, maxX: 1.5, minZ: -5.3, maxZ: -3.85, minY: 0.28, maxY: 1.35 },
@@ -276,7 +278,8 @@ export const SOLID_BOXES = [
   { minX: 3.24, maxX: 3.64, minZ: -7.25, maxZ: -1.75, minY: 3.98, maxY: 7.3 },
   { minX: -4.2, maxX: 3.6, minZ: -2.18, maxZ: -1.72, minY: 3.98, maxY: 7.3 },
 
-  // En-suite bathroom structural dividers + spa stool (vanity, tub, toilet & plant use exact dynamic GLB colliders)
+  // En-suite bathroom structural dividers, open door leaf + spa stool (vanity, tub, toilet & plant use exact dynamic GLB colliders)
+  { minX: -5.24, maxX: -4.36, minZ: -4.25, maxZ: -4.13, minY: 3.98, maxY: 6.18 },
   { minX: -5.62, maxX: -5.48, minZ: -6.66, maxZ: -5.28, minY: 3.98, maxY: 6.15 },
   { minX: -7.94, maxX: -7.82, minZ: -6.66, maxZ: -5.7, minY: 3.98, maxY: 6.05 },
   { minX: -8.16, maxX: -7.74, minZ: -1.96, maxZ: -1.6, minY: 3.98, maxY: 4.58 },

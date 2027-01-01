@@ -4,6 +4,7 @@ import { buildInterior } from './buildInterior.js';
 import { buildBathroom } from './buildBathroom.js';
 import { buildBalcony } from './buildBalcony.js';
 import { buildRooftop } from './buildRooftop.js';
+import { buildPowderRoom } from './buildPowderRoom.js';
 import { ROOF_STAIR } from './walkCollision.js';
 
 function addBox(parent, w, h, d, mat, x, y, z, { cast = true, receive = true } = {}) {
@@ -878,30 +879,11 @@ export function buildVilla(mats) {
   const bathroom = buildBathroom(mats);
   villa.add(bathroom.group);
 
-  // ---- 10. Ground-Floor Rear Powder Room (real hollow room with interior doorway) ----
-  const gfPowderAnnex = new THREE.Group();
-  gfPowderAnnex.name = 'RearPowderRoom';
-  addBox(gfPowderAnnex, 2.4, 0.28, 2.53, mats.concrete, -3.2, 0.14, -8.535, { cast: false, receive: true });
-  addBox(gfPowderAnnex, 2.0, 0.02, 1.97, mats.travertine, -3.2, 0.29, -8.615, { cast: false, receive: true });
-  addBox(gfPowderAnnex, 0.2, 3.0, 2.17, mats.stuccoWarm, -4.3, 1.78, -8.715);
-  addBox(gfPowderAnnex, 0.2, 3.0, 2.17, mats.stuccoWarm, -2.1, 1.78, -8.715);
-  addBox(gfPowderAnnex, 2.4, 3.0, 0.2, mats.stuccoWarm, -3.2, 1.78, -9.7);
-  addBox(gfPowderAnnex, 2.4, 0.2, 2.53, mats.stuccoWarm, -3.2, 3.18, -8.535);
-  addBox(gfPowderAnnex, 0.07, 2.2, 0.4, mats.bronzeFrame, -3.65, 1.38, -7.45);
-  addBox(gfPowderAnnex, 0.07, 2.2, 0.4, mats.bronzeFrame, -2.75, 1.38, -7.45);
-  addBox(gfPowderAnnex, 0.97, 0.08, 0.4, mats.bronzeFrame, -3.2, 2.48, -7.45);
-  // Door leaf hinged cleanly at the west jamb, swung inward into the powder room (clear of living room & slat screen)
-  addBox(gfPowderAnnex, 0.05, 2.12, 0.86, mats.woodDark, -3.62, 1.34, -7.99);
-  addBox(gfPowderAnnex, 0.09, 0.28, 0.05, mats.brass, -3.59, 1.22, -8.32, { cast: false, receive: false });
-  addRounded(gfPowderAnnex, 0.44, 0.42, 0.62, 0.08, mats.fabricLinen, -3.75, 0.49, -9.2);
-  addBox(gfPowderAnnex, 0.42, 0.36, 0.18, mats.fabricLinen, -3.75, 0.83, -9.49);
-  addRounded(gfPowderAnnex, 0.46, 0.76, 0.85, 0.02, mats.woodDark, -2.44, 0.66, -9.0);
-  addBox(gfPowderAnnex, 0.5, 0.05, 0.9, mats.travertine, -2.44, 1.06, -9.0, { cast: false, receive: false });
-  addBox(gfPowderAnnex, 0.03, 0.72, 0.65, mats.glass, -2.21, 1.48, -9.0, { cast: false, receive: false });
-  addBox(gfPowderAnnex, 0.03, 0.24, 0.03, mats.brass, -2.25, 1.2, -9.0, { cast: false, receive: false });
-  addBox(gfPowderAnnex, 0.12, 0.03, 0.03, mats.brass, -2.32, 1.31, -9.0, { cast: false, receive: false });
-  villa.add(gfPowderAnnex);
+  // ---- 10. Ground-Floor Attached Rear Powder Room (complete photoreal module w/ real GLBs!) ----
+  const powderRoom = buildPowderRoom(mats);
+  villa.add(powderRoom.group);
 
+  const toArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
   return {
     group: villa,
     anchors: {
@@ -909,9 +891,18 @@ export function buildVilla(mats) {
       ...bathroom.anchors,
       ...balcony.anchors,
       ...rooftop.anchors,
-      planterBlack: [...(balcony.anchors.planterBlack || []), ...(rooftop.anchors.planterBlack || [])],
-      planterWhite: [...(balcony.anchors.planterWhite || []), ...(rooftop.anchors.planterWhite || [])],
-      pottedPalm: [...(balcony.anchors.pottedPalm || []), ...(rooftop.anchors.pottedPalm || [])],
+      planterBlack: [...toArr(balcony.anchors.planterBlack), ...toArr(rooftop.anchors.planterBlack)],
+      planterWhite: [...toArr(balcony.anchors.planterWhite), ...toArr(rooftop.anchors.planterWhite)],
+      pottedPalm: [...toArr(interior.anchors.pottedPalm), ...toArr(balcony.anchors.pottedPalm), ...toArr(rooftop.anchors.pottedPalm)],
+      barStools: [...toArr(interior.anchors.barStools), ...toArr(rooftop.anchors.barStools)],
+      gasCooktop: [...toArr(interior.anchors.gasCooktop), ...toArr(rooftop.anchors.gasCooktop)],
+      kitchenSink: [...toArr(interior.anchors.kitchenSink), ...toArr(rooftop.anchors.kitchenSink)],
+      bathToilet: [...toArr(bathroom.anchors.bathToilet), ...toArr(powderRoom.anchors.bathToilet)],
+      soapDispenser: [...toArr(bathroom.anchors.soapDispenser), ...toArr(powderRoom.anchors.soapDispenser)],
+      tpRoll: [...toArr(bathroom.anchors.tpRoll), ...toArr(powderRoom.anchors.tpRoll)],
+      toiletBrush: [...toArr(bathroom.anchors.toiletBrush), ...toArr(powderRoom.anchors.toiletBrush)],
+      bathBin: [...toArr(bathroom.anchors.bathBin), ...toArr(powderRoom.anchors.bathBin)],
+      bathTowelsRolled: [...toArr(bathroom.anchors.bathTowelsRolled), ...toArr(powderRoom.anchors.bathTowelsRolled)],
       glassDoorHandles,
     },
     dispose() {
@@ -926,6 +917,7 @@ export function buildVilla(mats) {
       bathroom.dispose();
       balcony.dispose();
       rooftop.dispose();
+      powderRoom.dispose();
     },
   };
 }
