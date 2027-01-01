@@ -626,6 +626,17 @@ export const MODEL_MANIFEST = {
     offsetY: 0,
     castShadow: false,
   },
+  glassDoorHandles: {
+    enabled: true,
+    url: '/models/door_handle.glb',
+    anchor: 'glassDoorHandles',
+    instanceAll: true,
+    targetSize: 0.155,
+    fitAxis: 'x',
+    rotationY: 0,
+    offsetY: 0,
+    castShadow: false,
+  },
   heroTree: {
     enabled: false,
     url: '/models/tree.glb',

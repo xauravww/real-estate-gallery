@@ -24,9 +24,40 @@ function addRounded(parent, w, h, d, r, mat, x, y, z, { cast = true, receive = t
   return mesh;
 }
 
+// Architectural glass clamp spigot: beveled bronze deck flange, 4 anchor bolts,
+// split brushed-brass clamping jaws hugging BOTH sides of glass, EPDM black rubber gaskets & side tension screws.
+function addGlassSpigot(parent, mats, rubberMat, x, baseY, z, rotY = 0) {
+  const sp = new THREE.Group();
+  sp.position.set(x, baseY, z);
+  sp.rotation.y = rotY;
+  // Base deck plate + 4 corner hex anchor bolts flush on slab/rail
+  addRounded(sp, 0.11, 0.016, 0.118, 0.004, mats.bronzeFrame, 0, 0.008, 0, { cast: false, receive: true });
+  [[-0.04, -0.044], [0.04, -0.044], [-0.04, 0.044], [0.04, 0.044]].forEach(([bx, bz]) => {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 6), mats.brass);
+    bolt.position.set(bx, 0.018, bz);
+    sp.add(bolt);
+  });
+  // Solid lower stem rising cleanly up to the glass clamping slot
+  addRounded(sp, 0.056, 0.056, 0.068, 0.006, mats.brass, 0, 0.044, 0, { cast: false, receive: true });
+  // Front & rear clamping jaws hugging glass pane (pane sits at local z = 0)
+  [-0.022, 0.022].forEach((jz) => {
+    addRounded(sp, 0.056, 0.095, 0.024, 0.004, mats.brass, 0, 0.115, jz, { cast: false, receive: true });
+    // Black EPDM rubber cushioning gasket pad between brass jaw & glass face
+    addBox(sp, 0.052, 0.088, 0.005, rubberMat, 0, 0.115, jz * 0.42, { cast: false, receive: false });
+  });
+  // Two side hex tension clamp bolts on the inner jaw face
+  [-0.016, 0.016].forEach((sx) => {
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 6), mats.bronzeFrame);
+    screw.rotation.x = Math.PI * 0.5;
+    screw.position.set(sx, 0.115, -0.036);
+    sp.add(screw);
+  });
+  parent.add(sp);
+}
+
 // Recessed architectural sliding glass wall with dark-anodized mullions, drip sill,
-// double-track offset & optional interior sheer linen curtains for real residential depth.
-function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, curtains = true }) {
+// double-track offset & optional layered sheer + woven linen pleated drapes with real gliders.
+function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, curtains = true, curtainMats = null, handleAnchors = null }) {
   const group = new THREE.Group();
   group.position.set(x, y, z);
   group.rotation.y = rotY;
@@ -54,45 +85,87 @@ function addGlassWall(parent, { x, y, z, width, height, panes, mats, rotY = 0, c
 
     if (i > 0) {
       const mx = -innerW * 0.5 + paneW * i;
-      addBox(group, 0.062, height - frameT * 2, frameD * 0.85, mats.bronzeFrame, mx, 0, 0);
+      const mullD = frameD * 0.85; // 0.136m (faces at ±0.068)
+      addBox(group, 0.062, height - frameT * 2, mullD, mats.bronzeFrame, mx, 0, 0);
       if (i === Math.floor(panes / 2)) {
-        addBox(group, 0.025, 0.42, 0.035, mats.brass, mx + 0.09, -0.15, 0.075, { cast: false, receive: false });
+        // Real CC0 `door_handle.glb` mounted FLUSH on BOTH exterior (+Z) & interior (-Z) mullion faces
+        // (zero horizontal gap, zero floating in mid-air!) + flush mortise lock escutcheon beneath.
+        const handleY = -height * 0.5 + 1.04;
+        [1, -1].forEach((side) => {
+          const faceZ = side * (mullD * 0.5);
+          const hSlot = new THREE.Group();
+          hSlot.name = `anchor_glassHandle_${side > 0 ? 'ext' : 'int'}`;
+          // `normalizeModel` centers X (rosette is ~0.048m left of bbox center) & grounds min.y ->
+          // shift X so the circular rosette lands DEAD CENTER on the mullion directly above the keyhole lock!
+          hSlot.position.set(mx + side * 0.048, handleY - 0.026, faceZ + side * 0.024);
+          hSlot.userData = { rotY: side > 0 ? 0 : Math.PI, scale: 1 };
+          group.add(hSlot);
+          if (handleAnchors) handleAnchors.push(hSlot);
+          // Flush anodized lock plate + brass keyhole slot directly on mullion beneath handle
+          addBox(group, 0.028, 0.056, 0.008, mats.bronzeFrame, mx, handleY - 0.085, faceZ + side * 0.004, {
+            cast: false,
+            receive: false,
+          });
+          addBox(group, 0.006, 0.022, 0.01, mats.brass, mx, handleY - 0.085, faceZ + side * 0.006, {
+            cast: false,
+            receive: false,
+          });
+        });
       }
     }
   }
 
   if (curtains) {
-    const curH = height - frameT * 2 - 0.04;
-    const panelW = 0.78;
-    // Matte-bronze ceiling curtain track spanning the full glass wall
-    addBox(group, innerW - 0.04, 0.032, 0.042, mats.bronzeFrame, 0, curH * 0.5 + 0.016, -0.11, {
-      cast: false,
-      receive: false,
+    const curH = height - frameT * 2 - 0.03;
+    const sheerMat = curtainMats?.sheer ?? mats.sheerCurtain;
+    const drapeMat = curtainMats?.drape ?? mats.fabricLinen;
+    const panelW = Math.min(0.92, innerW * 0.24);
+    const outerW = Math.min(0.56, innerW * 0.15);
+    // Double recessed matte-bronze curtain track spanning full glass wall + end stops
+    [-0.1, -0.17].forEach((tz) => {
+      addBox(group, innerW - 0.02, 0.028, 0.028, mats.bronzeFrame, 0, curH * 0.5 + 0.016, tz, {
+        cast: false,
+        receive: false,
+      });
     });
-    // Sculpted S-wave pleated sheer linen panels flanking each side
+    // Sculpted S-wave pleated sheer linen panels + heavier woven outer linen drapes + brass glider rings
     [-1, 1].forEach((side) => {
-      const geo = new THREE.PlaneGeometry(panelW, curH, 28, 18);
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i);
-        const vy = pos.getY(i);
-        const u = (vx + panelW * 0.5) / panelW; // 0..1 across curtain width
-        const v = (curH * 0.5 - vy) / curH; // 0 at top track -> 1 at floor hem
-        const fullness = 0.55 + v * 0.55; // tighter pinch at top gliders, fuller drape near floor
-        const wave =
-          Math.sin(u * Math.PI * 10 + (side < 0 ? 0.3 : 1.1)) * 0.055 * fullness +
-          Math.sin(u * Math.PI * 20) * 0.012 * v;
-        const flare = side * v * v * 0.045; // subtle natural gravity splay toward wall edge
-        pos.setX(i, vx + flare);
-        pos.setZ(i, wave);
-      }
-      geo.computeVertexNormals();
-      const mesh = new THREE.Mesh(geo, mats.sheerCurtain);
-      const baseX = side * (innerW * 0.5 - panelW * 0.5 - 0.06);
-      mesh.position.set(baseX, -0.01, -0.11);
-      mesh.castShadow = false;
-      mesh.receiveShadow = true;
-      group.add(mesh);
+      const makePleated = (pw, tz, mat, amp, phase) => {
+        const geo = new THREE.PlaneGeometry(pw, curH, 28, 18);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i);
+          const vy = pos.getY(i);
+          const u = (vx + pw * 0.5) / pw;
+          const v = (curH * 0.5 - vy) / curH;
+          const fullness = 0.58 + v * 0.52;
+          const wave =
+            Math.sin(u * Math.PI * 10 + phase) * amp * fullness +
+            Math.sin(u * Math.PI * 20) * (amp * 0.22) * v;
+          const flare = side * v * v * 0.035;
+          pos.setX(i, vx + flare);
+          pos.setZ(i, wave);
+        }
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, mat);
+        const baseX = side * (innerW * 0.5 - pw * 0.5 - 0.04);
+        mesh.position.set(baseX, -0.008, tz);
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+
+        // Brushed-brass track glider clips connecting top pleats physically to the track
+        const gliders = Math.max(4, Math.round(pw / 0.11));
+        for (let g = 0; g < gliders; g++) {
+          const gx = baseX - pw * 0.46 + (g / (gliders - 1)) * (pw * 0.92);
+          addBox(group, 0.014, 0.022, 0.018, mats.brass, gx, curH * 0.5 + 0.005, tz, {
+            cast: false,
+            receive: false,
+          });
+        }
+      };
+      makePleated(panelW, -0.1, sheerMat, 0.048, side < 0 ? 0.3 : 1.15);
+      makePleated(outerW, -0.17, drapeMat, 0.056, side < 0 ? 0.9 : 1.7);
     });
   }
 
@@ -136,6 +209,66 @@ function addTerracePlant(parent, mats, x, y, z) {
 export function buildVilla(mats) {
   const villa = new THREE.Group();
   villa.name = 'AuraVilla';
+
+  // Shared woven linen sheer + heavier drape curtain PBR materials + EPDM rubber gasket material
+  const curTexLoader = new THREE.TextureLoader();
+  const villaExtraMaps = [];
+  const villaExtraMats = [];
+  const makeLinenSlubTex = () => {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#efe9de';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let x = 0; x < 256; x += 2) {
+      ctx.fillStyle = x % 4 === 0 ? 'rgba(130,118,100,0.09)' : 'rgba(255,255,255,0.12)';
+      ctx.fillRect(x, 0, 1, 256);
+    }
+    for (let y = 0; y < 256; y += 3) {
+      ctx.fillStyle = y % 6 === 0 ? 'rgba(115,104,88,0.08)' : 'rgba(255,252,246,0.10)';
+      ctx.fillRect(0, y, 256, 1);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(3, 6);
+    villaExtraMaps.push(t);
+    return t;
+  };
+  const sheerTex = makeLinenSlubTex();
+  const drapeNorm = curTexLoader.load('/textures/towel_normal.jpg');
+  drapeNorm.wrapS = drapeNorm.wrapT = THREE.RepeatWrapping;
+  drapeNorm.repeat.set(2.5, 5.0);
+  const drapeRough = curTexLoader.load('/textures/towel_roughness.jpg');
+  drapeRough.wrapS = drapeRough.wrapT = THREE.RepeatWrapping;
+  drapeRough.repeat.set(2.5, 5.0);
+  villaExtraMaps.push(drapeNorm, drapeRough);
+
+  const curtainMats = {
+    sheer: new THREE.MeshStandardMaterial({
+      color: 0xf4efe6,
+      map: sheerTex,
+      bumpMap: sheerTex,
+      bumpScale: 0.008,
+      roughness: 0.94,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+    }),
+    drape: new THREE.MeshStandardMaterial({
+      color: 0xc8bfb0,
+      normalMap: drapeNorm,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      roughnessMap: drapeRough,
+      roughness: 0.98,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    }),
+  };
+  const spigotRubberMat = new THREE.MeshStandardMaterial({ color: 0x1a1918, roughness: 0.88, metalness: 0.0 });
+  villaExtraMats.push(curtainMats.sheer, curtainMats.drape, spigotRubberMat);
+  const glassDoorHandles = [];
 
   // ---- 1. Ground Plinth (top y = 0.28, stops cleanly at carport & deck) ----
   addRounded(villa, 12.7, 0.28, 7.6, 0.03, mats.concrete, -0.15, 0.14, -4.4, { cast: false, receive: true });
@@ -202,6 +335,8 @@ export function buildVilla(mats) {
     panes: 4,
     mats,
     curtains: true,
+    curtainMats,
+    handleAnchors: glassDoorHandles,
   });
 
   addGlassWall(villa, {
@@ -214,6 +349,7 @@ export function buildVilla(mats) {
     mats,
     rotY: Math.PI * 0.5,
     curtains: false,
+    handleAnchors: glassDoorHandles,
   });
 
   // ---- 3. West Covered Car Porch ----
@@ -250,24 +386,24 @@ export function buildVilla(mats) {
     addBox(villa, 0.075, balH + 0.02, 0.075, mats.bronzeFrame, px, balY + balH * 0.5, pz);
   });
 
-  // South (front) & North (back) rails, brass base clamps & glass
+  // South (front) & North (back) rails, articulated clamping glass spigots & glass
   [bMaxZ, bMinZ].forEach((bz) => {
     addBox(villa, bW, 0.06, 0.1, mats.bronzeFrame, bCx, balY + 0.03, bz);
     addBox(villa, bW, 0.04, 0.065, mats.bronzeFrame, bCx, balY + balH, bz);
     for (let sx = bMinX + 1.1; sx <= bMaxX - 1.0; sx += 2.25) {
-      addBox(villa, 0.06, 0.16, 0.12, mats.brass, sx, balY + 0.1, bz, { cast: false, receive: false });
+      addGlassSpigot(villa, mats, spigotRubberMat, sx, balY + 0.056, bz, 0);
     }
     const gPane = new THREE.Mesh(new THREE.PlaneGeometry(bW - 0.08, balH - 0.08), mats.balustradeGlass);
     gPane.position.set(bCx, balY + 0.52, bz);
     villa.add(gPane);
   });
 
-  // East & West rails, brass base clamps & glass
+  // East & West rails, articulated clamping glass spigots & glass
   [bMaxX, bMinX].forEach((bx) => {
     addBox(villa, 0.1, 0.06, bD, mats.bronzeFrame, bx, balY + 0.03, bCz);
     addBox(villa, 0.065, 0.04, bD, mats.bronzeFrame, bx, balY + balH, bCz);
     for (let sz = bMinZ + 1.2; sz <= bMaxZ - 1.0; sz += 2.3) {
-      addBox(villa, 0.12, 0.16, 0.06, mats.brass, bx, balY + 0.1, sz, { cast: false, receive: false });
+      addGlassSpigot(villa, mats, spigotRubberMat, bx, balY + 0.056, sz, Math.PI * 0.5);
     }
     const gPane = new THREE.Mesh(new THREE.PlaneGeometry(bD - 0.08, balH - 0.08), mats.balustradeGlass);
     gPane.position.set(bx, balY + 0.52, bCz);
@@ -280,12 +416,94 @@ export function buildVilla(mats) {
   const ufH = 3.24;
   const ufMid = ufY + ufH * 0.5;
 
+  // Shared scanned CC0 Poly Haven PBR textures for exterior balcony walls (zero extra network bloat!)
+  const extTexLoader = new THREE.TextureLoader();
+  const extMaps = [];
+  const extMats = [];
+  const loadExtTex = (url, isColor, rx, ry, ox = 0, oy = 0) => {
+    const t = extTexLoader.load(url);
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.offset.set(ox, oy);
+    t.anisotropy = 4;
+    extMaps.push(t);
+    return t;
+  };
+  const extPlasterMat = new THREE.MeshStandardMaterial({
+    color: 0xe6dacb,
+    map: loadExtTex('/textures/bedroom_plaster_color.jpg', true, 2.4, 1.35, 0.21, 0.14),
+    normalMap: loadExtTex('/textures/bedroom_plaster_normal.jpg', false, 2.4, 1.35, 0.21, 0.14),
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: loadExtTex('/textures/bedroom_plaster_roughness.jpg', false, 2.4, 1.35, 0.21, 0.14),
+    roughness: 0.94,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const extWalnutShellMat = new THREE.MeshStandardMaterial({
+    color: 0x6b462d,
+    map: loadExtTex('/textures/walnut_wood_color.jpg', true, 2.2, 1.8, 0.08, 0.12),
+    normalMap: loadExtTex('/textures/walnut_wood_normal.jpg', false, 2.2, 1.8, 0.08, 0.12),
+    normalScale: new THREE.Vector2(0.92, 0.92),
+    roughnessMap: loadExtTex('/textures/walnut_wood_roughness.jpg', false, 2.2, 1.8, 0.08, 0.12),
+    roughness: 0.58,
+    metalness: 0.02,
+  });
+  const extSlatMats = [0xbe895b, 0xa87549, 0x895d38].map((col) => {
+    const m = new THREE.MeshStandardMaterial({
+      color: col,
+      map: extWalnutShellMat.map,
+      normalMap: extWalnutShellMat.normalMap,
+      normalScale: new THREE.Vector2(0.82, 0.82),
+      roughnessMap: extWalnutShellMat.roughnessMap,
+      roughness: 0.56,
+      metalness: 0.02,
+    });
+    extMats.push(m);
+    return m;
+  });
+  extMats.push(extPlasterMat, extWalnutShellMat);
+
+  // Subtle architectural bronze exterior up/down wall sconce helper
+  const addExtSconce = (parent, x, y, z, rotY = 0) => {
+    const sg = new THREE.Group();
+    sg.position.set(x, y, z);
+    sg.rotation.y = rotY;
+    addRounded(sg, 0.072, 0.24, 0.082, 0.008, mats.bronzeFrame, 0, 0, 0, { cast: false, receive: true });
+    addBox(sg, 0.056, 0.012, 0.058, mats.soffitGlow, 0, 0.122, 0.008, { cast: false, receive: false });
+    addBox(sg, 0.056, 0.012, 0.058, mats.soffitGlow, 0, -0.122, 0.008, { cast: false, receive: false });
+    parent.add(sg);
+  };
+
   // Butt-jointed upper walls & ceiling slabs so zero coplanar faces overlap near the East wall / balcony corner
   addBox(villa, 7.86, ufH, 0.34, mats.stucco, -0.32, ufMid, -7.25);
   addBox(villa, 0.34, ufH, 4.98, mats.stucco, 3.44, ufMid, -4.59);
   // South header beam stops cleanly at the SE corner pillar's west face (x = 2.74) — zero Z-fighting
   addBox(villa, 6.88, 0.38, 0.4, mats.stucco, -0.7, ufY + ufH - 0.19, -1.9);
   addRounded(villa, 0.88, ufH, 0.4, 0.025, mats.stuccoWarm, 3.18, ufMid, -1.9);
+
+  // Scanned CC0 raw plaster exterior skins on visible Bedroom balcony walls (zero flat stucco!)
+  const northExtPlaster = new THREE.Mesh(new THREE.PlaneGeometry(7.86, ufH), extPlasterMat);
+  northExtPlaster.rotation.y = Math.PI;
+  northExtPlaster.position.set(-0.32, ufMid, -7.428);
+  northExtPlaster.receiveShadow = true;
+  const eastExtPlaster = new THREE.Mesh(new THREE.PlaneGeometry(5.38, ufH), extPlasterMat);
+  eastExtPlaster.rotation.y = Math.PI * 0.5;
+  eastExtPlaster.position.set(3.618, ufMid, -4.72);
+  eastExtPlaster.receiveShadow = true;
+  villa.add(northExtPlaster, eastExtPlaster);
+  // Exterior brushed-bronze baseboard plinths wrapping Master Bedroom walls flush onto balcony deck (y = 4.00)
+  addBox(villa, 7.88, 0.095, 0.024, mats.bronzeFrame, -0.32, ufY + 0.068, -7.434, { cast: false, receive: true });
+  addBox(villa, 0.024, 0.095, 5.4, mats.bronzeFrame, 3.624, ufY + 0.068, -4.72, { cast: false, receive: true });
+  addBox(villa, 0.9, 0.095, 0.024, mats.bronzeFrame, 3.18, ufY + 0.068, -1.69, { cast: false, receive: true });
+  // Architectural exterior up/down wall sconces on East pergola wall & North rear balcony wall
+  addExtSconce(villa, 3.65, ufY + 1.88, -3.15, Math.PI * 0.5);
+  addExtSconce(villa, 3.65, ufY + 1.88, -5.85, Math.PI * 0.5);
+  addExtSconce(villa, -2.0, ufY + 1.88, -7.46, Math.PI);
+  addExtSconce(villa, 1.5, ufY + 1.88, -7.46, Math.PI);
   // Ceiling split around the Master -> Rooftop hanging stair opening, strictly inside inner wall faces
   const ceilY = ufY + ufH - 0.12;
   const open = ROOF_STAIR.opening;
@@ -303,6 +521,8 @@ export function buildVilla(mats) {
     panes: 4,
     mats,
     curtains: true,
+    curtainMats,
+    handleAnchors: glassDoorHandles,
   });
 
   // Dramatic Projecting West Teak Wood-Slat Box — now a real hollow en-suite bathroom wing
@@ -319,24 +539,41 @@ export function buildVilla(mats) {
   const sbTop = ufY + ufH + 0.08;
   const sbH = sbTop - ufY;
   const sbT = 0.22;
-  // Roof + floor edge
-  addBox(slatBox, sbW, sbT, sbD, mats.woodDark, sbCx, sbTop - sbT / 2, sbCz);
-  // West + north exterior walls
-  addBox(slatBox, sbT, sbH, sbD, mats.woodDark, sbX0 + sbT / 2, ufY + sbH / 2, sbCz);
-  addBox(slatBox, sbW, sbH, sbT, mats.woodDark, sbCx, ufY + sbH / 2, sbZ0 + sbT / 2);
-  // South wall with an actual window opening (x = -8.25..-5.15, y = ufY+0.225..ufY+2.775)
-  addBox(slatBox, 0.9, sbH, sbT, mats.woodDark, -8.7, ufY + sbH / 2, sbZ1 - sbT / 2);
-  addBox(slatBox, 1.01, sbH, sbT, mats.woodDark, -4.645, ufY + sbH / 2, sbZ1 - sbT / 2);
-  addBox(slatBox, 3.1, 0.225, sbT, mats.woodDark, -6.7, ufY + 0.1125, sbZ1 - sbT / 2);
-  addBox(slatBox, 3.1, sbTop - (ufY + 2.775), sbT, mats.woodDark, -6.7, (ufY + 2.775 + sbTop) / 2, sbZ1 - sbT / 2);
+  // Strictly butt-jointed walnut-veneer shell: ZERO coplanar overlaps between roof, walls, corners, or slats!
+  const wallH = sbH - sbT;
+  const wallMid = ufY + wallH * 0.5;
+  // Full-width Roof slab sits cleanly ON TOP of all 4 walls (no outer vertical Z-fighting!)
+  addBox(slatBox, sbW, sbT, sbD, extWalnutShellMat, sbCx, sbTop - sbT / 2, sbCz);
+  // North & South full-width walls capped cleanly between floor and roof slab
+  addBox(slatBox, sbW, wallH, sbT, extWalnutShellMat, sbCx, wallMid, sbZ0 + sbT / 2);
+  addBox(slatBox, 0.9, wallH, sbT, extWalnutShellMat, -8.7, wallMid, sbZ1 - sbT / 2);
+  addBox(slatBox, 1.01, wallH, sbT, extWalnutShellMat, -4.645, wallMid, sbZ1 - sbT / 2);
+  addBox(slatBox, 3.1, 0.225, sbT, extWalnutShellMat, -6.7, ufY + 0.1125, sbZ1 - sbT / 2);
+  addBox(slatBox, 3.1, ufY + wallH - (ufY + 2.775), sbT, extWalnutShellMat, -6.7, (ufY + 2.775 + ufY + wallH) / 2, sbZ1 - sbT / 2);
+  // West wall tucked strictly BETWEEN North (-6.68) & South (-0.72) inner faces (depth 5.96)
+  addBox(slatBox, sbT, wallH, sbD - sbT * 2, extWalnutShellMat, sbX0 + sbT / 2, wallMid, sbCz);
+  // Exterior matte-bronze baseboard plinths wrapping bathroom wing flush onto balcony wood deck
+  addBox(slatBox, 0.024, 0.095, sbD + 0.02, mats.bronzeFrame, sbX0 - 0.012, ufY + 0.068, sbCz, { cast: false, receive: true });
+  addBox(slatBox, sbW + 0.02, 0.095, 0.024, mats.bronzeFrame, sbCx, ufY + 0.068, sbZ0 - 0.012, { cast: false, receive: true });
+  addBox(slatBox, 0.9, 0.095, 0.024, mats.bronzeFrame, -8.7, ufY + 0.068, sbZ1 + 0.012, { cast: false, receive: true });
+  addBox(slatBox, 1.01, 0.095, 0.024, mats.bronzeFrame, -4.645, ufY + 0.068, sbZ1 + 0.012, { cast: false, receive: true });
+  addBox(slatBox, 0.024, 0.095, 1.24, mats.bronzeFrame, sbX1 + 0.012, ufY + 0.068, -1.11, { cast: false, receive: true });
+  // Crisp matte-bronze exterior vertical corner angles sealing SE & SW edges cleanly
+  addBox(slatBox, 0.042, sbH + 0.01, 0.042, mats.bronzeFrame, sbX1 + 0.008, ufY + sbH * 0.5, sbZ1 + 0.008, { cast: false, receive: false });
+  addBox(slatBox, 0.042, sbH + 0.01, 0.042, mats.bronzeFrame, sbX0 - 0.008, ufY + sbH * 0.5, sbZ1 + 0.008, { cast: false, receive: false });
+  // Exterior up/down sconces centered cleanly between West slats & on North bathroom wall
+  addExtSconce(slatBox, sbX0 - 0.048, ufY + 1.88, -2.13, -Math.PI * 0.5);
+  addExtSconce(slatBox, sbX0 - 0.048, ufY + 1.88, -5.53, -Math.PI * 0.5);
+  addExtSconce(slatBox, -6.65, ufY + 1.88, sbZ0 - 0.045, Math.PI);
   // Solid NW corner return closure sealing the gap between Master North stucco wall (z=-7.42..-7.08)
   // and the West bathroom slat-box north wall (z=-6.90) — zero gap, zero interior fixture overlap
   addBox(slatBox, 0.28, sbH, 0.74, mats.stucco, -4.22, ufY + sbH / 2, -7.05);
   addBox(slatBox, 0.045, sbH + 0.01, 0.045, mats.bronzeFrame, -4.345, ufY + sbH / 2, -7.405, { cast: false, receive: false });
-  // East wall shared with the master suite, split around a real 0.9m bathroom doorway (z = -4.15..-3.25)
-  addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -5.525);
-  addBox(slatBox, sbT, sbH, 2.75, mats.woodDark, sbX1 - sbT / 2, ufY + sbH / 2, -1.875);
-  addBox(slatBox, sbT, sbH - 2.2, 0.9, mats.woodDark, sbX1 - sbT / 2, ufY + 2.2 + (sbH - 2.2) / 2, -3.7);
+  // East wall tucked strictly BETWEEN North (-6.68) & South (-0.72) inner faces, split around 0.9m doorway (z=-4.15..-3.25)
+  // Uses smooth scanned CC0 walnut veneer (eliminates old bricky red stripes behind the balcony armchair!)
+  addBox(slatBox, sbT, wallH, 2.53, extWalnutShellMat, sbX1 - sbT / 2, wallMid, -5.415);
+  addBox(slatBox, sbT, wallH, 2.53, extWalnutShellMat, sbX1 - sbT / 2, wallMid, -1.985);
+  addBox(slatBox, sbT, wallH - 2.2, 0.9, extWalnutShellMat, sbX1 - sbT / 2, ufY + 2.2 + (wallH - 2.2) * 0.5, -3.7);
   // Real architectural en-suite bathroom door frame, architraves, hinges, inner/outer lever handles & privacy lock
   const bathDoor = new THREE.Group();
   bathDoor.name = 'EnSuiteBathroomDoor';
@@ -387,44 +624,51 @@ export function buildVilla(mats) {
     addBox(bathDoor, 0.012, 1.92, 0.006, mats.bronzeFrame, leafX + 0.28, ufY + 1.08, leafZ + fz, { cast: false, receive: false });
     addBox(bathDoor, 0.012, 1.92, 0.006, mats.bronzeFrame, leafX - 0.14, ufY + 1.08, leafZ + fz, { cast: false, receive: false });
   });
-  // 3 brushed-brass butt hinges connecting door leaf to north jamb
+  // 3 brushed-brass butt hinges with jamb & leaf mounting plates (zero floating gap!)
   [0.32, 1.08, 1.84].forEach((hy) => {
-    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.088, 10), mats.brass);
-    hinge.position.set(-4.395, ufY + hy, -4.165);
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.092, 12), mats.brass);
+    hinge.position.set(-4.382, ufY + hy, -4.165);
+    addBox(bathDoor, 0.008, 0.084, 0.036, mats.brass, -4.382, ufY + hy, -4.148, { cast: false, receive: false });
+    addBox(bathDoor, 0.008, 0.084, 0.036, mats.brass, -4.378, ufY + hy, -4.184, { cast: false, receive: false });
     bathDoor.add(hinge);
   });
-  // Free-edge recessed brass mortise lock faceplate & latch bolt
-  addBox(bathDoor, 0.008, 0.2, 0.024, mats.brass, leafX - 0.422, ufY + 1.04, leafZ, { cast: false, receive: false });
-  addBox(bathDoor, 0.016, 0.028, 0.014, mats.brass, leafX - 0.43, ufY + 1.06, leafZ, { cast: false, receive: false });
+  // Free-edge recessed brass mortise lock faceplate & beveled latch bolt flush at x = -5.22
+  addBox(bathDoor, 0.008, 0.21, 0.026, mats.brass, leafX - 0.421, ufY + 1.04, leafZ, { cast: false, receive: false });
+  addBox(bathDoor, 0.016, 0.03, 0.014, mats.brass, leafX - 0.43, ufY + 1.04, leafZ, { cast: false, receive: false });
 
-  // Outer (bedroom-facing +Z side) & inner (bathroom-facing -Z side) lever handles + privacy lock rosettes
-  const hX = leafX - 0.31; // near latch edge
+  // Outer (bedroom-facing +Z side) & inner (bathroom-facing -Z side) sculpted L-return lever handles + privacy lock
+  const hX = leafX - 0.31; // -5.11 near latch edge
   const hY = ufY + 1.04;
   const lockY = ufY + 0.94;
   [1, -1].forEach((side) => {
-    const faceZ = leafZ + side * 0.026;
-    // Lever handle rosette + spindle neck + sleek horizontal brushed-brass lever bar
-    const esc = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.01, 14), mats.brass);
+    const faceZ = leafZ + side * 0.0245; // flush on door leaf face (-4.19 ± 0.024)
+    const esc = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.029, 0.009, 18), mats.brass);
     esc.rotation.x = Math.PI * 0.5;
-    esc.position.set(hX, hY, faceZ);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.042, 10), mats.brass);
+    esc.position.set(hX, hY, faceZ + side * 0.004);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.01, 14), mats.brass);
+    collar.rotation.x = Math.PI * 0.5;
+    collar.position.set(hX, hY, faceZ + side * 0.012);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.038, 12), mats.brass);
     neck.rotation.x = Math.PI * 0.5;
-    neck.position.set(hX, hY, faceZ + side * 0.022);
-    const lever = addRounded(bathDoor, 0.125, 0.02, 0.016, 0.005, mats.brass, hX + 0.052, hY, faceZ + side * 0.044, {
+    neck.position.set(hX, hY, faceZ + side * 0.031);
+    // Smooth horizontal lever bar joined tightly into neck end + rounded return bend tip
+    const leverZ = faceZ + side * 0.048;
+    const lever = addRounded(bathDoor, 0.132, 0.021, 0.016, 0.006, mats.brass, hX + 0.056, hY, leverZ, {
       cast: false,
       receive: false,
     });
-    // Privacy lock escutcheon: inside (-1) has vertical thumb-turn knob; outside (+1) has emergency coin slot
-    const lockEsc = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.01, 14), mats.brass);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.018, 10), mats.brass);
+    tip.rotation.x = Math.PI * 0.5;
+    tip.position.set(hX + 0.118, hY, leverZ - side * 0.009);
+    // Privacy lock escutcheon + thumb-turn (inside bathroom -Z) / emergency coin slot (outside +Z)
+    const lockEsc = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.009, 16), mats.brass);
     lockEsc.rotation.x = Math.PI * 0.5;
-    lockEsc.position.set(hX, lockY, faceZ);
-    bathDoor.add(esc, neck, lever, lockEsc);
+    lockEsc.position.set(hX, lockY, faceZ + side * 0.004);
+    bathDoor.add(esc, collar, neck, lever, tip, lockEsc);
     if (side < 0) {
-      // Inner privacy deadbolt thumb-turn bar
-      addBox(bathDoor, 0.012, 0.036, 0.02, mats.bronzeFrame, hX, lockY, faceZ - 0.012, { cast: false, receive: false });
+      addRounded(bathDoor, 0.012, 0.036, 0.022, 0.004, mats.bronzeFrame, hX, lockY, faceZ - 0.016, { cast: false, receive: false });
     } else {
-      // Outer emergency coin-release slot (horizontal dark line)
-      addBox(bathDoor, 0.022, 0.006, 0.008, mats.bronzeFrame, hX, lockY, faceZ + 0.007, { cast: false, receive: false });
+      addBox(bathDoor, 0.024, 0.005, 0.006, mats.bronzeFrame, hX, lockY, faceZ + 0.009, { cast: false, receive: false });
     }
   });
   // Small matte-brass floor doorstop with black rubber bumper ring on the bathroom tile behind the open leaf
@@ -444,13 +688,20 @@ export function buildVilla(mats) {
     panes: 2,
     mats,
     curtains: true,
+    curtainMats,
+    handleAnchors: glassDoorHandles,
   });
+  // 3-tone individually varied scanned-walnut exterior slats (±2mm depth, ±1.2mm width randomness!)
   for (let i = 0; i < 19; i++) {
-    addBox(slatBox, 0.075, ufH + 0.1, 0.16, mats.woodSlat, -9.24, ufMid + 0.04, -6.72 + i * 0.34);
+    const dx = ((i % 3) - 1) * 0.0022;
+    const dw = ((i * 5) % 3 - 1) * 0.0012;
+    const mat = extSlatMats[(i * 7) % extSlatMats.length];
+    addBox(slatBox, 0.075, ufH + 0.1, 0.16 + dw, mat, -9.24 + dx, ufMid + 0.04, -6.72 + i * 0.34);
   }
   for (let i = 0; i < 5; i++) {
-    addBox(slatBox, 0.095, ufH + 0.1, 0.16, mats.woodSlat, -9.12 + i * 0.22, ufMid + 0.04, -0.45);
-    addBox(slatBox, 0.095, ufH + 0.1, 0.16, mats.woodSlat, -5.1 + i * 0.22, ufMid + 0.04, -0.45);
+    const dz = ((i % 3) - 1) * 0.002;
+    addBox(slatBox, 0.095, ufH + 0.1, 0.16, extSlatMats[i % 3], -9.12 + i * 0.22, ufMid + 0.04, -0.415 + dz);
+    addBox(slatBox, 0.095, ufH + 0.1, 0.16, extSlatMats[(i + 1) % 3], -5.1 + i * 0.22, ufMid + 0.04, -0.415 - dz);
   }
   addBox(slatBox, 4.5, 0.045, 0.12, mats.soffitGlow, -6.7, ufY + ufH - 0.15, -0.35, { cast: false, receive: false });
   villa.add(slatBox);
@@ -661,8 +912,13 @@ export function buildVilla(mats) {
       planterBlack: [...(balcony.anchors.planterBlack || []), ...(rooftop.anchors.planterBlack || [])],
       planterWhite: [...(balcony.anchors.planterWhite || []), ...(rooftop.anchors.planterWhite || [])],
       pottedPalm: [...(balcony.anchors.pottedPalm || []), ...(rooftop.anchors.pottedPalm || [])],
+      glassDoorHandles,
     },
     dispose() {
+      villaExtraMaps.forEach((t) => t.dispose());
+      villaExtraMats.forEach((m) => m.dispose());
+      extMaps.forEach((t) => t.dispose());
+      extMats.forEach((m) => m.dispose());
       doorWalnutMaps.forEach((t) => t.dispose());
       doorWalnutMat.dispose();
       doorStopRubberMat.dispose();

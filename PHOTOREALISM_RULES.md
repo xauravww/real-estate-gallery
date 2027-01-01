@@ -160,3 +160,22 @@ Use shared brushed metals from `src/scene/materials.js` — do **not** create fl
 - **NEVER commit, echo, or hardcode API keys** (e.g. Sketchfab key) in any tracked file.
 - **NEVER push to `origin`** without explicit user confirmation.
 - Be honest in final summaries about what was **visually rendered** vs **syntax-checked only** (`node --check`).
+
+---
+
+## 9. Mistakes Never to Repeat (Lessons from Real User Reviews)
+
+Every item below was caught during live user inspection — **check this entire list BEFORE marking any room or zone done:**
+
+1. **Building custom procedural props when a real GLB exists** (ACs, cupboard storage boxes, bathroom bottles/soap dish/toothbrush cup/bath mat/hand shower, rooftop gas cooktop, double-bowl sink, wine tray, potted plants). *Always search Sketchfab first.*
+2. **Keeping mediocre / low-poly GLBs with bad geometry or impossible layouts** (e.g., stiff 49 KB stick-wood loungers, slatted bench with a table blocking the fire pit). *Inspect thumbnails AND actual in-scene look; swap ruthlessly.*
+3. **Leaving flat paper `leafCard` cross-planes inside boxes** instead of real potted plants in real pots/planters. *Every plant must live inside a real pot/planter GLB.*
+4. **Illogical real-world human scale & ergonomics** (e.g., `0.76 m` rooftop lift overrun a human couldn't enter). *Doors `>= 2.10 m`, landings/penthouse cabs `>= 2.55 m`, walkways `>= 0.90–1.0 m`, bar stools clear of hot cooktops/doors.*
+5. **Forgetting rear/hidden exterior faces & strips** (e.g., bare white balcony concrete left behind Bedroom & Bathroom, flat stucco exterior walls, uniform single-tone wood slats). *Wrap ALL 360° sides with scanned PBR, baseboards, sconces & decking.*
+6. **Flat glowing translucent sheet curtains** instead of woven linen-slub sheers + scanned outer drapes on double tracks with real glider clips connecting every pleat physically.
+7. **Floating / blocky hardware & clips** — Glass balustrade clips/spigots MUST have a bolted base flange, split clamping jaws hugging **both** glass faces, black EPDM rubber gaskets, and side tension screws. Door handles MUST sit flush with beveled rosettes, collars, L-return lever tips, aligned latch bolts, and hinge leaf plates bridging jamb to door edge.
+8. **Countertop / carcass clipping inside drop-in bowls** — Always cut real openings through **both** the marble slab and the wood carcass below drop-in sinks so bowls read genuinely hollow from above.
+9. **Silent JS bugs `node --check` misses**:
+   - Check variable declaration order (**TDZ `ReferenceError`**) when splitting slabs/carcasses.
+   - Check **`buildVilla.js` anchor merges** — when two modules share an `instanceAll` key (e.g. `planterBlack`, `planterWhite`, `pottedPalm`), merge arrays (`[...balcony, ...rooftop]`) instead of letting object spread overwrite one room's anchors!
+   - Always check raw GLB node matrices/translations/front-vs-back axes so ACs, sofas, loungers, sinks, and toilets face the exact right real-world direction.

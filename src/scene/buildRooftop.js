@@ -58,6 +58,30 @@ function addTroughPlanter(parent, mats, planterStoneMat, soilMat, x, y, z, lengt
   parent.add(g);
 }
 
+function addGlassSpigot(parent, mats, rubberMat, x, baseY, z, rotY = 0) {
+  const sp = new THREE.Group();
+  sp.position.set(x, baseY, z);
+  sp.rotation.y = rotY;
+  addRounded(sp, 0.11, 0.016, 0.118, 0.004, mats.bronzeFrame, 0, 0.008, 0, { cast: false, receive: true });
+  [[-0.04, -0.044], [0.04, -0.044], [-0.04, 0.044], [0.04, 0.044]].forEach(([bx, bz]) => {
+    const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 6), mats.brass);
+    bolt.position.set(bx, 0.018, bz);
+    sp.add(bolt);
+  });
+  addRounded(sp, 0.056, 0.056, 0.068, 0.006, mats.brass, 0, 0.044, 0, { cast: false, receive: true });
+  [-0.022, 0.022].forEach((jz) => {
+    addRounded(sp, 0.056, 0.095, 0.024, 0.004, mats.brass, 0, 0.115, jz, { cast: false, receive: true });
+    addBox(sp, 0.052, 0.088, 0.005, rubberMat, 0, 0.115, jz * 0.42, { cast: false, receive: false });
+  });
+  [-0.016, 0.016].forEach((sx) => {
+    const screw = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.012, 6), mats.bronzeFrame);
+    screw.rotation.x = Math.PI * 0.5;
+    screw.position.set(sx, 0.115, -0.036);
+    sp.add(screw);
+  });
+  parent.add(sp);
+}
+
 // Complete Rooftop Sky Terrace (y = 7.60):
 // porcelain paver walkways + contact AO, coated walnut deck platform + recessed step markers,
 // full-height frameless glass sky-railing w/ bolted brass spigots & LED handrail,
@@ -255,6 +279,7 @@ export function buildRooftop(mats) {
   const steelMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x232629, roughness: 0.32, metalness: 0.82 }));
   const alumMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xcbd2da, roughness: 0.28, metalness: 0.88 }));
   const hotTickMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xc84b3e, roughness: 0.45 }));
+  const spigotRubberMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1918, roughness: 0.88, metalness: 0.0 }));
   const stoneTopMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -457,8 +482,7 @@ export function buildRooftop(mats) {
       receive: false,
     });
     for (let sx = railX0 + 2.4; sx < railX1 - 1.0; sx += 2.5) {
-      addBox(rt, 0.082, 0.016, 0.125, mats.bronzeFrame, sx, railBaseY + 0.008, bz, { cast: false, receive: false });
-      addBox(rt, 0.052, 0.14, 0.095, mats.brass, sx, railBaseY + 0.078, bz, { cast: false, receive: false });
+      addGlassSpigot(rt, mats, spigotRubberMat, sx, railBaseY, bz, 0);
     }
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(rW - 0.08, gH - 0.04), mats.balustradeGlass);
     pane.position.set(rCx, railBaseY + gH * 0.5, bz);
@@ -471,8 +495,7 @@ export function buildRooftop(mats) {
       receive: false,
     });
     for (let sz = railZ0 + 1.8; sz < railZ1 - 0.8; sz += 2.2) {
-      addBox(rt, 0.125, 0.016, 0.082, mats.bronzeFrame, bx, railBaseY + 0.008, sz, { cast: false, receive: false });
-      addBox(rt, 0.095, 0.14, 0.052, mats.brass, bx, railBaseY + 0.078, sz, { cast: false, receive: false });
+      addGlassSpigot(rt, mats, spigotRubberMat, bx, railBaseY, sz, Math.PI * 0.5);
     }
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(rD - 0.08, gH - 0.04), mats.balustradeGlass);
     pane.position.set(bx, railBaseY + gH * 0.5, rCz);

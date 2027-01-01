@@ -249,14 +249,17 @@ export function buildBalcony(mats) {
     return mesh;
   };
 
-  // ---- 1. Scanned Wood Decking + Subtle Bronze Expansion Joints + Contact AO ----
-  addDeckSlab(19.56, 1.86, -2.78, 0.49, false);
-  addDeckSlab(3.38, 7.34, 5.31, -4.11, false);
-  addDeckSlab(7.72, 1.26, -0.26, -1.07, false);
-  addDeckSlab(3.32, 7.34, -10.9, -4.11, false);
+  // ---- 1. Scanned Wood Decking Covering ENTIRE Balcony Slab (incl. Rear North Walkway!) + Expansion Joints + Contact AO ----
+  addDeckSlab(19.7, 1.98, -2.8, 0.49, false); // South front strip (-12.65..7.05, -0.50..1.48)
+  addDeckSlab(3.45, 7.35, 5.325, -4.175, false); // East pergola strip (3.60..7.05, -7.85..-0.50)
+  addDeckSlab(7.76, 1.22, -0.28, -1.11, false); // South of bedroom glass (-4.16..3.60, -1.72..-0.50)
+  addDeckSlab(3.51, 7.35, -10.895, -4.175, false); // West of bathroom wing (-12.65..-9.14, -7.85..-0.50)
+  addDeckSlab(12.74, 0.97, -2.77, -7.365, false); // Rear North walkway behind bedroom & bathroom (-9.14..3.60, -7.85..-6.88)
   // Subtle bronze deck transition joint strips
-  addBox(balc, 3.38, 0.022, 0.018, mats.bronzeFrame, 5.31, deckY + 0.001, -0.44, { cast: false, receive: true });
-  addBox(balc, 3.32, 0.022, 0.018, mats.bronzeFrame, -10.9, deckY + 0.001, -0.44, { cast: false, receive: true });
+  addBox(balc, 3.45, 0.022, 0.018, mats.bronzeFrame, 5.325, deckY + 0.001, -0.5, { cast: false, receive: true });
+  addBox(balc, 3.51, 0.022, 0.018, mats.bronzeFrame, -10.895, deckY + 0.001, -0.5, { cast: false, receive: true });
+  addBox(balc, 0.018, 0.022, 0.97, mats.bronzeFrame, -4.22, deckY + 0.001, -7.365, { cast: false, receive: true });
+  addBox(balc, 0.018, 0.022, 0.97, mats.bronzeFrame, 3.6, deckY + 0.001, -7.365, { cast: false, receive: true });
 
   // Soft balcony contact AO overlay
   const balcAo = new THREE.Mesh(new THREE.PlaneGeometry(19.56, 9.2), floorAoMat);
@@ -327,6 +330,9 @@ export function buildBalcony(mats) {
   addPlanterSlot(balcPottedPalm, 'anchor_balcPP_0', 4.32, ufY + 0.02, -4.92, 1.08, 0.45);
   addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_4', 5.12, ufY + 0.02, -4.92, 0.98, 1.6);
   addPlanterSlot(balcPlanterWhite, 'anchor_balcPW_2', 5.92, ufY + 0.02, -4.92, 1.02, 2.4);
+  // Rear balcony walkway framing planters (behind bathroom/bedroom, zero obstruction)
+  addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_5', -9.85, ufY + 0.02, -7.35, 0.98, 0.6);
+  addPlanterSlot(balcPlanterWhite, 'anchor_balcPW_3', -10.55, ufY + 0.02, -7.35, 0.92, 1.9);
 
   // ---- 5. REAL `outdoor_lantern.glb` Lanterns (zero extra download bloat — reuses rooftop GLB!) ----
   const balconyLanternAnchors = [

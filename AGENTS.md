@@ -9,3 +9,4 @@ Key non-negotiable rules:
 3. **Randomness, AO & Natural Light**: `1–3 mm` plaster waves, shifted/mirrored UVs + continuous world-space UVs across split walls, subtle prop tilt/offset, soft floor/ceiling-cove contact AO, `< 1.5 mm` flush fit (zero floating trims/switches), zero fake emissive self-glow on walls/ceilings.
 4. **Fast Validation**: **DO NOT run `npm run build` without asking the user first.** Validate edited files with `node --check <file>`.
 5. **Security & Git**: Never write API keys into any repo file. Never push to `origin` without user confirmation.
+6. **Pre-Done Review**: Check **§9 Mistakes Never to Repeat** in `PHOTOREALISM_RULES.md` (real GLBs over custom boxes, real pots not leaf cards, walk-in scale/ergonomics, 360° rear balcony/wall finishes, pleated linen drapes w/ gliders, clamping glass spigots w/ rubber gaskets, flush L-return door handles & hinges, sink bowl cutouts, array anchor merges & TDZ checks).

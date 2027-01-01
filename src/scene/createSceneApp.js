@@ -95,6 +95,7 @@ export function createSceneApp(
     'gasCooktop',
     'kitchenSink',
     'wineTray',
+    'glassDoorHandles',
     'terracePlant',
     'rooftopPlants',
     'masterBed',
