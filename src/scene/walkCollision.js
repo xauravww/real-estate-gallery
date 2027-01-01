@@ -255,8 +255,8 @@ export const SOLID_BOXES = [
   { minX: 3.55, maxX: 4.65, minZ: -5.3, maxZ: -1.55, minY: 7.6, maxY: 8.7 },
   { minX: 0.42, maxX: 1.98, minZ: -6.5, maxZ: -5.0, minY: 7.6, maxY: 8.0 },
   { minX: -5.08, maxX: 0.35, minZ: -6.45, maxZ: -3.7, minY: 7.6, maxY: 8.2 },
-  // Roof lift overrun bulkhead
-  { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 7.6, maxY: 8.45 },
+  // Full-height walk-in rooftop lift penthouse cab
+  { minX: 2.1, maxX: 3.3, minZ: -7.1, maxZ: -5.92, minY: 7.6, maxY: 10.3 },
 
   // Upper floor master suite walls
   // Balcony outer 4-sided glass balustrade blockers (matching bMinX=-12.65..7.05, bMinZ=-7.85..1.48)

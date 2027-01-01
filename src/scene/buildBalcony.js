@@ -19,137 +19,213 @@ function addRounded(parent, w, h, d, r, mat, x, y, z, { cast = true, receive = t
   return m;
 }
 
-function addTroughPlanter(parent, mats, soilMat, x, y, z, length = 1.9, rotY = 0) {
+function addTroughPlanter(parent, mats, planterStoneMat, soilMat, x, y, z, length = 1.9, rotY = 0, seed = 1) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.y = rotY;
-  // Architectural matte dark-slate planter trough + subtle lip
-  addRounded(g, length, 0.44, 0.42, 0.02, mats.concreteDark, 0, 0.22, 0);
-  addBox(g, length + 0.03, 0.03, 0.45, mats.bronzeFrame, 0, 0.43, 0, { cast: false, receive: true });
-  // Dark organic soil bed
+  // Architectural scanned-stone concrete trough + recessed shadow plinth + brushed-bronze lip
+  addBox(g, length - 0.08, 0.032, 0.34, mats.bronzeFrame, 0, 0.016, 0, { cast: false, receive: true });
+  addRounded(g, length, 0.42, 0.42, 0.016, planterStoneMat, 0, 0.23, 0);
+  addBox(g, length + 0.03, 0.028, 0.45, mats.bronzeFrame, 0, 0.435, 0, { cast: false, receive: true });
+  // Organic pebbled soil bed
   addBox(g, length - 0.08, 0.02, 0.34, soilMat, 0, 0.425, 0, { cast: false, receive: true });
-  // Lush layered ornamental foliage clusters along the trough
-  const count = Math.max(4, Math.round(length * 3.5));
+  // Non-uniform, organic layered foliage clusters (deterministic pseudo-random jitter — zero robotic spacing!)
+  const rnd = (n) => {
+    const s = Math.sin((n + seed * 17.3) * 12.9898) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const count = Math.max(5, Math.round(length * 3.8));
   for (let i = 0; i < count; i++) {
-    const px = -length * 0.4 + (i / (count - 1)) * (length * 0.8);
-    const stemH = 0.28 + (i % 3) * 0.09;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, stemH, 5), mats.trunk);
-    stem.position.set(px, 0.44 + stemH * 0.45, (i % 2 === 0 ? -1 : 1) * 0.05);
+    const baseT = i / (count - 1);
+    const px = -length * 0.41 + baseT * (length * 0.82) + (rnd(i * 3) - 0.5) * 0.08;
+    const pz = (rnd(i * 5) - 0.5) * 0.14;
+    const stemH = 0.24 + rnd(i * 7) * 0.2;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.017, stemH, 5), mats.trunk);
+    stem.position.set(px, 0.435 + stemH * 0.45, pz);
+    stem.rotation.set((rnd(i * 11) - 0.5) * 0.14, 0, (rnd(i * 13) - 0.5) * 0.16);
     g.add(stem);
     for (let k = 0; k < 3; k++) {
-      const card = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.44), mats.leafCard);
-      card.position.set(px + (k - 1) * 0.07, 0.64 + (i % 2) * 0.08 + k * 0.04, (k - 1) * 0.06);
-      card.rotation.set(-0.22 + k * 0.14, (i * 1.1 + k * 1.7), 0.15 - k * 0.12);
+      const sz = 0.4 + rnd(i * 17 + k) * 0.16;
+      const card = new THREE.Mesh(new THREE.PlaneGeometry(sz, sz * 0.94), mats.leafCard);
+      card.position.set(
+        px + (rnd(i * 19 + k) - 0.5) * 0.14,
+        0.58 + stemH * 0.4 + k * 0.045,
+        pz + (rnd(i * 23 + k) - 0.5) * 0.12
+      );
+      card.rotation.set(-0.28 + rnd(i * 29 + k) * 0.46, rnd(i * 31 + k) * Math.PI * 2, (rnd(i * 37 + k) - 0.5) * 0.34);
       g.add(card);
     }
   }
   parent.add(g);
 }
 
-function addLantern(parent, mats, glassMat, x, y, z, scale = 1.0) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  g.scale.setScalar(scale);
-  // Base plate & top cap
-  addBox(g, 0.18, 0.024, 0.18, mats.bronzeFrame, 0, 0.012, 0);
-  addBox(g, 0.19, 0.022, 0.19, mats.bronzeFrame, 0, 0.34, 0);
-  // 4 slim corner posts
-  [[-0.08, -0.08], [0.08, -0.08], [-0.08, 0.08], [0.08, 0.08]].forEach(([px, pz]) => {
-    addBox(g, 0.014, 0.32, 0.014, mats.bronzeFrame, px, 0.176, pz, { cast: false, receive: false });
-  });
-  // Top carry loop
-  addBox(g, 0.09, 0.01, 0.01, mats.brass, 0, 0.385, 0, { cast: false, receive: false });
-  // Clear glass sides
-  const cage = new THREE.Mesh(new THREE.BoxGeometry(0.148, 0.29, 0.148), glassMat);
-  cage.position.set(0, 0.175, 0);
-  g.add(cage);
-  // Warm glowing pillar candle core
-  const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 12), mats.soffitGlow);
-  candle.position.set(0, 0.095, 0);
-  g.add(candle);
-  parent.add(g);
-}
-
 // Resort-grade upper balcony & east pergola terrace finishing:
-// warm CC0 Poly Haven wood decking, pergola cafe string lights, trough planters,
-// outdoor woven rugs, lanterns, under-handrail LED glow, and patio sofa set anchor.
+// scanned CC0 Poly Haven wood decking, deck contact AO, drainage slot grates,
+// brushed-bronze LED handrail lip, woven bouclé rugs with normal bump,
+// organic stone trough planters, Edison cafe lights w/ bulb sockets,
+// real `outdoor_lantern.glb` lanterns, and patio sofa set anchor.
 export function buildBalcony(mats) {
   const ufY = 3.98;
-  const deckY = ufY + 0.01; // 3.99 (top surface y = 4.00 -> strictly proud of concrete slab 3.98)
+  const deckY = ufY + 0.01; // top surface y = 4.00
   const balc = new THREE.Group();
   balc.name = 'ResortBalconyAndTerrace';
 
   const texLoader = new THREE.TextureLoader();
   const maps = [];
+  const extraMats = [];
+  const trackTex = (t) => {
+    maps.push(t);
+    return t;
+  };
+  const trackMat = (m) => {
+    extraMats.push(m);
+    return m;
+  };
+
   const loadTex = (url, isColor, rx, ry) => {
     const t = texLoader.load(url);
     t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(rx, ry);
-    t.anisotropy = 8;
-    maps.push(t);
-    return t;
+    t.anisotropy = 4;
+    return trackTex(t);
   };
 
   const deckColor = loadTex('/textures/balcony_deck_color.jpg', true, 1, 1);
   const deckNormal = loadTex('/textures/balcony_deck_normal.jpg', false, 1, 1);
   const deckRough = loadTex('/textures/balcony_deck_roughness.jpg', false, 1, 1);
 
-  const deckMat = new THREE.MeshStandardMaterial({
-    color: 0xe6cbb0,
-    map: deckColor,
-    normalMap: deckNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: deckRough,
-    roughness: 0.62,
-    metalness: 0.02,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  });
-  const soilMat = new THREE.MeshStandardMaterial({ color: 0x2a211a, roughness: 0.98 });
+  const stoneCol = loadTex('/textures/bath_floor_color.jpg', true, 1.4, 0.45);
+  const stoneNor = loadTex('/textures/bath_floor_normal.jpg', false, 1.4, 0.45);
+  const stoneRgh = loadTex('/textures/bath_floor_roughness.jpg', false, 1.4, 0.45);
 
-  // Subtle woven bouclé/jute outdoor rug canvas texture so rugs look tactile, never flat cream
-  const rugCanvas = document.createElement('canvas');
-  rugCanvas.width = 256;
-  rugCanvas.height = 256;
-  const rctx = rugCanvas.getContext('2d');
+  const gravelCol = loadTex('/textures/roof_gravel_color.jpg', true, 3.0, 0.7);
+  const gravelNor = loadTex('/textures/roof_gravel_normal.jpg', false, 3.0, 0.7);
+
+  // Tactile woven bouclé/jute outdoor rug canvas (color + bump normal texture!)
+  const rugC = document.createElement('canvas');
+  rugC.width = 256;
+  rugC.height = 256;
+  const rctx = rugC.getContext('2d');
   rctx.fillStyle = '#c8beae';
   rctx.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 256; y += 4) {
-    rctx.fillStyle = y % 8 === 0 ? 'rgba(92,80,66,0.12)' : 'rgba(255,250,242,0.10)';
+    rctx.fillStyle = y % 8 === 0 ? 'rgba(84,72,58,0.16)' : 'rgba(255,250,242,0.12)';
     rctx.fillRect(0, y, 256, 2);
   }
   for (let x = 0; x < 256; x += 6) {
-    rctx.fillStyle = x % 12 === 0 ? 'rgba(84,72,58,0.09)' : 'rgba(255,248,238,0.08)';
+    rctx.fillStyle = x % 12 === 0 ? 'rgba(76,64,52,0.13)' : 'rgba(255,248,238,0.1)';
     rctx.fillRect(x, 0, 2, 256);
   }
-  const rugTex = new THREE.CanvasTexture(rugCanvas);
+  const rugTex = trackTex(new THREE.CanvasTexture(rugC));
   rugTex.colorSpace = THREE.SRGBColorSpace;
-  rugTex.wrapS = THREE.RepeatWrapping;
-  rugTex.wrapT = THREE.RepeatWrapping;
+  rugTex.wrapS = rugTex.wrapT = THREE.RepeatWrapping;
   rugTex.repeat.set(3.5, 2.5);
-  maps.push(rugTex);
 
-  const outdoorRugMat = new THREE.MeshStandardMaterial({
-    color: 0xd5cab8,
-    map: rugTex,
-    roughness: 0.95,
-    metalness: 0.0,
-  });
-  const lanternGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0xfff5e0,
-    roughness: 0.08,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.28,
-    depthWrite: false,
-  });
-  const wireMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.7 });
-  const extraMats = [deckMat, soilMat, outdoorRugMat, lanternGlassMat, wireMat];
+  // Soft balcony contact AO overlay (darkens footprints under planters, sofa set, lounge & deck edge)
+  const aoC = document.createElement('canvas');
+  aoC.width = 512;
+  aoC.height = 256;
+  const aCtx = aoC.getContext('2d');
+  aCtx.clearRect(0, 0, 512, 256);
+  const spot = (wx, wz, rx, rz, a) => {
+    // Map world x[-12.56..7.0], z[-7.78..1.42] -> canvas 512x256
+    const cx = ((wx + 12.56) / 19.56) * 512;
+    const cy = ((wz + 7.78) / 9.2) * 256;
+    const prx = (rx / 19.56) * 512;
+    const pry = (rz / 9.2) * 256;
+    aCtx.save();
+    aCtx.translate(cx, cy);
+    aCtx.scale(1, pry / prx);
+    const g = aCtx.createRadialGradient(0, 0, prx * 0.2, 0, 0, prx);
+    g.addColorStop(0, `rgba(14,10,8,${a})`);
+    g.addColorStop(0.65, `rgba(14,10,8,${a * 0.45})`);
+    g.addColorStop(1, 'rgba(14,10,8,0)');
+    aCtx.fillStyle = g;
+    aCtx.beginPath();
+    aCtx.arc(0, 0, prx, 0, Math.PI * 2);
+    aCtx.fill();
+    aCtx.restore();
+  };
+  spot(-5.65, 1.12, 1.25, 0.46, 0.42); // trough planter 1
+  spot(-8.45, 1.12, 1.28, 0.46, 0.42); // trough planter 2
+  spot(5.22, -4.85, 1.48, 0.46, 0.42); // pergola planter
+  spot(5.8, -2.55, 1.42, 1.15, 0.36); // patio sofa set
+  spot(6.28, -4.15, 0.48, 0.48, 0.34); // terrace plant
+  spot(-3.15, -1.12, 0.65, 0.65, 0.32); // corner armchair
+  spot(-3.78, -1.48, 0.36, 0.36, 0.28); // floor lamp
+  const aoTex = trackTex(new THREE.CanvasTexture(aoC));
+  aoTex.colorSpace = THREE.SRGBColorSpace;
 
-  // Helper that scales top-face UVs proportionally in world meters so every plank stays uniform
+  const deckMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe6cbb0,
+      map: deckColor,
+      normalMap: deckNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: deckRough,
+      roughness: 0.62,
+      metalness: 0.02,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+  );
+  const planterStoneMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x4c4a46,
+      map: stoneCol,
+      normalMap: stoneNor,
+      normalScale: new THREE.Vector2(0.62, 0.62),
+      roughnessMap: stoneRgh,
+      roughness: 0.84,
+      metalness: 0.02,
+    })
+  );
+  const soilMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x352b22,
+      map: gravelCol,
+      normalMap: gravelNor,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughness: 0.98,
+    })
+  );
+  const outdoorRugMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd5cab8,
+      map: rugTex,
+      bumpMap: rugTex,
+      bumpScale: 0.012,
+      roughness: 0.96,
+      metalness: 0.0,
+    })
+  );
+  const lanternGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfff5e0,
+      roughness: 0.08,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    })
+  );
+  const wireMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.72 }));
+  const darkRecessMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x181614, roughness: 0.85 }));
+  const floorAoMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: aoTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    })
+  );
+
+  // Uniform world-scaled plank UVs (zero stretching across deck slabs)
   const addDeckSlab = (w, d, x, z, rotatePlanks = false) => {
     const geo = new THREE.BoxGeometry(w, 0.02, d);
     const uv = geo.attributes.uv;
@@ -173,59 +249,116 @@ export function buildBalcony(mats) {
     return mesh;
   };
 
-  // ---- 1. Full Clean Coated Wood Decking (plank_flooring_04, zero knots/nail dots!) ----
+  // ---- 1. Scanned Wood Decking + Subtle Bronze Expansion Joints + Contact AO ----
   addDeckSlab(19.56, 1.86, -2.78, 0.49, false);
   addDeckSlab(3.38, 7.34, 5.31, -4.11, false);
   addDeckSlab(7.72, 1.26, -0.26, -1.07, false);
   addDeckSlab(3.32, 7.34, -10.9, -4.11, false);
+  // Subtle bronze deck transition joint strips
+  addBox(balc, 3.38, 0.022, 0.018, mats.bronzeFrame, 5.31, deckY + 0.001, -0.44, { cast: false, receive: true });
+  addBox(balc, 3.32, 0.022, 0.018, mats.bronzeFrame, -10.9, deckY + 0.001, -0.44, { cast: false, receive: true });
 
-  // ---- 2. Subtle Warm Under-Handrail LED Glow Strip (Front Glass Balustrade) ----
-  addBox(balc, 19.4, 0.018, 0.022, mats.soffitGlow, -2.8, ufY + 0.975, 1.445, { cast: false, receive: false });
+  // Soft balcony contact AO overlay
+  const balcAo = new THREE.Mesh(new THREE.PlaneGeometry(19.56, 9.2), floorAoMat);
+  balcAo.rotation.x = -Math.PI * 0.5;
+  balcAo.position.set(-2.78, ufY + 0.023, -3.18);
+  balc.add(balcAo);
 
-  // ---- 3. Outdoor Woven Area Rugs with Subtle Bound Border (Front-West Lounge + East Pergola) ----
-  const addWovenRug = (w, d, x, z) => {
-    addRounded(balc, w + 0.06, 0.016, d + 0.06, 0.01, mats.bronzeFrame, x, ufY + 0.026, z, { cast: false, receive: true });
-    addRounded(balc, w, 0.018, d, 0.008, outdoorRugMat, x, ufY + 0.03, z, { cast: false, receive: true });
-  };
-  // West recessed corner lounge rug (leaves ~1.9m open promenade to the bathroom-side gallery!)
-  addWovenRug(1.92, 1.18, -3.08, -1.12);
-  addWovenRug(2.38, 1.72, 5.8, -2.55);
-
-  // Side table styling (2 frosted tumblers + amber candle on balcony side table at -2.35, -1.28)
-  const stTopY = ufY + 0.02 + 0.518;
-  [-0.06, 0.065].forEach((ox, i) => {
-    const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, i === 0 ? 0.095 : 0.082, 12), lanternGlassMat);
-    gl.position.set(-2.35 + ox, stTopY + (i === 0 ? 0.048 : 0.041), -1.28 + (i === 0 ? -0.04 : 0.05));
-    balc.add(gl);
+  // Subtle recessed architectural slot drain grates near front balustrade
+  [-4.2, 1.8, 5.3].forEach((dx) => {
+    addBox(balc, 0.62, 0.006, 0.048, mats.bronzeFrame, dx, ufY + 0.022, 1.28, { cast: false, receive: false });
+    addBox(balc, 0.56, 0.007, 0.016, darkRecessMat, dx, ufY + 0.023, 1.28, { cast: false, receive: false });
   });
-  const miniCandle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.062, 12), mats.soffitGlow);
-  miniCandle.position.set(-2.41, stTopY + 0.031, -1.2);
-  balc.add(miniCandle);
 
-  // ---- 4. Architectural Dark-Slate Trough Planters + Lush Greenery ----
-  addTroughPlanter(balc, mats, soilMat, -5.65, ufY + 0.02, 1.12, 1.9, 0);
-  addTroughPlanter(balc, mats, soilMat, -8.45, ufY + 0.02, 1.12, 1.95, 0);
-  addTroughPlanter(balc, mats, soilMat, 5.22, ufY + 0.02, -4.85, 2.3, 0);
+  // ---- 2. Under-Handrail LED Glow Strip with Matte-Bronze Mounting Channel ----
+  addBox(balc, 19.44, 0.022, 0.032, mats.bronzeFrame, -2.8, ufY + 0.992, 1.445, { cast: false, receive: false });
+  addBox(balc, 19.4, 0.014, 0.02, mats.soffitGlow, -2.8, ufY + 0.976, 1.445, { cast: false, receive: false });
 
-  // ---- 5. Matte-Black Architectural Outdoor Pillar Lanterns (out of walkway) ----
-  addLantern(balc, mats, lanternGlassMat, 1.15, ufY + 0.02, 0.96, 1.0);
-  addLantern(balc, mats, lanternGlassMat, -2.05, ufY + 0.02, 0.96, 0.92);
-  addLantern(balc, mats, lanternGlassMat, 6.28, ufY + 0.02, 0.72, 1.08);
+  // ---- 3. Tactile Woven Bouclé Area Rugs (subtle organic rotation!) ----
+  const addWovenRug = (w, d, x, z, rotY = 0) => {
+    const g = new THREE.Group();
+    g.position.set(x, ufY + 0.02, z);
+    g.rotation.y = rotY;
+    addRounded(g, w + 0.06, 0.014, d + 0.06, 0.01, mats.bronzeFrame, 0, 0.007, 0, { cast: false, receive: true });
+    addRounded(g, w, 0.016, d, 0.008, outdoorRugMat, 0, 0.01, 0, { cast: false, receive: true });
+    balc.add(g);
+  };
+  addWovenRug(1.92, 1.18, -3.08, -1.12, 0.018);
+  addWovenRug(2.38, 1.72, 5.8, -2.55, -0.012);
 
-  // ---- 6. East Pergola Warm Edison Cafe String Lights ----
+  // Side table styling (brass coaster tray, 2 frosted tumblers w/ thick bases & glowing amber votive)
+  const stTopY = ufY + 0.02 + 0.518;
+  const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.11, 0.012, 20), mats.brass);
+  tray.position.set(-2.35, stTopY + 0.006, -1.28);
+  balc.add(tray);
+  [-0.048, 0.052].forEach((ox, i) => {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.024, 0.018, 14), lanternGlassMat);
+    base.position.set(-2.35 + ox, stTopY + 0.021, -1.28 + (i === 0 ? -0.032 : 0.038));
+    const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.024, i === 0 ? 0.088 : 0.076, 14), lanternGlassMat);
+    gl.position.set(-2.35 + ox, stTopY + (i === 0 ? 0.056 : 0.05), -1.28 + (i === 0 ? -0.032 : 0.038));
+    balc.add(base, gl);
+  });
+  const votiveCup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.025, 0.058, 14), lanternGlassMat);
+  votiveCup.position.set(-2.4, stTopY + 0.041, -1.21);
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.021, 0.036, 12), mats.soffitGlow);
+  wax.position.set(-2.4, stTopY + 0.03, -1.21);
+  balc.add(votiveCup, wax);
+
+  const balcPlanterBlack = [];
+  const balcPlanterWhite = [];
+  const balcPottedPalm = [];
+  const addPlanterSlot = (arr, name, x, y, z, scale = 1, rotY = 0) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(x, y, z);
+    g.userData = { scale, rotY };
+    balc.add(g);
+    arr.push(g);
+    return g;
+  };
+  // ---- 4. Real Potted Architectural Planter GLBs (logically grouped along railings & pergola, zero flat leaf cards!) ----
+  addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_0', -9.1, ufY + 0.02, 1.08, 1.02, 0.35);
+  addPlanterSlot(balcPlanterWhite, 'anchor_balcPW_0', -8.45, ufY + 0.02, 1.08, 0.94, 1.15);
+  addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_1', -7.8, ufY + 0.02, 1.08, 1.0, 2.05);
+  addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_2', -6.3, ufY + 0.02, 1.08, 0.96, 0.8);
+  addPlanterSlot(balcPlanterWhite, 'anchor_balcPW_1', -5.65, ufY + 0.02, 1.08, 1.04, 1.9);
+  addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_3', -5.0, ufY + 0.02, 1.08, 0.92, -0.55);
+  // East pergola north framing trio (clear of patio sofa set & walkways)
+  addPlanterSlot(balcPottedPalm, 'anchor_balcPP_0', 4.32, ufY + 0.02, -4.92, 1.08, 0.45);
+  addPlanterSlot(balcPlanterBlack, 'anchor_balcPB_4', 5.12, ufY + 0.02, -4.92, 0.98, 1.6);
+  addPlanterSlot(balcPlanterWhite, 'anchor_balcPW_2', 5.92, ufY + 0.02, -4.92, 1.02, 2.4);
+
+  // ---- 5. REAL `outdoor_lantern.glb` Lanterns (zero extra download bloat — reuses rooftop GLB!) ----
+  const balconyLanternAnchors = [
+    [1.15, ufY + 0.02, 0.96, 1.0, 0.35],
+    [-2.05, ufY + 0.02, 0.96, 0.92, -0.45],
+    [6.28, ufY + 0.02, 0.72, 1.08, 0.85],
+  ].map(([lx, ly, lz, sc, ry], i) => {
+    const g = new THREE.Group();
+    g.name = `anchor_balconyLantern_${i}`;
+    g.position.set(lx, ly, lz);
+    g.userData = { rotY: ry, scale: sc };
+    balc.add(g);
+    return g;
+  });
+
+  // ---- 6. East Pergola Warm Edison Cafe String Lights (with sockets & brass collars!) ----
   const strandZs = [-4.4, -3.1, -1.8, -0.5, 0.7];
   strandZs.forEach((sz, row) => {
     const start = new THREE.Vector3(3.62, ufY + 3.08, sz);
-    const mid = new THREE.Vector3(5.22, ufY + 2.86 - (row % 2) * 0.05, sz);
+    const mid = new THREE.Vector3(5.22, ufY + 2.86 - (row % 2) * 0.06, sz);
     const end = new THREE.Vector3(6.82, ufY + 3.08, sz);
     const curve = new THREE.CatmullRomCurve3([start, mid, end]);
-    const wire = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.008, 6, false), wireMat);
-    balc.add(wire);
+    balc.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.008, 6, false), wireMat));
     for (let b = 1; b <= 6; b++) {
       const pt = curve.getPoint(b / 7);
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 10), mats.soffitGlow);
-      bulb.position.set(pt.x, pt.y - 0.042, pt.z);
-      balc.add(bulb);
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.026, 8), wireMat);
+      sock.position.set(pt.x, pt.y - 0.014, pt.z);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.01, 10), mats.brass);
+      collar.position.set(pt.x, pt.y - 0.028, pt.z);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 10), mats.soffitGlow);
+      bulb.position.set(pt.x, pt.y - 0.056, pt.z);
+      balc.add(sock, collar, bulb);
     }
   });
   const pergolaGlow = new THREE.PointLight(0xffcb88, 0.85, 6.2, 2);
@@ -236,7 +369,6 @@ export function buildBalcony(mats) {
   const patioSofaAnchor = new THREE.Group();
   patioSofaAnchor.name = 'anchor_patioSofaSet';
   patioSofaAnchor.position.set(5.8, ufY + 0.02, -2.55);
-  // Minimal fallback (replaced by patio_sofa_set.glb)
   addRounded(patioSofaAnchor, 1.4, 0.36, 0.72, 0.06, mats.fabricLinen, 0, 0.18, 0);
   balc.add(patioSofaAnchor);
 
@@ -250,6 +382,10 @@ export function buildBalcony(mats) {
     anchors: {
       patioSofaSet: patioSofaAnchor,
       terracePlant: terracePlantAnchor,
+      balconyLanterns: balconyLanternAnchors,
+      planterBlack: balcPlanterBlack,
+      planterWhite: balcPlanterWhite,
+      pottedPalm: balcPottedPalm,
     },
     dispose() {
       maps.forEach((t) => t.dispose());

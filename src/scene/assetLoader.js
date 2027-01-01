@@ -52,7 +52,7 @@ export function createAssetLoader(renderer) {
         // Subtle PBR sanity pass: prevent fake plastic specular shine on imported matte fabrics & paper
         if (!mat.metalness || mat.metalness < 0.15) {
           const hint = `${node.name} ${mat.name}`;
-          if (/fabric|cloth|linen|cotton|terry|towel|weave|overcast|bath_?mat|duvet|pillow|sheet|blanket|rug|carpet|book|paper|cardboard|biscuit/i.test(hint)) {
+          if (/fabric|cloth|linen|cotton|terry|towel|weave|overcast|bath_?mat|duvet|pillow|sheet|blanket|couch|sofa|rug|carpet|book|paper|cardboard|biscuit/i.test(hint)) {
             mat.roughness = Math.max(mat.roughness ?? 0.92, 0.92);
           } else if (/wood|oak|walnut|timber|veneer|cabinet|wardrobe/i.test(hint)) {
             mat.roughness = Math.min(Math.max(mat.roughness ?? 0.52, 0.42), 0.68);

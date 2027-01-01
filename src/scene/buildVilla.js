@@ -653,7 +653,15 @@ export function buildVilla(mats) {
 
   return {
     group: villa,
-    anchors: { ...interior.anchors, ...bathroom.anchors, ...balcony.anchors, ...rooftop.anchors },
+    anchors: {
+      ...interior.anchors,
+      ...bathroom.anchors,
+      ...balcony.anchors,
+      ...rooftop.anchors,
+      planterBlack: [...(balcony.anchors.planterBlack || []), ...(rooftop.anchors.planterBlack || [])],
+      planterWhite: [...(balcony.anchors.planterWhite || []), ...(rooftop.anchors.planterWhite || [])],
+      pottedPalm: [...(balcony.anchors.pottedPalm || []), ...(rooftop.anchors.pottedPalm || [])],
+    },
     dispose() {
       doorWalnutMaps.forEach((t) => t.dispose());
       doorWalnutMat.dispose();

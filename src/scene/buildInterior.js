@@ -563,18 +563,66 @@ export function buildInterior(mats) {
   });
   gf.add(lift);
 
-  // Roof lift overrun bulkhead above the roof slab
+  // Full-height walk-in rooftop lift landing penthouse (y = 7.60..10.22, matching GF & Master doors!)
+  const rtFloorY = 7.6;
+  const pentH = 2.6;
   const liftRoof = new THREE.Group();
   liftRoof.name = 'LiftRoofBulkhead';
-  addBox(liftRoof, liftW, 0.7, liftD, mats.glass, liftX, 7.95, liftZ, { cast: false, receive: false });
-  liftCorners.forEach(([dx, dz]) => {
-    addBox(liftRoof, 0.06, 0.72, 0.06, mats.bronzeFrame, liftX + dx, 7.96, liftZ + dz);
-  });
-  addBox(liftRoof, liftW + 0.08, 0.08, liftD + 0.08, mats.bronzeFrame, liftX, 8.36, liftZ);
-  addBox(liftRoof, 0.42, 0.07, 0.04, mats.soffitGlow, liftX, 7.98, liftZFront + 0.04, {
+  // Rear, west & east glazed shaft walls
+  addBox(liftRoof, liftW - 0.08, pentH - 0.06, 0.03, mats.balustradeGlass, liftX, rtFloorY + pentH * 0.5, liftZ - liftD / 2, {
     cast: false,
     receive: false,
   });
+  addBox(liftRoof, 0.03, pentH - 0.06, liftD - 0.08, mats.balustradeGlass, liftX - liftW / 2, rtFloorY + pentH * 0.5, liftZ, {
+    cast: false,
+    receive: false,
+  });
+  addBox(liftRoof, 0.03, pentH - 0.06, liftD - 0.08, mats.balustradeGlass, liftX + liftW / 2, rtFloorY + pentH * 0.5, liftZ, {
+    cast: false,
+    receive: false,
+  });
+  // 4 full-height bronze structural corner columns
+  liftCorners.forEach(([dx, dz]) => {
+    addBox(liftRoof, 0.06, pentH, 0.06, mats.bronzeFrame, liftX + dx, rtFloorY + pentH * 0.5, liftZ + dz);
+  });
+  // South front glazed double elevator doors (2.12m clear height so a person walks right in!)
+  addBox(liftRoof, 0.88, 2.12, 0.035, mats.balustradeGlass, liftX, rtFloorY + 1.08, frontZ, { cast: false, receive: false });
+  addBox(liftRoof, 0.88, 0.34, 0.035, mats.balustradeGlass, liftX, rtFloorY + 2.4, frontZ, { cast: false, receive: false });
+  addBox(liftRoof, liftW, 0.1, 0.08, mats.bronzeFrame, liftX, rtFloorY + 2.19, liftZFront + 0.02);
+  addBox(liftRoof, 0.035, 2.1, 0.055, mats.bronzeFrame, liftX, rtFloorY + 1.08, liftZFront + 0.05, {
+    cast: false,
+    receive: false,
+  });
+  // Brushed-brass door pull strips flanking center mullion
+  [-0.08, 0.08].forEach((ox) => {
+    addBox(liftRoof, 0.016, 0.36, 0.02, mats.brass, liftX + ox, rtFloorY + 1.12, liftZFront + 0.065, {
+      cast: false,
+      receive: false,
+    });
+  });
+  // Warm backlit cabin interior wall + glowing floor indicator + ergonomic call button panel
+  addBox(liftRoof, 0.78, 1.98, 0.03, mats.interiorCeilingGlow, liftX, rtFloorY + 1.08, liftZ - liftD / 2 + 0.09, {
+    cast: false,
+    receive: false,
+  });
+  addBox(liftRoof, 0.06, pentH - 0.2, 0.04, mats.soffitGlow, liftX, rtFloorY + pentH * 0.5, liftZ - liftD / 2 + 0.08, {
+    cast: false,
+    receive: false,
+  });
+  addBox(liftRoof, 0.42, 0.07, 0.05, mats.soffitGlow, liftX, rtFloorY + 2.38, liftZFront + 0.04, {
+    cast: false,
+    receive: false,
+  });
+  addBox(liftRoof, 0.08, 0.2, 0.05, mats.bronzeFrame, liftX + 0.46, rtFloorY + 1.18, liftZFront + 0.06, {
+    cast: false,
+    receive: false,
+  });
+  addBox(liftRoof, 0.035, 0.035, 0.03, mats.soffitGlow, liftX + 0.46, rtFloorY + 1.18, liftZFront + 0.095, {
+    cast: false,
+    receive: false,
+  });
+  // Sleek bronze penthouse roof coping cap
+  addBox(liftRoof, liftW + 0.14, 0.09, liftD + 0.14, mats.bronzeFrame, liftX, rtFloorY + pentH + 0.035, liftZ);
   gf.add(liftRoof);
   gf.add(stairGroup);
 

@@ -24,15 +24,21 @@ Before writing or editing a single line of room code:
 
 ---
 
-## 1. Asset Selection Strategy (Real GLB vs Bespoke Joinery)
+## 1. Asset Selection Strategy — Real GLB First, Everywhere Possible
+
+> **Always try to fit a real, optimized Sketchfab GLB everywhere possible instead of building custom procedural geometry.** Custom-made approximations (boxy planters, flat leaf cards, cylinder bottles, stick lanterns, procedural sofas/chairs/tables) almost always look fake compared to real modeled or 3D-scanned assets.
 
 ### Use Real Optimized GLBs (`public/models/*.glb`) For:
-- Soft/organic forms: beds, sofas, armchairs, rugs, curtains/throws, plants, rolled/draped towels, garments, handbags, ceramic vases.
-- Detailed manufactured fixtures & props: vanities, bathtubs, toilets, rain showerheads, faucets/dispensers, lamps, clocks, books, candles, trash bins, toilet brushes, TP rolls, shampoo/skincare bottles, stools, lanterns, grills, loungers.
+- **Everything standalone, organic, or manufactured**: plants & **real potted planters/trough boxes**, beds, sofas, armchairs, sun loungers, tables, rugs, curtains/throws, rolled/draped towels, garments, handbags, ceramic vases, storage baskets/crates, split ACs, vanities, bathtubs, toilets, rain showerheads, hand showers, faucets/dispensers, lamps, clocks, books, candles, trash bins, toilet brushes, TP rolls, shampoo/skincare bottles, soap dishes, toothbrush holders, stools, lanterns, grills, fire pits, umbrellas.
+- **Only use custom geometry** when **no clean real GLB fits flush** — strictly limited to architectural shells (walls, floors, ceilings, slabs, railings), continuous plumbing hoses (`CatmullRomCurve3`), or bespoke floor-to-ceiling built-in joinery (e.g. custom wall-to-wall wardrobes, recessed tiled niches, backlit slat walls) — and even those MUST use scanned CC0 PBR maps and hold real GLBs inside them.
 
-### Build Bespoke Flush Geometry (with Scanned CC0 PBR) For:
-- Built-in floor-to-ceiling joinery (Italian wardrobes, recessed niches, vanity/mirror bulkheads, backlit slat walls, consoles) where free Sketchfab models look generic, low-poly, or leave ugly wall/ceiling gaps.
-- Architectural shells, walls, split doorway/window walls, shadow-gap bulkheads, baseboards, plumbing runs, braided hoses (`CatmullRomCurve3` + `TubeGeometry`), glass enclosures, and LED light bars.
+## 1B. Logical Real-World Placement Rule (Mandatory)
+
+Every single object and GLB MUST be placed **logically** the way a real architect, interior designer, or homeowner would place it:
+- **Plants & greenery**: Every plant MUST sit inside a **real pot, urn, or planter box** resting solidly on the floor/deck/counter — never floating, never sprouting out of bare planks/pavers, never flat paper `leafCard` cutouts sticking out of fake boxes.
+- **Seating & sightlines**: Sofas face TVs or fire pits with realistic legroom (`>= 0.55 m`); loungers face the view/sun with clear side-table margins (`>= 0.10 m`); bar stools sit tucked facing the counter overhang; dining/lounge chairs never block doorways, stairs, or walkways (`>= 0.90–1.0 m` clear).
+- **Fixtures & ergonomics**: Switches sit on the door latch side; TP holders & hand sprays sit beside the toilet within arm's reach; soap/toothbrush holders sit on dry counter space beside basins; faucets align over sink/tub bowls; ACs mount high on solid walls facing INTO the room (flat back flush on wall).
+- **Zero clipping or impossible geometry**: Verify bounding boxes, facing directions (back vs front), and support surfaces before saving. Never leave a table/beam sticking through a sofa or a prop hovering above a shelf.
 
 ### Mandatory Sketchfab Sourcing Rules:
 1. **License filter**: Only CC0 / Public Domain or CC Attribution (CC-BY). **Never** write the Sketchfab API key into any repository file.
