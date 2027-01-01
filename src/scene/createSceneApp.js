@@ -31,7 +31,8 @@ export function createSceneApp(
   // Static directional shadows only re-bake when lighting changes or a GLB batch attaches!
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // Blender 4.2 AgX filmic tone mapping (exact highlight roll-off, rich warm wood & sunlit plaster)
+  renderer.toneMapping = THREE.AgXToneMapping;
 
   const scene = new THREE.Scene();
 

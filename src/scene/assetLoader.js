@@ -49,15 +49,40 @@ export function createAssetLoader(renderer) {
         if ('envMapIntensity' in mat) {
           mat.envMapIntensity = envIntensity;
         }
-        // Subtle PBR sanity pass: prevent fake plastic specular shine on imported matte fabrics & paper
-        if (!mat.metalness || mat.metalness < 0.15) {
-          const hint = `${node.name} ${mat.name}`;
-          if (/fabric|cloth|linen|cotton|terry|towel|weave|overcast|bath_?mat|duvet|pillow|sheet|blanket|couch|sofa|rug|carpet|book|paper|cardboard|biscuit/i.test(hint)) {
-            mat.roughness = Math.max(mat.roughness ?? 0.92, 0.92);
-          } else if (/wood|oak|walnut|timber|veneer|cabinet|wardrobe/i.test(hint)) {
+        // Normiepedia §7 GLB Material Physics Pass:
+        // Balance per-class roughness, metalness & IBL bounce so every Sketchfab GLB
+        // sits naturally inside the exact same physical sun & sky (zero plastic glare or flat shadow glow!)
+        const hint = `${node.name} ${mat.name}`;
+        const isMetal = /chrome|steel|brass|bronze|gold|silver|copper|alum|iron|metal|spigot|hinge|handle|faucet|tap|valve/i.test(hint);
+        const isGlass = /glass|mirror|crystal|window|screen/i.test(hint);
+        if (isGlass) {
+          if ('envMapIntensity' in mat) mat.envMapIntensity = Math.max(envIntensity, 1.55);
+        } else if (isMetal || (mat.metalness != null && mat.metalness >= 0.45)) {
+          if ('envMapIntensity' in mat) mat.envMapIntensity = Math.max(envIntensity, 1.32);
+        } else {
+          if (/fabric|cloth|linen|cotton|terry|towel|weave|overcast|bath_?mat|duvet|pillow|sheet|blanket|couch|sofa|rug|carpet|book|paper|cardboard|biscuit|curtain|drape|upholst/i.test(hint)) {
+            mat.roughness = Math.max(mat.roughness ?? 0.92, 0.90);
+            mat.metalness = 0.0;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.56);
+            mat.dithering = true;
+          } else if (/wood|oak|walnut|timber|veneer|cabinet|wardrobe|plank|deck|door/i.test(hint)) {
             mat.roughness = Math.min(Math.max(mat.roughness ?? 0.52, 0.42), 0.68);
-          } else if (/glaze|stoneware|ceramic/i.test(hint)) {
-            mat.roughness = Math.min(Math.max(mat.roughness ?? 0.42, 0.32), 0.58);
+            mat.metalness = 0.0;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.84);
+            mat.dithering = true;
+          } else if (/plaster|stucco|wall|ceiling|concrete|stone|marble|travertine|tile/i.test(hint)) {
+            mat.roughness = Math.max(mat.roughness ?? 0.85, 0.72);
+            mat.metalness = 0.0;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.72);
+            mat.dithering = true;
+          } else if (/glaze|stoneware|ceramic|porcelain|vase/i.test(hint)) {
+            mat.roughness = Math.min(Math.max(mat.roughness ?? 0.42, 0.30), 0.58);
+            mat.metalness = 0.0;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.96);
+          } else if (/leaf|leaves|plant|palm|foliage|fern|branch|moss/i.test(hint)) {
+            mat.roughness = Math.max(mat.roughness ?? 0.76, 0.72);
+            mat.metalness = 0.0;
+            if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.68);
           }
         }
         if (mat.map) {

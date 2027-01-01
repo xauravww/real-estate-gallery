@@ -81,8 +81,9 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   sunLight.position.set(...initialPreset.sunPos);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.bias = -0.00028;
-  sunLight.shadow.normalBias = 0.022;
+  sunLight.shadow.radius = 2.6;
+  sunLight.shadow.bias = -0.00022;
+  sunLight.shadow.normalBias = 0.018;
   const sc = sunLight.shadow.camera;
   sc.near = 2;
   sc.far = 96;
@@ -167,26 +168,26 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, target.envIntensity, t);
     renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, target.exposure, t);
 
-    // Interior backdrops + curtains + practical lights
+    // Interior backdrops + curtains + practical lights (Normiepedia §8: window-first light, minimal fake fill!)
     materials.interiorLiving.emissiveIntensity = THREE.MathUtils.lerp(
       materials.interiorLiving.emissiveIntensity,
-      target.interiorEmissive * 1.15,
+      target.interiorEmissive * 0.65,
       t
     );
     materials.interiorBedroom.emissiveIntensity = THREE.MathUtils.lerp(
       materials.interiorBedroom.emissiveIntensity,
-      target.interiorEmissive * 1.05,
+      target.interiorEmissive * 0.6,
       t
     );
-    // Natural window-first interior lighting: walls catch real sun & shadow rather than self-glowing flatly
+    // Keep plaster walls nearly zero self-glow so real window sun & mullions carve depth!
     materials.interiorWall.emissiveIntensity = THREE.MathUtils.lerp(
       materials.interiorWall.emissiveIntensity,
-      target.interiorEmissive * 0.16,
+      target.interiorEmissive * 0.045,
       t
     );
     materials.sheerCurtain.emissiveIntensity = THREE.MathUtils.lerp(
       materials.sheerCurtain.emissiveIntensity,
-      target.interiorEmissive * 0.24,
+      target.interiorEmissive * 0.14,
       t
     );
     materials.interiorCeilingGlow.emissiveIntensity = THREE.MathUtils.lerp(
@@ -210,11 +211,11 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       t
     );
 
-    interiorLightL.intensity = THREE.MathUtils.lerp(interiorLightL.intensity, target.exteriorLightIntensity * 1.65, t);
-    interiorLightU.intensity = THREE.MathUtils.lerp(interiorLightU.intensity, target.exteriorLightIntensity * 1.35, t);
-    soffitLight.intensity = THREE.MathUtils.lerp(soffitLight.intensity, target.exteriorLightIntensity * 1.0, t);
-    entryLight.intensity = THREE.MathUtils.lerp(entryLight.intensity, target.exteriorLightIntensity * 0.85, t);
-    poolGlowLight.intensity = THREE.MathUtils.lerp(poolGlowLight.intensity, target.poolLightIntensity * 1.5, t);
+    interiorLightL.intensity = THREE.MathUtils.lerp(interiorLightL.intensity, target.exteriorLightIntensity * 1.15, t);
+    interiorLightU.intensity = THREE.MathUtils.lerp(interiorLightU.intensity, target.exteriorLightIntensity * 0.95, t);
+    soffitLight.intensity = THREE.MathUtils.lerp(soffitLight.intensity, target.exteriorLightIntensity * 0.72, t);
+    entryLight.intensity = THREE.MathUtils.lerp(entryLight.intensity, target.exteriorLightIntensity * 0.65, t);
+    poolGlowLight.intensity = THREE.MathUtils.lerp(poolGlowLight.intensity, target.poolLightIntensity * 1.45, t);
   }
 
     // Defer initial cubemap bake slightly so React paints the loader frame first
