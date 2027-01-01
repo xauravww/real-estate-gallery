@@ -9,11 +9,18 @@ export function VillaCanvas({
   walkCommand,
   tourCommand,
   scaleOn,
+  phoneOpen,
+  tourActive,
+  muted,
   sceneApiRef,
   onPortalChange,
   onTourChange,
   onFloorHover,
   onExitWalk,
+  onZoneChange,
+  onTogglePhone,
+  onPhoneAction,
+  onRoomLoading,
   onLoadProgress,
 }) {
   const canvasRef = useRef(null);
@@ -39,6 +46,10 @@ export function VillaCanvas({
           onTourChange,
           onFloorHover,
           onExitWalk,
+          onZoneChange,
+          onTogglePhone,
+          onPhoneAction,
+          onRoomLoading,
           onLoadProgress: (info) => {
             if (!cancelled) onLoadProgress?.(info);
           },
@@ -47,6 +58,7 @@ export function VillaCanvas({
         appRef.current = app;
         if (sceneApiRef) sceneApiRef.current = app;
         if (scaleOn) app.setScaleFigure(true);
+        app.setMuted(muted);
         if (walkMode) {
           app.setWalkMode(true, walkZone, { restoreSaved: true });
         }
@@ -90,7 +102,9 @@ export function VillaCanvas({
       hasSyncedInitialViewRef.current = true;
       if (walkMode) return;
     }
-    appRef.current?.setViewpoint(activeView);
+    if (!walkMode) {
+      appRef.current?.setViewpoint(activeView);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeView]);
 
@@ -102,6 +116,23 @@ export function VillaCanvas({
     }
     appRef.current?.setLightingPreset(activePreset);
   }, [activePreset]);
+
+  useEffect(() => {
+    appRef.current?.setPhoneOpen(phoneOpen);
+  }, [phoneOpen]);
+
+  useEffect(() => {
+    appRef.current?.syncPhoneUI?.({
+      locationId: walkMode ? walkZone : activeView,
+      presetId: activePreset,
+      walkMode,
+      tourActive,
+    });
+  }, [walkMode, walkZone, activeView, activePreset, tourActive]);
+
+  useEffect(() => {
+    appRef.current?.setMuted(muted);
+  }, [muted]);
 
   useEffect(() => {
     if (!walkCommand) return;
@@ -132,10 +163,12 @@ export function VillaCanvas({
   }
 
   return (
-    <canvas
-      ref={canvasRef}
-      className="villa-canvas"
-      aria-label="Interactive 3D view of Yasar Villa"
-    />
+    <div className="canvas-wrap">
+      <canvas
+        ref={canvasRef}
+        className="villa-canvas"
+        aria-label="Interactive 3D view of Yasar Villa"
+      />
+    </div>
   );
 }

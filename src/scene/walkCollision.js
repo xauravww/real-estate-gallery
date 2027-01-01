@@ -39,7 +39,9 @@ const ROOF_STAIR_SURFACES = Array.from({ length: ROOF_STAIR.treadCount }, (_, i)
 });
 
 export const WALK_SPAWNS = {
-  exterior: { x: 11.2, y: 0.0, z: 12.2, yaw: 0.58 },
+  // Right inside the main pedestrian entrance gate on the stone entry walk, facing Yasar Villa
+  exterior: { x: -4.6, y: 0.08, z: 12.0, yaw: -0.14 },
+  poolside: { x: 8.6, y: 0.0, z: 9.2, yaw: 0.45 },
   living: { x: 1.2, y: 0.28, z: -2.2, yaw: 0.9 },
   bedroom: { x: 0.0, y: 3.98, z: -3.1, yaw: 0.15 },
   bathroom: { x: -5.05, y: 3.98, z: -3.7, yaw: 0.72 },
@@ -324,12 +326,10 @@ export const SOLID_BOXES = [
     maxY: 8.65,
   },
 
-  // Hero trees (plot bounds) collision blockers
-  { minX: 10.6, maxX: 12.6, minZ: -0.6, maxZ: 1.4, minY: 0, maxY: 5.5 },
-  { minX: 10.5, maxX: 12.5, minZ: -8.8, maxZ: -6.8, minY: 0, maxY: 5.5 },
-  { minX: -16.8, maxX: -14.8, minZ: -10.8, maxZ: -8.8, minY: 0, maxY: 5.5 },
-  { minX: 7.6, maxX: 9.6, minZ: -10.6, maxZ: -8.6, minY: 0, maxY: 5.5 },
-  { minX: 10.6, maxX: 12.6, minZ: 9.6, maxZ: 11.6, minY: 0, maxY: 5.5 },
+  // Curated tree trunk collision blockers (tight trunk footprint matching the 5 real trees)
+  { minX: 11.0, maxX: 11.8, minZ: -7.6, maxZ: -6.8, minY: 0, maxY: 5.5 },
+  { minX: 11.8, maxX: 12.6, minZ: 1.2, maxZ: 2.0, minY: 0, maxY: 5.5 },
+  { minX: 10.8, maxX: 11.6, minZ: 9.8, maxZ: 10.6, minY: 0, maxY: 5.5 },
 
   // Outdoor hedges collision blockers
   { minX: 2.5, maxX: 12.8, minZ: 11.6, maxZ: 12.6, minY: 0, maxY: 1.6 },

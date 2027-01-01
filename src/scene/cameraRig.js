@@ -6,8 +6,14 @@ import { resolveCameraCollision } from './walkCollision.js';
 // Enforces hard spatial bounds:
 // - Exterior: camera & target stay strictly above ground (no dipping beneath house/lawn).
 // - Interior: camera & target are clamped inside the active room's AABB walls/floor/ceiling.
+function adaptOrbitFov(baseFov, aspect) {
+  if (!aspect || aspect >= 1) return baseFov;
+  return Math.min(72, Math.round(baseFov + (1 - aspect) * 26));
+}
+
 export function createCameraRig(camera, domElement, initialViewpoint) {
-  camera.fov = initialViewpoint.fov ?? 44;
+  let baseFov = initialViewpoint.fov ?? 44;
+  camera.fov = adaptOrbitFov(baseFov, camera.aspect);
   camera.position.set(...initialViewpoint.position);
   camera.updateProjectionMatrix();
 
@@ -28,7 +34,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   let activeZone = initialViewpoint.zone || 'exterior';
   let activeBounds = initialViewpoint.bounds || null;
   let transitioning = false;
-  let desiredFov = initialViewpoint.fov ?? 44;
+  let desiredFov = adaptOrbitFov(baseFov, camera.aspect);
   const desiredPos = new THREE.Vector3(...initialViewpoint.position);
   const desiredTarget = new THREE.Vector3(...initialViewpoint.target);
 
@@ -82,7 +88,8 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     activeBounds = viewpoint.bounds || null;
     desiredPos.set(...viewpoint.position);
     desiredTarget.set(...viewpoint.target);
-    desiredFov = viewpoint.fov ?? 44;
+    baseFov = viewpoint.fov ?? 44;
+    desiredFov = adaptOrbitFov(baseFov, camera.aspect);
 
     const isInterior = activeZone === 'interior';
     controls.minDistance = viewpoint.minDistance ?? (isInterior ? 2.0 : 7.5);
@@ -127,7 +134,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       startPos: camera.position.clone(),
       startTarget: controls.target.clone(),
       startFov: camera.fov,
-      endFov: fov,
+      endFov: fov != null ? adaptOrbitFov(fov, camera.aspect) : null,
       zone,
       bounds,
       duration: Math.max(0.15, duration),
@@ -229,5 +236,11 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     controls.dispose();
   }
 
-  return { controls, goToViewpoint, playPath, cancelPath, isPathActive, update, dispose };
+  function refreshFov() {
+    desiredFov = adaptOrbitFov(baseFov, camera.aspect);
+    camera.fov = desiredFov;
+    camera.updateProjectionMatrix();
+  }
+
+  return { controls, goToViewpoint, playPath, cancelPath, isPathActive, refreshFov, update, dispose };
 }

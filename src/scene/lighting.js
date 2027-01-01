@@ -179,25 +179,25 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       target.interiorEmissive * 0.6,
       t
     );
-    // Keep plaster walls nearly zero self-glow so real window sun & mullions carve depth!
+    // Keep plaster walls strictly zero self-glow in daylight (Normiepedia §8: sun + sky only!)
     materials.interiorWall.emissiveIntensity = THREE.MathUtils.lerp(
       materials.interiorWall.emissiveIntensity,
-      target.interiorEmissive * 0.045,
+      target.interiorEmissive > 0.15 ? target.interiorEmissive * 0.035 : 0.0,
       t
     );
     materials.sheerCurtain.emissiveIntensity = THREE.MathUtils.lerp(
       materials.sheerCurtain.emissiveIntensity,
-      target.interiorEmissive * 0.14,
+      target.interiorEmissive > 0.15 ? target.interiorEmissive * 0.12 : 0.0,
       t
     );
     materials.interiorCeilingGlow.emissiveIntensity = THREE.MathUtils.lerp(
       materials.interiorCeilingGlow.emissiveIntensity,
-      target.interiorEmissive > 0.2 ? target.interiorEmissive * 1.45 : 0.12,
+      target.interiorEmissive > 0.2 ? target.interiorEmissive * 1.45 : 0.0,
       t
     );
     materials.soffitGlow.emissiveIntensity = THREE.MathUtils.lerp(
       materials.soffitGlow.emissiveIntensity,
-      target.exteriorLightIntensity > 0.3 ? 1.85 : 0.06,
+      target.exteriorLightIntensity > 0.3 ? 1.85 : 0.0,
       t
     );
     materials.bollardGlow.emissiveIntensity = THREE.MathUtils.lerp(
@@ -207,7 +207,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     );
     materials.poolLed.emissiveIntensity = THREE.MathUtils.lerp(
       materials.poolLed.emissiveIntensity,
-      target.poolLightIntensity > 0.5 ? 1.9 : 0.15,
+      target.poolLightIntensity > 0.5 ? 1.9 : 0.0,
       t
     );
 

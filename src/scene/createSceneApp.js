@@ -14,6 +14,8 @@ import { buildFloorHotspots } from './floorHotspots.js';
 import { createSlidingDoorSet } from './slidingDoors.js';
 import { createScaleFigure } from './scaleFigure.js';
 import { TOUR_LEGS, SCALE_FIGURE_SPOTS } from './tourPlan.js';
+import { createFirstPersonRig } from './firstPersonRig.js';
+import { createFootstepAudio } from './footstepAudio.js';
 
 const isTouchDevice =
   typeof window !== 'undefined' &&
@@ -30,20 +32,25 @@ export function createSceneApp(
     onLoadProgress,
     onTourChange,
     onFloorHover,
+    onZoneChange,
+    onTogglePhone,
+    onPhoneAction,
+    onRoomLoading,
   } = {}
 ) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: !isTouchDevice,
+    antialias: true,
     powerPreference: 'default',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.0 : 1.25));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isTouchDevice ? 1.2 : 1.45));
   renderer.setSize(
     canvas.clientWidth || window.innerWidth,
     canvas.clientHeight || window.innerHeight,
     false
   );
-  renderer.shadowMap.enabled = !isTouchDevice;
+  // Baked once during the loader (autoUpdate = false) for crisp sunlight depth at near-zero per-frame cost
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // Static directional shadows only re-bake when lighting changes or a GLB batch attaches!
   renderer.shadowMap.autoUpdate = false;
@@ -58,9 +65,10 @@ export function createSceneApp(
     44,
     (canvas.clientWidth || window.innerWidth) /
       Math.max(1, canvas.clientHeight || window.innerHeight),
-    0.2,
-    12000
+    0.08,
+    9500
   );
+  scene.add(camera);
 
   const startView = VIEWPOINTS.find((v) => v.id === initialView) || VIEWPOINTS[0];
   const cameraRig = createCameraRig(camera, canvas, startView);
@@ -68,10 +76,33 @@ export function createSceneApp(
   let walkMode = false;
   let savedOrbitView = startView;
 
+  const assetLoader = createAssetLoader(renderer);
+  const footstepAudio = createFootstepAudio();
+  const firstPersonRig = createFirstPersonRig(camera, assetLoader);
+  let phoneOpen = false;
+
+  const unlockAudio = () => footstepAudio.unlock();
+  window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+  window.addEventListener('keydown', unlockAudio, { once: true, passive: true });
+
   const walkController = createWalkController(camera, canvas, {
     onPortalChange: (portal) => {
       activePortalRef = portal;
       onPortalChange?.(portal);
+    },
+    onStep: ({ surface, sprinting }) => {
+      footstepAudio.playStep(surface, sprinting);
+    },
+    onLand: ({ surface }) => {
+      footstepAudio.playLand(surface);
+    },
+    onZoneChange: (zoneId) => {
+      firstPersonRig.setZone(zoneId);
+      onZoneChange?.(zoneId);
+      loadRoomDetails(zoneId);
+    },
+    onTogglePhone: (forceState) => {
+      onTogglePhone?.(forceState);
     },
     onExitWalk,
   });
@@ -143,7 +174,6 @@ export function createSceneApp(
   // - ZERO background timers fire after the loader closes (no post-load stutter or freeze).
   // - Small interior micro-props load on-demand ONLY when the user enters that specific room.
   const anchors = { ...environment.anchors, ...villa.anchors };
-  const assetLoader = createAssetLoader(renderer);
   assetLoader.applyPBROverrides(PBR_TEXTURE_OVERRIDES, materials);
 
   const CORE_KEYS = [
@@ -152,6 +182,8 @@ export function createSceneApp(
     'suv',
     'gardenHedge',
     'gardenTopiary',
+    'gardenGrassTuft',
+    'gardenShrub',
     'poolLoungers',
     'poolUmbrella',
     'gardenSofa',
@@ -184,35 +216,82 @@ export function createSceneApp(
     }, 240);
   };
 
+  const ROOM_LABELS = {
+    living: 'Living Room',
+    bedroom: 'Master Suite',
+    bathroom: 'Master Bath',
+    balcony: 'Balcony',
+    rooftop: 'Terrace',
+  };
+
   const loadedRooms = new Set();
+  const roomLoadPromises = new Map();
   let allResults = { loaded: [], failed: [] };
 
-  const loadRoomDetails = (roomId) => {
-    if (!roomId || loadedRooms.has(roomId) || tourActive) return Promise.resolve(allResults);
+  const loadRoomDetails = (roomId, { showOverlay = false } = {}) => {
+    if (!roomId || tourActive) return Promise.resolve(allResults);
+    if (loadedRooms.has(roomId)) return Promise.resolve(allResults);
+    if (roomLoadPromises.has(roomId)) {
+      if (showOverlay) {
+        onRoomLoading?.({ active: true, label: `Loading ${ROOM_LABELS[roomId] || roomId}…`, progress: 45 });
+        roomLoadPromises.get(roomId).finally(() => onRoomLoading?.({ active: false, label: '', progress: 100 }));
+      }
+      return roomLoadPromises.get(roomId);
+    }
+
     const keys = (ROOM_MICRO_KEYS[roomId] || []).filter((k) => MODEL_MANIFEST[k]?.enabled);
-    if (!keys.length) return Promise.resolve(allResults);
-    loadedRooms.add(roomId);
-    return assetLoader
+    if (!keys.length) {
+      loadedRooms.add(roomId);
+      return Promise.resolve(allResults);
+    }
+
+    if (showOverlay) {
+      onRoomLoading?.({ active: true, label: `Loading ${ROOM_LABELS[roomId] || roomId}…`, progress: 12 });
+    }
+
+    const p = assetLoader
       .loadAndAttachModels(MODEL_MANIFEST, anchors, {
         keysFilter: keys,
-        batchSize: 1,
-        delayMs: 90,
+        batchSize: showOverlay ? 2 : 1,
+        delayMs: showOverlay ? 18 : 110,
         skipClear: true,
         onBatchLoaded: null,
+        onProgress: showOverlay
+          ? (done, total) => {
+              onRoomLoading?.({
+                active: true,
+                label: `Loading ${ROOM_LABELS[roomId] || roomId}…`,
+                progress: Math.min(98, Math.round(12 + (done / Math.max(1, total)) * 86)),
+              });
+            }
+          : null,
       })
       .then((res) => {
+        loadedRooms.add(roomId);
+        roomLoadPromises.delete(roomId);
         allResults = {
           loaded: [...allResults.loaded, ...res.loaded],
           failed: [...allResults.failed, ...res.failed],
         };
         if (window.__auraVilla) window.__auraVilla.assets = allResults;
         markShadowDirty();
+        if (showOverlay) {
+          onRoomLoading?.({ active: false, label: '', progress: 100 });
+        }
+        return allResults;
+      })
+      .catch(() => {
+        roomLoadPromises.delete(roomId);
+        if (showOverlay) onRoomLoading?.({ active: false, label: '', progress: 100 });
         return allResults;
       });
+
+    roomLoadPromises.set(roomId, p);
+    return p;
   };
 
   // Alias preserved for room fly-ins — loads ONLY the requested room on demand
-  const startLazyInteriorLoad = (roomId) => loadRoomDetails(roomId);
+  const startLazyInteriorLoad = (roomId, opts) => loadRoomDetails(roomId, opts);
 
   const stageLabelForKey = (key) => {
     if (/tree|palm|hedge|topiary/i.test(key)) return 'Arranging landscape & trees';
@@ -262,8 +341,30 @@ export function createSceneApp(
   }
 
   function onCanvasPointerMove(event) {
-    if (tourActive || event.pointerType === 'touch') return;
+    if (tourActive) return;
+    if (phoneOpen) {
+      if (event.pointerType === 'touch') return;
+      const screenMesh = firstPersonRig.getScreenMesh();
+      if (screenMesh) {
+        updatePointerNdc(event);
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObject(screenMesh, false);
+        const hovering = hits.length ? firstPersonRig.handleScreenHover(hits[0].uv) : firstPersonRig.handleScreenHover(null);
+        canvas.style.cursor = hovering ? 'pointer' : '';
+      }
+      return;
+    }
+    if (event.pointerType === 'touch') return;
     if (walkMode) {
+      updatePointerNdc(event);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const phoneHits = raycaster.intersectObjects(firstPersonRig.phoneHitTargets, false);
+      if (phoneHits.length) {
+        canvas.style.cursor = 'pointer';
+        hideWalkRing();
+        return;
+      }
+      canvas.style.cursor = '';
       const hit = pickWalkFloor(event);
       if (hit) {
         walkRing.position.set(hit.x, hit.y + 0.012, hit.z);
@@ -290,10 +391,41 @@ export function createSceneApp(
     const down = pointerDownPos;
     pointerDownPos = null;
     if (!down) return;
-    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 7) return; // that was a drag
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > 9) return; // that was a drag
     if (tourActive) return;
 
+    // When the 3D held phone is raised, raycast directly onto its OLED screen UI
+    if (phoneOpen) {
+      updatePointerNdc(event);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const screenMesh = firstPersonRig.getScreenMesh();
+      if (screenMesh) {
+        const screenHits = raycaster.intersectObject(screenMesh, false);
+        if (screenHits.length) {
+          const btn = firstPersonRig.handleScreenTap(screenHits[0].uv);
+          if (btn) {
+            footstepAudio.playTap();
+            onPhoneAction?.(btn);
+          }
+          return;
+        }
+      }
+      // Tapping outside the 3D phone lowers it cleanly
+      const bodyHits = raycaster.intersectObjects(firstPersonRig.phoneHitTargets, false);
+      if (!bodyHits.length) {
+        onTogglePhone?.(false);
+      }
+      return;
+    }
+
     if (walkMode) {
+      updatePointerNdc(event);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const phoneHits = raycaster.intersectObjects(firstPersonRig.phoneHitTargets, false);
+      if (phoneHits.length) {
+        onTogglePhone?.(true);
+        return;
+      }
       const hit = pickWalkFloor(event);
       if (hit) {
         walkRing.position.set(hit.x, hit.y + 0.012, hit.z);
@@ -494,9 +626,8 @@ export function createSceneApp(
   function setViewpoint(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
-    loadRoomDetails(viewId);
+    loadRoomDetails(viewId, { showOverlay: true });
     savedOrbitView = vp;
-    if (vp.zone === 'interior') startLazyInteriorLoad();
     if (walkMode) {
       walkController.enable(zoneFromViewpoint(vp), { restoreSaved: false });
     } else if (FLY_IN_LEGS[viewId] && !isInsideBounds(vp.bounds)) {
@@ -511,7 +642,7 @@ export function createSceneApp(
     walkMode = Boolean(active);
     if (walkMode) {
       stopTour();
-      startLazyInteriorLoad(viewId);
+      if (startZone) loadRoomDetails(startZone);
       canvas.style.cursor = '';
       onFloorHover?.(null);
       cameraRig.controls.enabled = false;
@@ -541,8 +672,14 @@ export function createSceneApp(
         }
       }
       walkController.enable(zone, { restoreSaved });
+      firstPersonRig.setVisible(true);
+      firstPersonRig.setZone(walkController.getZone());
     } else {
       walkController.disable();
+      firstPersonRig.setVisible(false);
+      firstPersonRig.setPhoneOpen(false);
+      phoneOpen = false;
+      walkController.setInputLocked(false);
       hideWalkRing();
       cameraRig.controls.enabled = true;
       cameraRig.goToViewpoint(savedOrbitView, true);
@@ -551,16 +688,60 @@ export function createSceneApp(
 
   function enterActivePortal() {
     if (!activePortalRef) return;
+    footstepAudio.playTravelCue();
+    if (activePortalRef.toZone) {
+      loadRoomDetails(activePortalRef.toZone, { showOverlay: !loadedRooms.has(activePortalRef.toZone) });
+    }
     walkController.triggerPortal(activePortalRef);
+  }
+
+  function setPhoneOpen(open) {
+    const next = Boolean(open);
+    if (next !== phoneOpen) {
+      footstepAudio.playPhoneCue(next);
+    }
+    phoneOpen = next;
+    firstPersonRig.setPhoneOpen(next);
+    walkController.setInputLocked(next);
+    if (!walkMode) {
+      cameraRig.controls.enabled = !next;
+      firstPersonRig.setVisible(next);
+    }
+    if (next) hideWalkRing();
+    else canvas.style.cursor = '';
+  }
+
+  function navigateFromPhone(viewId) {
+    setPhoneOpen(false);
+    footstepAudio.playTravelCue();
+    const needsOverlay = Boolean(ROOM_MICRO_KEYS[viewId] && !loadedRooms.has(viewId));
+    loadRoomDetails(viewId, { showOverlay: needsOverlay });
+    if (walkMode && viewId !== 'top') {
+      const moved = walkController.teleportToZone(viewId);
+      if (moved) {
+        firstPersonRig.setZone(viewId);
+        return true;
+      }
+    }
+    setViewpoint(viewId);
+    return true;
+  }
+
+  function syncPhoneUI(partial) {
+    firstPersonRig.setUIState(partial);
+  }
+
+  function setMuted(muted) {
+    footstepAudio.setMuted(muted);
   }
 
   function setLightingPreset(presetId) {
     const preset = LIGHTING_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     lighting.applyPreset(preset, false);
+    firstPersonRig.setPresetLabel(preset.id);
     // Re-bake directional sun shadow once per preset transition burst
-    setTimeout(markShadowDirty, 450);
-    markShadowDirty();
+    renderer.shadowMap.needsUpdate = true;
   }
 
   function handleResize() {
@@ -570,6 +751,9 @@ export function createSceneApp(
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    if (walkMode) walkController.refreshFov();
+    else cameraRig.refreshFov();
+    firstPersonRig.refreshAlignment();
   }
   window.addEventListener('resize', handleResize);
   handleResize();
@@ -579,6 +763,7 @@ export function createSceneApp(
   let reportedFirstFrame = false;
   let disposed = false;
   let activeFigureZone = null;
+  let proximityTimer = 0;
 
   // Deterministic startup sequence: bake IBL -> load CORE_KEYS (with real %) -> compile -> warmup frames -> reveal
   const startLoop = () => {
@@ -606,7 +791,34 @@ export function createSceneApp(
 
       if (walkMode) {
         walkController.update(dt);
+        firstPersonRig.setVisible(!tourActive);
+        firstPersonRig.update(dt, walkController.getMotionState());
+
+        // Smart proximity pre-loading: silently stream adjacent room props BEFORE the player crosses the threshold
+        proximityTimer += dt;
+        if (proximityTimer >= 0.45 && !tourActive) {
+          proximityTimer = 0;
+          const st = walkController.getState();
+          const z = walkController.getZone();
+          if (z === 'exterior') {
+            const distFrontDoor = Math.hypot(st.x + 4.4, st.z - 0.9);
+            const distSlider = Math.hypot(st.x - 1.5, st.z + 1.1);
+            if (distFrontDoor < 6.2 || distSlider < 6.2) {
+              loadRoomDetails('living', { showOverlay: false });
+            }
+          } else if (z === 'living') {
+            loadRoomDetails('bedroom', { showOverlay: false });
+            loadRoomDetails('balcony', { showOverlay: false });
+          } else if (z === 'bedroom') {
+            loadRoomDetails('bathroom', { showOverlay: false });
+            loadRoomDetails('rooftop', { showOverlay: false });
+          }
+        }
       } else {
+        firstPersonRig.setVisible(phoneOpen && !tourActive);
+        if (phoneOpen && !tourActive) {
+          firstPersonRig.update(dt, { moving: false, sprinting: false, bobPhase: 0 });
+        }
         cameraRig.update(dt);
       }
 
@@ -633,25 +845,26 @@ export function createSceneApp(
       lighting.ensureEnvBaked?.();
       onLoadProgress?.({ progress: 12, label: 'Loading villa & landscape', ready: false });
 
-      const res = await assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors, {
-        keysFilter: CORE_KEYS,
-        batchSize: 2,
-        delayMs: 12,
-        onProgress: (done, total, key) => {
-          if (disposed) return;
-          const pct = Math.min(86, Math.round(12 + (done / Math.max(1, total)) * 74));
-          onLoadProgress?.({ progress: pct, label: stageLabelForKey(key), ready: false });
-        },
-      });
+      const [res] = await Promise.all([
+        assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors, {
+          keysFilter: CORE_KEYS,
+          batchSize: 2,
+          delayMs: 12,
+          onProgress: (done, total, key) => {
+            if (disposed) return;
+            const pct = Math.min(86, Math.round(12 + (done / Math.max(1, total)) * 74));
+            onLoadProgress?.({ progress: pct, label: stageLabelForKey(key), ready: false });
+          },
+        }),
+        firstPersonRig.loadAssets(),
+      ]);
       if (disposed) return;
 
       allResults = res;
       if (window.__auraVilla) window.__auraVilla.assets = allResults;
 
       onLoadProgress?.({ progress: 91, label: 'Compiling lighting & shaders', ready: false });
-      if (!isTouchDevice) {
-        renderer.shadowMap.needsUpdate = true;
-      }
+      renderer.shadowMap.needsUpdate = true;
       if (typeof renderer.compileAsync === 'function') {
         try {
           await renderer.compileAsync(scene, camera);
@@ -713,8 +926,22 @@ export function createSceneApp(
     setTouchMove: (x, y) => walkController.setTouchMove(x, y),
     setTouchSprint: (s) => walkController.setTouchSprint(s),
     triggerJump: () => walkController.triggerJump(),
+    setPhoneOpen,
+    navigateFromPhone,
+    syncPhoneUI,
+    setMuted,
+    playTap: () => footstepAudio.playTap(),
     dispose() {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+      firstPersonRig.dispose();
+      footstepAudio.dispose();
+      scene.remove(camera);
       disposed = true;
+      if (shadowBakeTimer) {
+        window.clearTimeout(shadowBakeTimer);
+        shadowBakeTimer = null;
+      }
       renderer.setAnimationLoop(null);
       timer.dispose();
       window.removeEventListener('resize', handleResize);

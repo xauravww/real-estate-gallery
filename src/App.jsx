@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { PROPERTY, VIEWPOINTS, LIGHTING_PRESETS } from './config/propertyData.js';
+import { PROPERTY, LIGHTING_PRESETS } from './config/propertyData.js';
 import { VillaCanvas } from './components/VillaCanvas.jsx';
 import { PropertyHeader } from './components/PropertyHeader.jsx';
 import { ControlsDock } from './components/ControlsDock.jsx';
@@ -11,11 +11,12 @@ export default function App() {
   const [activeView, setActiveView] = useState('exterior');
   const [activePreset, setActivePreset] = useState('day');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Walk Mode is the default experience; Spectate is always 1 tap away
   const [walkMode, setWalkMode] = useState(() => {
     try {
-      return window.localStorage?.getItem('aura_villa_walk_mode_v1') === '1';
+      return window.localStorage?.getItem('aura_villa_mode_v2') !== 'spectate';
     } catch {
-      return false;
+      return true;
     }
   });
   const [walkZone, setWalkZone] = useState('exterior');
@@ -26,7 +27,15 @@ export default function App() {
   const [tourCommand, setTourCommand] = useState(null);
   const [scaleOn, setScaleOn] = useState(false);
   const [floorHover, setFloorHover] = useState(null);
-  const [loadState, setLoadState] = useState({ progress: 0, label: 'Initializing residence', ready: false });
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [roomLoading, setRoomLoading] = useState({ active: false, label: '', progress: 0 });
+  const [loadState, setLoadState] = useState({
+    progress: 0,
+    label: 'Initializing residence',
+    ready: false,
+  });
+
   const sceneApiRef = useRef(null);
   const bookBtnRef = useRef(null);
   const cmdSeqRef = useRef(0);
@@ -36,10 +45,9 @@ export default function App() {
   };
 
   const openDrawer = useCallback(() => {
+    setPhoneOpen(false);
     setTourActive(false);
     setTourLabel('');
-    setWalkMode(false);
-    setActivePortal(null);
     setDrawerOpen(true);
   }, []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
@@ -50,54 +58,34 @@ export default function App() {
   }, []);
 
   const handleToggleTour = useCallback(() => {
+    setPhoneOpen(false);
     setTourActive((prev) => {
       const next = !prev;
-      setTourCommand({ type: next ? 'start' : 'stop', seq: nextSeq() });
       if (next) {
         setWalkMode(false);
         setActivePortal(null);
         try {
-          window.localStorage?.setItem('aura_villa_walk_mode_v1', '0');
+          window.localStorage?.setItem('aura_villa_mode_v2', 'spectate');
         } catch {}
+        window.setTimeout(() => {
+          setTourCommand({ type: 'start', seq: nextSeq() });
+        }, 40);
+      } else {
+        setTourCommand({ type: 'stop', seq: nextSeq() });
       }
       return next;
     });
   }, []);
 
-  const handleToggleScale = useCallback(() => setScaleOn((prev) => !prev), []);
-
-  const handleSelectView = useCallback((viewId) => {
-    setTourActive(false);
-    setTourLabel('');
-    setFloorHover(null);
-    setActiveView(viewId);
-    const zone =
-      viewId === 'rooftop'
-        ? 'rooftop'
-        : viewId === 'balcony'
-          ? 'balcony'
-          : viewId === 'bathroom'
-            ? 'bathroom'
-            : viewId === 'bedroom'
-              ? 'bedroom'
-              : viewId === 'living'
-                ? 'living'
-                : 'exterior';
-    setWalkZone(zone);
-    setWalkMode(false);
-    setActivePortal(null);
-    try {
-      window.localStorage?.setItem('aura_villa_walk_mode_v1', '0');
-    } catch {}
-  }, []);
-
   const handleToggleWalk = useCallback(() => {
+    setPhoneOpen(false);
     setTourActive(false);
     setTourLabel('');
+    setTourCommand({ type: 'stop', seq: nextSeq() });
     setWalkMode((prev) => {
       const next = !prev;
       try {
-        window.localStorage?.setItem('aura_villa_walk_mode_v1', next ? '1' : '0');
+        window.localStorage?.setItem('aura_villa_mode_v2', next ? 'walk' : 'spectate');
       } catch {}
       if (!next) setActivePortal(null);
       return next;
@@ -105,19 +93,59 @@ export default function App() {
   }, []);
 
   const handleExitWalk = useCallback(() => {
+    setPhoneOpen(false);
     try {
-      window.localStorage?.setItem('aura_villa_walk_mode_v1', '0');
+      window.localStorage?.setItem('aura_villa_mode_v2', 'spectate');
     } catch {}
     setWalkMode(false);
     setActivePortal(null);
   }, []);
 
+  const handleTogglePhone = useCallback((forceState) => {
+    setPhoneOpen((prev) => (typeof forceState === 'boolean' ? forceState : !prev));
+  }, []);
+
+  const handlePhoneNavigate = useCallback(
+    (viewId) => {
+      setPhoneOpen(false);
+      setTourActive(false);
+      setTourLabel('');
+      setActiveView(viewId);
+
+      if (viewId === 'top') {
+        setWalkMode(false);
+        setActivePortal(null);
+        try {
+          window.localStorage?.setItem('aura_villa_mode_v2', 'spectate');
+        } catch {}
+        window.setTimeout(() => sceneApiRef.current?.setViewpoint('top'), 30);
+        return;
+      }
+
+      const zone =
+        viewId === 'rooftop'
+          ? 'rooftop'
+          : viewId === 'balcony'
+            ? 'balcony'
+            : viewId === 'bathroom'
+              ? 'bathroom'
+              : viewId === 'bedroom'
+                ? 'bedroom'
+                : viewId === 'living'
+                  ? 'living'
+                  : 'exterior';
+      setWalkZone(zone);
+      sceneApiRef.current?.navigateFromPhone(viewId);
+    },
+    []
+  );
+
   const handlePortalTrigger = useCallback(() => {
-    setWalkCommand({ type: 'portal', seq: nextSeq() });
+    sceneApiRef.current?.enterActivePortal();
   }, []);
 
   const handleJump = useCallback(() => {
-    setWalkCommand({ type: 'jump', seq: nextSeq() });
+    sceneApiRef.current?.triggerJump();
   }, []);
 
   const handleJoystickMove = useCallback((x, y) => {
@@ -127,6 +155,35 @@ export default function App() {
   const handleSprint = useCallback((active) => {
     sceneApiRef.current?.setTouchSprint(active);
   }, []);
+
+  const handleToggleMute = useCallback(() => {
+    setMuted((prev) => !prev);
+  }, []);
+
+  const handleSelectPreset = useCallback((presetId) => {
+    sceneApiRef.current?.playTap?.();
+    setActivePreset(presetId);
+  }, []);
+
+  const handlePhoneAction = useCallback(
+    (btn) => {
+      if (!btn) return;
+      if (btn.action === 'close') {
+        setPhoneOpen(false);
+      } else if (btn.action === 'navigate' && btn.value) {
+        handlePhoneNavigate(btn.value);
+      } else if (btn.action === 'preset' && btn.value) {
+        handleSelectPreset(btn.value);
+      } else if (btn.action === 'tour') {
+        handleToggleTour();
+      } else if (btn.action === 'toggleWalk') {
+        handleToggleWalk();
+      } else if (btn.action === 'book') {
+        openDrawer();
+      }
+    },
+    [handlePhoneNavigate, handleSelectPreset, handleToggleTour, handleToggleWalk, openDrawer]
+  );
 
   return (
     <main className="app-shell">
@@ -138,11 +195,18 @@ export default function App() {
         walkCommand={walkCommand}
         tourCommand={tourCommand}
         scaleOn={scaleOn}
+        phoneOpen={phoneOpen}
+        tourActive={tourActive}
+        muted={muted}
         sceneApiRef={sceneApiRef}
         onPortalChange={setActivePortal}
         onTourChange={handleTourChange}
         onFloorHover={setFloorHover}
         onExitWalk={handleExitWalk}
+        onZoneChange={setWalkZone}
+        onTogglePhone={handleTogglePhone}
+        onPhoneAction={handlePhoneAction}
+        onRoomLoading={setRoomLoading}
         onLoadProgress={setLoadState}
       />
 
@@ -156,25 +220,37 @@ export default function App() {
       <div className="hud-layer">
         <PropertyHeader
           property={PROPERTY}
+          walkMode={walkMode}
+          phoneOpen={phoneOpen}
+          muted={muted}
+          onTogglePhone={() => handleTogglePhone()}
+          onToggleWalk={handleToggleWalk}
+          onToggleMute={handleToggleMute}
           onBookVisit={openDrawer}
           bookBtnRef={bookBtnRef}
         />
+
+        {roomLoading.active ? (
+          <div className="room-load-pill" role="status" aria-live="polite">
+            <span className="room-load-label">{roomLoading.label}</span>
+            <span className="room-load-pct">{roomLoading.progress}%</span>
+          </div>
+        ) : null}
 
         {tourActive ? (
           <div className="tour-banner" role="status">
             <span className="tour-dot" aria-hidden="true" />
             <span className="tour-label">{tourLabel || 'Touring'}</span>
-            <span className="tour-hint">Drag or scroll to take over</span>
           </div>
         ) : null}
 
         {!walkMode && !tourActive && floorHover ? (
           <div className="floor-hover-hint" role="status">
-            Click to fly into the {floorHover.label}
+            {floorHover.label}
           </div>
         ) : null}
 
-        {walkMode && activePortal ? (
+        {walkMode && !phoneOpen && activePortal ? (
           <div className="portal-prompt-wrap">
             <button type="button" className="portal-cta" onClick={handlePortalTrigger}>
               {activePortal.label} <span className="portal-key">E</span>
@@ -183,49 +259,54 @@ export default function App() {
         ) : null}
 
         <div className="hud-bottom">
-          {walkMode ? (
-            <div className="walk-hud-row">
+          {walkMode && !phoneOpen ? (
+            <div className="mobile-walk-controls">
               <div className="joystick-slot">
                 <VirtualJoystick onMove={handleJoystickMove} size={108} />
               </div>
 
-              <div className="walk-pad" role="group" aria-label="Walk mode actions">
-                <button type="button" className="walk-action-btn" onClick={handleJump}>
-                  Jump <span className="dock-kbd-plain">(Space)</span>
-                </button>
+              <div className="mobile-action-pad" role="group" aria-label="Walk actions">
                 <button
                   type="button"
-                  className="walk-action-btn"
+                  className="circle-action-btn"
                   onPointerDown={() => handleSprint(true)}
                   onPointerUp={() => handleSprint(false)}
                   onPointerCancel={() => handleSprint(false)}
                   onPointerLeave={() => handleSprint(false)}
+                  aria-label="Hold to Sprint"
+                  title="Sprint"
                 >
-                  Sprint <span className="dock-kbd-plain">(Shift)</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M13 2 4.5 13h6.5L10 22l9.5-11H13l0-9Z" />
+                  </svg>
+                </button>
+
+                <button
+                  type="button"
+                  className="circle-action-btn"
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    handleJump();
+                  }}
+                  aria-label="Jump"
+                  title="Jump"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 19V5M6 11l6-6 6 6" />
+                  </svg>
                 </button>
               </div>
             </div>
+          ) : !walkMode ? (
+            <ControlsDock
+              presets={LIGHTING_PRESETS}
+              activePreset={activePreset}
+              onSelectPreset={handleSelectPreset}
+              onToggleWalk={handleToggleWalk}
+              tourActive={tourActive}
+              onToggleTour={handleToggleTour}
+            />
           ) : null}
-
-          <ControlsDock
-            viewpoints={VIEWPOINTS}
-            activeView={activeView}
-            onSelectView={handleSelectView}
-            presets={LIGHTING_PRESETS}
-            activePreset={activePreset}
-            onSelectPreset={setActivePreset}
-            walkMode={walkMode}
-            onToggleWalk={handleToggleWalk}
-            tourActive={tourActive}
-            onToggleTour={handleToggleTour}
-            scaleOn={scaleOn}
-            onToggleScale={handleToggleScale}
-          />
-          <p className="orbit-hint">
-            {walkMode
-              ? 'WASD to walk · Click the floor to glide there · Drag to look · Space to jump · Esc to exit'
-              : 'Click a floor or room to fly in · Drag to orbit · Scroll to zoom · Tour for a guided walkthrough'}
-          </p>
         </div>
       </div>
 

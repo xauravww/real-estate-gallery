@@ -79,12 +79,12 @@ export function createAssetLoader(renderer) {
             mat.roughness = Math.min(Math.max(mat.roughness ?? 0.42, 0.30), 0.58);
             mat.metalness = 0.0;
             if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.96);
-          } else if (/leaf|leaves|plant|palm|foliage|fern|branch|moss|ficus/i.test(hint)) {
+          } else if (/leaf|leaves|plant|palm|foliage|fern|branch|moss|ficus|grass|bermuda|shrub|bush|tuft/i.test(hint)) {
             mat.roughness = Math.max(mat.roughness ?? 0.76, 0.74);
             mat.metalness = 0.0;
             if ('envMapIntensity' in mat) mat.envMapIntensity = Math.min(envIntensity, 0.68);
-            if (mat.transparent || mat.alphaTest > 0 || /leaf|leaves|palm|foliage/i.test(hint)) {
-              mat.alphaTest = 0.38;
+            if (mat.transparent || mat.alphaTest > 0 || /leaf|leaves|palm|foliage|grass|bermuda|shrub|bush|tuft/i.test(hint)) {
+              mat.alphaTest = 0.36;
               mat.transparent = false;
               mat.depthWrite = true;
               mat.side = THREE.DoubleSide;
@@ -358,6 +358,7 @@ export function createAssetLoader(renderer) {
   }
 
   return {
+    loadGLTF: (url) => gltfLoader.loadAsync(url),
     loadAndAttachModels,
     applyPBROverrides,
     update,

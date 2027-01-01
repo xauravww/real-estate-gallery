@@ -1,30 +1,94 @@
-export function PropertyHeader({ property, onBookVisit, bookBtnRef }) {
+export function PropertyHeader({
+  property,
+  walkMode,
+  phoneOpen,
+  muted,
+  onTogglePhone,
+  onToggleWalk,
+  onToggleMute,
+  onBookVisit,
+  bookBtnRef,
+}) {
   return (
     <header className="hud-top">
-      <section className="property-card" aria-label="Property summary">
-        <div className="property-head">
-          <h1 className="property-name">{property.name}</h1>
-          <span className="property-price">{property.price}</span>
-        </div>
-        <p className="property-location">{property.location}</p>
-        <dl className="property-specs">
-          {property.specs.map((spec) => (
-            <div key={spec.label} className="spec-item">
-              <dt className="sr-only">{spec.label}</dt>
-              <dd>{spec.value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <div className="brand-pill" aria-label="Property summary">
+        <h1 className="brand-title">{property.name}</h1>
+        <span className="brand-sep" aria-hidden="true" />
+        <span className="brand-price">{property.price}</span>
+      </div>
 
-      <button
-        ref={bookBtnRef}
-        type="button"
-        className="visit-cta"
-        onClick={onBookVisit}
-      >
-        Book a Visit
-      </button>
+      <div className="top-actions" role="toolbar" aria-label="Quick controls">
+        <button
+          type="button"
+          className={`icon-fab${phoneOpen ? ' active' : ''}`}
+          onClick={onTogglePhone}
+          title="Open Phone Navigator (M)"
+          aria-label="Open Phone Navigator"
+          aria-pressed={phoneOpen}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="6.5" y="2.5" width="11" height="19" rx="2.4" />
+            <path d="M10.5 5.5h3M11.5 18.5h1" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          className={`icon-fab${!walkMode ? ' active' : ''}`}
+          onClick={onToggleWalk}
+          title={walkMode ? 'Spectate Mode' : 'Walk Mode'}
+          aria-label={walkMode ? 'Switch to Spectate Mode' : 'Switch to Walk Mode'}
+          aria-pressed={!walkMode}
+        >
+          {walkMode ? (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M2 12s3.8-6.5 10-6.5S22 12 22 12s-3.8 6.5-10 6.5S2 12 2 12Z" />
+              <circle cx="12" cy="12" r="2.7" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="13" cy="5" r="2" />
+              <path d="m10 21 1.6-6.2L9.5 12l2.5-3 3.2 2.4L18 12" />
+              <path d="m15 21-1.5-5" />
+            </svg>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`icon-fab${muted ? ' muted' : ''}`}
+          onClick={onToggleMute}
+          title={muted ? 'Unmute footsteps' : 'Mute footsteps'}
+          aria-label={muted ? 'Unmute footsteps' : 'Mute footsteps'}
+          aria-pressed={muted}
+        >
+          {muted ? (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path d="m22 9-6 6M16 9l6 6" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M11 5 6 9H3v6h3l5 4V5Z" />
+              <path d="M15.5 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12" />
+            </svg>
+          )}
+        </button>
+
+        <button
+          ref={bookBtnRef}
+          type="button"
+          className="icon-fab accent"
+          onClick={onBookVisit}
+          title="Book a Visit"
+          aria-label="Book a Visit"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+            <path d="M8 3v4M16 3v4M3.5 10h17" />
+          </svg>
+        </button>
+      </div>
     </header>
   );
 }

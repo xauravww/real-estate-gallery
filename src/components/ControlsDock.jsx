@@ -1,122 +1,83 @@
+const MOOD_ICONS = {
+  day: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" />
+    </svg>
+  ),
+  golden: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3v3M5.6 7.6 7.7 9.7M18.4 7.6l-2.1 2.1M3 16h18" />
+      <path d="M7.5 16a4.5 4.5 0 0 1 9 0" />
+      <path d="M6 20h12" />
+    </svg>
+  ),
+  evening: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5Z" />
+    </svg>
+  ),
+};
+
 export function ControlsDock({
-  viewpoints,
-  activeView,
-  onSelectView,
   presets,
   activePreset,
   onSelectPreset,
-  walkMode,
   onToggleWalk,
   tourActive,
   onToggleTour,
-  scaleOn,
-  onToggleScale,
 }) {
-  const exteriorViews = viewpoints.filter((vp) => vp.zone !== 'interior');
-  const interiorViews = viewpoints.filter((vp) => vp.zone === 'interior');
-
-  const renderViewBtn = (vp) => {
-    const active = !walkMode && vp.id === activeView;
-    return (
-      <button
-        key={vp.id}
-        type="button"
-        className={`dock-btn${vp.zone === 'interior' ? ' interior-btn' : ''}${active ? ' active' : ''}`}
-        aria-pressed={active}
-        onClick={() => onSelectView(vp.id)}
-      >
-        {vp.label}
-      </button>
-    );
-  };
-
   return (
-    <nav className="dock-wrap" aria-label="Camera views and lighting">
-      <div className="controls-dock">
+    <nav className="mini-spectate-bar" aria-label="Spectate controls">
+      <button
+        type="button"
+        className="mini-icon-btn accent"
+        onClick={onToggleWalk}
+        title="Walk Mode"
+        aria-label="Walk Mode"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="13" cy="5" r="2" />
+          <path d="m10 21 1.6-6.2L9.5 12l2.5-3 3.2 2.4L18 12" />
+          <path d="m15 21-1.5-5" />
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        className={`mini-icon-btn${tourActive ? ' active' : ''}`}
+        onClick={onToggleTour}
+        title={tourActive ? 'Pause Tour' : 'Guided Tour'}
+        aria-label={tourActive ? 'Pause Tour' : 'Guided Tour'}
+        aria-pressed={tourActive}
+      >
+        {tourActive ? (
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+          </svg>
+        )}
+      </button>
+
+      <span className="mini-bar-sep" aria-hidden="true" />
+
+      {presets.map((preset) => (
         <button
+          key={preset.id}
           type="button"
-          className={`dock-btn tour-btn${tourActive ? ' active' : ''}`}
-          aria-pressed={tourActive}
-          onClick={onToggleTour}
+          className={`mini-icon-btn${preset.id === activePreset ? ' active' : ''}`}
+          onClick={() => onSelectPreset(preset.id)}
+          title={preset.label}
+          aria-label={preset.label}
+          aria-pressed={preset.id === activePreset}
         >
-          {tourActive ? (
-            <>
-              <span className="dock-icon" aria-hidden="true">
-                &#10074;&#10074;
-              </span>
-              Pause Tour
-            </>
-          ) : (
-            <>
-              <span className="dock-icon" aria-hidden="true">
-                &#9654;
-              </span>
-              Tour
-            </>
-          )}
+          {MOOD_ICONS[preset.id]}
         </button>
-
-        <button
-          type="button"
-          className={`dock-btn scale-btn${scaleOn ? ' active' : ''}`}
-          aria-pressed={scaleOn}
-          title="Show a 6 ft (1.83 m) human figure so you can judge ceiling height and door width"
-          onClick={onToggleScale}
-        >
-          6 ft Scale
-        </button>
-
-        <span className="dock-divider" aria-hidden="true" />
-
-        <button
-          type="button"
-          className={`dock-btn walk-btn${walkMode ? ' active' : ''}`}
-          aria-pressed={walkMode}
-          onClick={onToggleWalk}
-        >
-          {walkMode ? (
-            <>
-              Exit Walk <kbd className="dock-kbd">Esc</kbd>
-            </>
-          ) : (
-            'Walk Mode'
-          )}
-        </button>
-
-        <span className="dock-divider" aria-hidden="true" />
-
-        <div className="dock-group" role="group" aria-label="Exterior viewpoints">
-          {exteriorViews.map(renderViewBtn)}
-        </div>
-
-        {interiorViews.length > 0 ? (
-          <>
-            <span className="dock-divider" aria-hidden="true" />
-            <div className="dock-group" role="group" aria-label="Interior viewpoints">
-              {interiorViews.map(renderViewBtn)}
-            </div>
-          </>
-        ) : null}
-
-        <span className="dock-divider" aria-hidden="true" />
-
-        <div className="dock-group" role="group" aria-label="Lighting moods">
-          {presets.map((preset) => {
-            const active = preset.id === activePreset;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                className={`dock-btn mood-btn${active ? ' active' : ''}`}
-                aria-pressed={active}
-                onClick={() => onSelectPreset(preset.id)}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      ))}
     </nav>
   );
 }

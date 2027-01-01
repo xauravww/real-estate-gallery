@@ -14,7 +14,7 @@ const JUMP_SPEED = 6.2;
 const WALK_SPEED = 3.85;
 const SPRINT_SPEED = 6.1;
 
-const WALK_STATE_KEY = 'aura_villa_walk_state_v2';
+const WALK_STATE_KEY = 'aura_villa_walk_pose_v2';
 
 function readSavedWalkState() {
   try {
@@ -45,7 +45,12 @@ function writeSavedWalkState(state) {
   }
 }
 // smooth portal animations (Enter Room / Go to Master Suite), and pointer + touch look.
-export function createWalkController(camera, domElement, { onPortalChange, onExitWalk } = {}) {
+function computeWalkFov(aspect) {
+  if (aspect >= 1) return 68;
+  return Math.min(86, Math.round(68 + (1 - aspect) * 34));
+}
+
+export function createWalkController(camera, domElement, { onPortalChange, onExitWalk, onStep, onLand, onZoneChange, onTogglePhone } = {}) {
   let enabled = false;
   let zone = 'exterior';
   let activePortal = null;
@@ -70,7 +75,37 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
   let lastPointerX = 0;
   let lastPointerY = 0;
   let lastPortalId = null;
+  let lastZoneReported = null;
+  let stepDistanceAcc = 0;
+  let inputLocked = false;
+  let lastMoving = false;
+  let lastSprinting = false;
   let saveTimer = 0;
+
+  function detectSurface() {
+    if (zone === 'balcony' || zone === 'rooftop') return 'wood';
+    if (zone === 'bedroom') {
+      if (pos.x >= -2.4 && pos.x <= 1.6 && pos.z >= -6.6 && pos.z <= -3.2) return 'carpet';
+      return 'wood';
+    }
+    if (zone === 'living') {
+      if (pos.x >= -2.2 && pos.x <= 1.8 && pos.z >= -5.6 && pos.z <= -2.4) return 'carpet';
+      return 'stone';
+    }
+    if (zone === 'exterior') {
+      if (pos.x >= -2.7 && pos.x <= 9.6 && pos.z >= -0.7 && pos.z <= 7.8) return 'wood';
+      if (pos.x < -3.6 && pos.z > -0.5) return 'stone';
+      return 'grass';
+    }
+    return 'stone';
+  }
+
+  function reportZoneIfChanged() {
+    if (zone !== lastZoneReported) {
+      lastZoneReported = zone;
+      onZoneChange?.(zone);
+    }
+  }
 
   function persistState() {
     writeSavedWalkState({
@@ -92,6 +127,18 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
   function onKeyDown(e) {
     if (!enabled) return;
     if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      return;
+    }
+    if (e.code === 'KeyM' || e.code === 'Tab') {
+      e.preventDefault();
+      onTogglePhone?.();
+      return;
+    }
+    if (inputLocked) {
+      if (e.code === 'Escape') {
+        e.preventDefault();
+        onTogglePhone?.(false);
+      }
       return;
     }
     keys.add(e.code);
@@ -125,7 +172,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
   }
 
   function onPointerMove(e) {
-    if (!enabled || transition) return;
+    if (!enabled || transition || inputLocked) return;
     if (document.pointerLockElement === domElement) {
       yaw -= e.movementX * 0.0022;
       pitch = THREE.MathUtils.clamp(pitch - e.movementY * 0.0022, -1.15, 1.15);
@@ -141,7 +188,7 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
   }
 
   function onPointerDown(e) {
-    if (!enabled || transition) return;
+    if (!enabled || transition || inputLocked) return;
     if (activeLookPointerId === null) {
       activeLookPointerId = e.pointerId;
       lastPointerX = e.clientX;
@@ -191,6 +238,46 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     activePortal = null;
     lastPortalId = null;
     onPortalChange?.(null);
+    reportZoneIfChanged();
+  }
+
+  function teleportToZone(destId) {
+    const dest = WALK_SPAWNS[destId];
+    if (!dest) return false;
+    const targetZone = destId === 'poolside' ? 'exterior' : destId;
+    const startPos = pos.clone();
+    const endPos = new THREE.Vector3(dest.x, dest.y, dest.z);
+    const startYaw = yaw;
+    let deltaYaw = dest.yaw - startYaw;
+    while (deltaYaw > Math.PI) deltaYaw -= Math.PI * 2;
+    while (deltaYaw < -Math.PI) deltaYaw += Math.PI * 2;
+
+    moveGoal = null;
+    keys.clear();
+    zone = targetZone;
+    transition = {
+      elapsed: 0,
+      duration: 0.68,
+      startPos,
+      endPos,
+      startYaw,
+      deltaYaw,
+      targetZone,
+    };
+    activePortal = null;
+    lastPortalId = null;
+    onPortalChange?.(null);
+    reportZoneIfChanged();
+    return true;
+  }
+
+  function setInputLocked(locked) {
+    inputLocked = Boolean(locked);
+    if (inputLocked) {
+      keys.clear();
+      moveGoal = null;
+      activeLookPointerId = null;
+    }
   }
 
   let hasInitializedPos = false;
@@ -222,13 +309,22 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       yaw = startPose.yaw;
       pitch = typeof startPose.pitch === 'number' ? startPose.pitch : 0.04;
     } else if (restoreSaved && validSaved && isPointInsideZone(validSaved.x, validSaved.z, validSaved.zone, 0.08)) {
-      zone = validSaved.zone;
       const resolved = resolveWalkCollision(validSaved.x, validSaved.y, validSaved.z, 0.42);
-      const contained = enforceZoneContainment(resolved.x, resolved.z, WALK_SPAWNS[zone].x, WALK_SPAWNS[zone].z, zone, 0.14);
-      zone = contained.zone;
-      pos.set(contained.x, validSaved.y, contained.z);
-      yaw = validSaved.yaw;
-      pitch = typeof validSaved.pitch === 'number' ? validSaved.pitch : 0.04;
+      const pushedDist = Math.hypot(resolved.x - validSaved.x, resolved.z - validSaved.z);
+      if (pushedDist > 0.18) {
+        // Saved spot overlapped a collider — spawn cleanly at the zone entrance instead
+        zone = zoneKey;
+        pos.set(spawn.x, spawn.y, spawn.z);
+        yaw = spawn.yaw;
+        pitch = 0.04;
+      } else {
+        zone = validSaved.zone;
+        const contained = enforceZoneContainment(resolved.x, resolved.z, WALK_SPAWNS[zone].x, WALK_SPAWNS[zone].z, zone, 0.14);
+        zone = contained.zone;
+        pos.set(contained.x, validSaved.y, contained.z);
+        yaw = validSaved.yaw;
+        pitch = typeof validSaved.pitch === 'number' ? validSaved.pitch : 0.04;
+      }
     } else {
       zone = zoneKey;
       const resolved = resolveWalkCollision(spawn.x, spawn.y, spawn.z, 0.42);
@@ -242,16 +338,20 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     velY = 0;
     grounded = true;
     bobPhase = 0;
+    stepDistanceAcc = 0.48;
+    lastMoving = false;
+    lastSprinting = false;
     transition = null;
     activePortal = null;
     lastPortalId = null;
     saveTimer = 0;
     keys.clear();
 
-    camera.fov = 68;
+    camera.fov = computeWalkFov(camera.aspect || 1);
     camera.updateProjectionMatrix();
     applyCameraTransform(0);
     persistState();
+    reportZoneIfChanged();
 
     activeLookPointerId = null;
     wasPointerLocked = false;
@@ -326,6 +426,12 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       return;
     }
 
+    if (inputLocked) {
+      lastMoving = false;
+      lastSprinting = false;
+      applyCameraTransform(0);
+      return;
+    }
     // Movement vector in horizontal camera-facing basis
     let forward = 0;
     let strafe = 0;
@@ -406,9 +512,11 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     pos.y += velY * dt;
 
     if (pos.y <= floorY) {
+      const wasAirborne = !grounded && velY < -2.4;
       pos.y = floorY;
       velY = 0;
       grounded = true;
+      if (wasAirborne) onLand?.({ surface: detectSurface() });
     } else if (grounded && floorY - pos.y <= 0.35 && floorY >= pos.y) {
       pos.y = floorY;
       velY = 0;
@@ -421,14 +529,25 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       zone = 'bedroom';
     }
 
-    // Gentle camera bob while walking
+    // Gentle camera bob + distance-based footstep cadence (realistic human stride spacing)
     let bobOffset = 0;
-    if (grounded && moveMag > 0.05) {
-      bobPhase += dt * (sprinting ? 13.5 : 9.5);
-      bobOffset = Math.sin(bobPhase) * (sprinting ? 0.048 : 0.03);
+    const isMoving = grounded && moveMag > 0.08 && moveDist > 0.002;
+    lastMoving = isMoving;
+    lastSprinting = isMoving && sprinting;
+    if (isMoving) {
+      bobPhase += dt * (sprinting ? 11.4 : 8.2);
+      bobOffset = Math.sin(bobPhase) * (sprinting ? 0.038 : 0.022);
+      const strideLength = sprinting ? 1.18 : 0.88;
+      stepDistanceAcc += moveDist;
+      if (stepDistanceAcc >= strideLength) {
+        stepDistanceAcc %= strideLength;
+        onStep?.({ surface: detectSurface(), sprinting });
+      }
     } else {
-      bobPhase = 0;
+      bobPhase = THREE.MathUtils.lerp(bobPhase, 0, Math.min(1, 8 * dt));
+      stepDistanceAcc = 0.48;
     }
+    reportZoneIfChanged();
 
     applyCameraTransform(bobOffset);
 
@@ -456,8 +575,24 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     setTouchSprint,
     triggerJump,
     triggerPortal,
+    teleportToZone,
+    setInputLocked,
     setMoveGoal,
     clearMoveGoal,
+    refreshFov() {
+      if (!enabled) return;
+      camera.fov = computeWalkFov(camera.aspect || 1);
+      camera.updateProjectionMatrix();
+    },
+    getMotionState: () => ({
+      moving: lastMoving,
+      sprinting: lastSprinting,
+      grounded,
+      bobPhase,
+      zone,
+      yaw,
+      pitch,
+    }),
     isEnabled: () => enabled,
     getZone: () => zone,
     getState: () => ({ x: pos.x, z: pos.z, y: pos.y, yaw, pitch }),
