@@ -184,6 +184,29 @@ function addBackgroundTree(parent, mats, x, z, scale, rng, cardCollector) {
   });
 }
 
+// Clipped garden hedge run built from real `garden_hedge.glb` units.
+// One unit is 4.24 m long -> 2.13 m tall (aspect 1.99), so the run is tiled at the exact
+// proportional length for the requested height, rotated to face along the run.
+const HEDGE_ASPECT = 4.24 / 2.13;
+
+function addHedgeRun(parent, anchors, x1, z1, x2, z2, height) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const unitLen = HEDGE_ASPECT * height;
+  const count = Math.max(1, Math.round(len / unitLen));
+  const step = len / count;
+  const rotY = -Math.atan2(z2 - z1, x2 - x1);
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count;
+    const g = new THREE.Group();
+    g.name = `anchor_gardenHedge_${anchors.length}`;
+    g.position.set(THREE.MathUtils.lerp(x1, x2, t), 0.02, THREE.MathUtils.lerp(z1, z2, t));
+    g.userData = { rotY, scale: height };
+    parent.add(g);
+    anchors.push(g);
+  }
+  return step;
+}
+
 function addLeafHedge(x1, z1, x2, z2, height, rng, cardCollector) {
   const len = Math.hypot(x2 - x1, z2 - z1);
   const count = Math.max(8, Math.round(len * 4.6));
@@ -345,8 +368,10 @@ export function buildEnvironment(mats, textures, lighting) {
   road.receiveShadow = true;
   env.add(road);
   // Subtle road centerline dashes + finished curb edges
+  // Road centre-line paint (was wrongly sharing the woven-linen cloth material)
+  const roadPaintMat = new THREE.MeshStandardMaterial({ color: 0xd9d4c7, roughness: 0.84, metalness: 0.0 });
   for (let dx = -56; dx <= 56; dx += 6) {
-    addBox(env, 2.6, 0.012, 0.14, mats.fabricLinen, dx, -0.004, 18.0, { cast: false, receive: false });
+    addBox(env, 2.6, 0.012, 0.14, roadPaintMat, dx, -0.004, 18.0, { cast: false, receive: false });
   }
   addBox(env, 160, 0.14, 0.3, mats.concrete, 0, -0.01, 14.1, { cast: false, receive: true });
   addBox(env, 160, 0.14, 0.3, mats.concrete, 0, -0.01, 21.9, { cast: false, receive: true });
@@ -401,16 +426,44 @@ export function buildEnvironment(mats, textures, lighting) {
   addRounded(env, 12.2, 0.22, 3.2, 0.02, mats.woodDeck, 3.5, 0.11, 1.0, { cast: false, receive: true });
   addRounded(env, 4.0, 0.22, 5.2, 0.02, mats.woodDeck, -0.6, 0.11, 5.2, { cast: false, receive: true });
 
-  env.add(buildPoolLounger(mats, 3.6, 1.35, 0));
-  env.add(buildPoolLounger(mats, 5.4, 1.35, 0));
+  // Poolside loungers, umbrella & garden sofa: real GLBs land on these anchors and hide
+  // the procedural fallback children underneath (see assetLoader anchor contract).
+  const poolLoungerAnchors = [[3.6, 1.35, 0.03], [5.4, 1.35, -0.04]].map(([lx, lz, ry], i) => {
+    const g = new THREE.Group();
+    g.name = `anchor_poolLounger_${i}`;
+    g.position.set(lx, 0.22, lz);
+    g.userData = { rotY: ry };
+    const fb = buildPoolLounger(mats, 0, 0, 0);
+    fb.position.set(0, 0, 0);
+    fb.rotation.y = 0;
+    g.add(fb);
+    env.add(g);
+    return g;
+  });
+
+  const poolUmbrellaAnchor = new THREE.Group();
+  poolUmbrellaAnchor.name = 'anchor_poolUmbrella';
+  poolUmbrellaAnchor.position.set(4.5, 0.22, 0.72);
+  poolUmbrellaAnchor.userData = { rotY: Math.PI * 0.06 };
+  {
+    const fb = buildPatioUmbrella(mats, 0, 0);
+    fb.position.set(0, 0, 0);
+    poolUmbrellaAnchor.add(fb);
+  }
+  env.add(poolUmbrellaAnchor);
+
   addRounded(env, 0.56, 0.42, 0.56, 0.025, mats.woodDark, 4.5, 0.43, 1.35);
   const carafe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 0.22, 10), mats.balustradeGlass);
   carafe.position.set(4.5, 0.75, 1.35);
   env.add(carafe);
-  env.add(buildPatioUmbrella(mats, 4.5, 0.72));
 
-  addRounded(env, 1.95, 0.34, 0.92, 0.06, mats.fabricTaupe, -0.9, 0.4, 4.2);
-  addRounded(env, 1.95, 0.38, 0.22, 0.05, mats.fabricTaupe, -0.9, 0.68, 3.85);
+  const gardenSofaAnchor = new THREE.Group();
+  gardenSofaAnchor.name = 'anchor_gardenSofa';
+  gardenSofaAnchor.position.set(-0.9, 0.22, 4.2);
+  gardenSofaAnchor.userData = { rotY: Math.PI };
+  addRounded(gardenSofaAnchor, 1.95, 0.34, 0.92, 0.06, mats.fabricTaupe, 0, 0.18, 0);
+  addRounded(gardenSofaAnchor, 1.95, 0.38, 0.22, 0.05, mats.fabricTaupe, 0, 0.46, -0.35);
+  env.add(gardenSofaAnchor);
   addRounded(env, 1.04, 0.28, 0.68, 0.03, mats.woodDark, -0.9, 0.36, 5.2);
 
   // Driveway & swappable SUV anchor (drop `public/models/suv.glb` to auto-replace)
@@ -548,10 +601,12 @@ export function buildEnvironment(mats, textures, lighting) {
     addBackgroundTree(env, mats, tx, tz, 1.2 + rng() * 0.28, rng, cardCollector);
   });
 
-  addLeafHedge(2.8, 12.1, 12.5, 12.1, 0.9, rng, cardCollector);
-  addLeafHedge(13.0, 1.5, 13.0, 7.8, 0.85, rng, cardCollector);
-  addLeafHedge(13.0, -5.8, 13.0, -1.0, 0.78, rng, cardCollector);
-  addLeafHedge(-2.4, 8.85, 2.5, 8.85, 0.65, rng, cardCollector);
+  // Clipped hedges: real `garden_hedge.glb` units tiled along each run (leaf-card hedges removed).
+  const hedgeAnchors = [];
+  addHedgeRun(env, hedgeAnchors, 2.8, 12.1, 12.5, 12.1, 0.92);
+  addHedgeRun(env, hedgeAnchors, 13.0, 1.5, 13.0, 7.8, 0.86);
+  addHedgeRun(env, hedgeAnchors, 13.0, -5.8, 13.0, -1.0, 0.8);
+  addHedgeRun(env, hedgeAnchors, -2.4, 8.85, 2.5, 8.85, 0.68);
 
   const foliageIM = new THREE.InstancedMesh(cardGeo, mats.leafCard, cardCollector.length);
   foliageIM.castShadow = true;
@@ -576,6 +631,19 @@ export function buildEnvironment(mats, textures, lighting) {
     [1.8, 8.6], [5.5, 8.6], [9.2, 8.6],
     [-12.8, 8.2], [-12.8, 3.2],
   ].forEach(([bx, bz]) => env.add(buildBollard(mats, bx, bz)));
+
+  // Clipped topiary balls (real `garden_topiary.glb`) framing the entry walk and pool corners
+  const topiaryAnchors = [
+    [-5.7, 10.2, 0.9], [-5.7, 7.2, 0.9], [-5.7, 4.2, 0.9],
+    [-3.5, 11.9, 0.78], [1.2, 2.4, 0.86], [9.9, 2.6, 0.82], [9.9, 8.2, 0.86],
+  ].map(([tx, tz, h], i) => {
+    const g = new THREE.Group();
+    g.name = `anchor_gardenTopiary_${i}`;
+    g.position.set(tx, 0.03, tz);
+    g.userData = { rotY: (i * 1.37) % (Math.PI * 2), scale: h };
+    env.add(g);
+    return g;
+  });
 
   // Soft architectural neighboring residences (replaces bare grey boxes with layered luxury context)
   const nbLight = new THREE.MeshStandardMaterial({ color: 0xcbc3b7, roughness: 0.92 });
@@ -618,10 +686,16 @@ export function buildEnvironment(mats, textures, lighting) {
     anchors: {
       suv: suvAnchor,
       heroTrees: heroTreeSlots,
+      gardenHedge: hedgeAnchors,
+      gardenTopiary: topiaryAnchors,
+      poolLoungers: poolLoungerAnchors,
+      poolUmbrella: poolUmbrellaAnchor,
+      gardenSofa: gardenSofaAnchor,
     },
     update,
     dispose() {
       water.dispose();
+      roadPaintMat.dispose();
       nbLight.dispose();
       nbWarm.dispose();
       nbDark.dispose();
