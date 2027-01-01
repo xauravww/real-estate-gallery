@@ -412,11 +412,21 @@ export function buildInterior(mats) {
   lampShade.position.set(1.75, gfY + 1.72, -5.25);
   gf.add(lampBase, lampStem, lampShade);
 
-  // West Wall Media Console & Flat OLED TV + Inverter Split AC mounted cleanly above the TV
+  // West Wall Media Console & Flat OLED TV + real GLB Inverter Split AC (`split_ac.glb`) mounted flush above TV
   addRounded(gf, 0.44, 0.46, 2.0, 0.02, cabinetMat, -5.66, gfY + 0.25, -2.95);
   addBox(gf, 0.05, 0.96, 1.62, mats.bronzeFrame, -5.85, gfY + 1.38, -2.95, { cast: false, receive: false });
   addBox(gf, 0.055, 0.9, 1.56, oledScreenMat, -5.84, gfY + 1.38, -2.95, { cast: false, receive: false });
-  extraPlateMats.push(...addSplitAC(gf, mats, -5.84, gfY + 2.74, -2.95, Math.PI * 0.5, 1.15));
+  const splitAcAnchors = [];
+  const gfAcAnchor = new THREE.Group();
+  gfAcAnchor.name = 'anchor_splitAC_living';
+  gfAcAnchor.position.set(-5.812, gfY + 2.58, -2.95);
+  gfAcAnchor.rotation.y = Math.PI * 0.5;
+  gfAcAnchor.userData = { rotY: 0, scale: 1.08 };
+  const gfAcFallback = new THREE.Group();
+  extraPlateMats.push(...addSplitAC(gfAcFallback, mats, 0, 0.16, 0, 0, 1.1));
+  gfAcAnchor.add(gfAcFallback);
+  gf.add(gfAcAnchor);
+  splitAcAnchors.push(gfAcAnchor);
 
   // Vertical wood slat privacy screen east of the bathroom doorway (keeps a 1.3m wide corridor to the door)
   for (let i = 0; i < 4; i++) {
@@ -969,6 +979,7 @@ export function buildInterior(mats) {
   const b1W = 0.56;
   const shelfYs = [wBodyBot + 0.44, wBodyBot + 0.92, wBodyBot + 1.4, wBodyBot + 1.88, wBodyBot + 2.34];
   const foldedClothesAnchors = [];
+  const wickerCrateAnchors = [];
   let designerHandbagAnchor = null;
   let ceramicVaseAnchor = null;
   shelfYs.forEach((sy, idx) => {
@@ -984,11 +995,16 @@ export function buildInterior(mats) {
       uf.add(fc);
       foldedClothesAnchors.push(fc);
     } else if (idx === 0) {
-      // Real woven-linen texture storage boxes with brushed-brass label pull tabs
-      [-0.135, 0.135].forEach((oz, bi) => {
-        const box = addRounded(wardrobeAnchor, 0.34, 0.22, 0.22, 0.01, closetLinenMat, wCx + 0.02 + (bi === 0 ? 0.008 : -0.004), sy + 0.124, b1Cz + oz, { cast: false, receive: true });
-        box.rotation.y = bi === 0 ? 0.03 : -0.02;
-        addBox(wardrobeAnchor, 0.014, 0.026, 0.065, mats.brass, wCx + 0.195 + (bi === 0 ? 0.008 : -0.004), sy + 0.135, b1Cz + oz, { cast: false, receive: false });
+      // Real 3D-scanned woven wicker storage crates with hinged lids (`wicker_crate.glb`, subtle asymmetry!)
+      [-0.138, 0.138].forEach((oz, bi) => {
+        const wc = new THREE.Group();
+        wc.name = `anchor_wickerCrate_${bi}`;
+        wc.position.set(wCx + 0.02 + (bi === 0 ? 0.008 : -0.005), sy + 0.014, b1Cz + oz);
+        wc.userData = { rotY: Math.PI * 0.5 + (bi === 0 ? 0.045 : -0.035), scale: bi === 0 ? 1.0 : 0.94 };
+        const fb = addRounded(wc, 0.32, 0.2, 0.22, 0.01, closetLinenMat, 0, 0.1, 0, { cast: false, receive: true });
+        fb.rotation.y = bi === 0 ? 0.03 : -0.02;
+        uf.add(wc);
+        wickerCrateAnchors.push(wc);
       });
     } else if (idx === 3) {
       // Real sculpted black leather designer handbag (`designer_handbag.glb`) under shelf LED spotlight!
@@ -1185,8 +1201,17 @@ export function buildInterior(mats) {
   extraPlateMats.push(addWallPlate(uf, mats, -4.116, 5.2, -4.34, Math.PI * 0.5, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.2, -3.86, -Math.PI * 0.5, 'switch'));
   extraPlateMats.push(addWallPlate(uf, mats, 3.204, 5.38, -5.56, -Math.PI * 0.5, 'thermostat'));
-  // Master Bedroom Split Inverter AC mounted cleanly above the en-suite bathroom doorway
-  extraPlateMats.push(...addSplitAC(uf, mats, -4.04, ufY + 2.66, -3.7, Math.PI * 0.5, 0.98));
+  // Master Bedroom real GLB Split Inverter AC (`split_ac.glb`) mounted flush above en-suite doorway
+  const ufAcAnchor = new THREE.Group();
+  ufAcAnchor.name = 'anchor_splitAC_bedroom';
+  ufAcAnchor.position.set(-3.994, ufY + 2.52, -3.7);
+  ufAcAnchor.rotation.y = Math.PI * 0.5;
+  ufAcAnchor.userData = { rotY: 0, scale: 0.96 };
+  const ufAcFallback = new THREE.Group();
+  extraPlateMats.push(...addSplitAC(ufAcFallback, mats, 0, 0.16, 0, 0, 0.98));
+  ufAcAnchor.add(ufAcFallback);
+  uf.add(ufAcAnchor);
+  splitAcAnchors.push(ufAcAnchor);
 
   // Flush ceiling linear AC supply/return diffuser grille + 4 recessed downlights
   const acGroup = new THREE.Group();
@@ -1354,6 +1379,8 @@ export function buildInterior(mats) {
       hangingShirts: hangingShirtAnchors,
       designerHandbag: designerHandbagAnchor,
       ceramicVase: ceramicVaseAnchor,
+      wickerCrates: wickerCrateAnchors,
+      splitACs: splitAcAnchors,
       readingChair: readingChairAnchor,
       sideTable: sideTableAnchor,
       floorLamp: floorLampAnchor,

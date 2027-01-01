@@ -351,9 +351,37 @@ export function buildVilla(mats) {
   addBox(bathDoor, 0.04, 0.14, 0.01, mats.brass, djX, ufY + 1.04, -3.288, { cast: false, receive: false });
 
   // Open walnut door leaf (hinged at north jamb, swung cleanly inward into the bathroom so walkway stays open)
+  // Real scanned CC0 Poly Haven walnut veneer matching the Master Bedroom joinery
+  const doorTexLoader = new THREE.TextureLoader();
+  const doorWalnutMaps = [];
+  const loadDoorWalnut = (url, isColor) => {
+    const t = doorTexLoader.load(url);
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(0.85, 1.9);
+    t.offset.set(0.18, 0.05);
+    t.anisotropy = 4;
+    doorWalnutMaps.push(t);
+    return t;
+  };
+  const doorWalnutMat = new THREE.MeshStandardMaterial({
+    color: 0x7a5236,
+    map: loadDoorWalnut('/textures/walnut_wood_color.jpg', true),
+    normalMap: loadDoorWalnut('/textures/walnut_wood_normal.jpg', false),
+    normalScale: new THREE.Vector2(0.88, 0.88),
+    roughnessMap: loadDoorWalnut('/textures/walnut_wood_roughness.jpg', false),
+    roughness: 0.54,
+    metalness: 0.03,
+  });
+  const doorStopRubberMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1c1a,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
   const leafX = -4.8;
   const leafZ = -4.19;
-  addRounded(bathDoor, 0.84, 2.13, 0.048, 0.005, mats.woodDark, leafX, ufY + 1.08, leafZ, { cast: true, receive: true });
+  addRounded(bathDoor, 0.84, 2.13, 0.048, 0.005, doorWalnutMat, leafX, ufY + 1.08, leafZ, { cast: true, receive: true });
   // Vertical slim matte-bronze decorative door inlay lines on both faces
   [-0.025, 0.025].forEach((fz) => {
     addBox(bathDoor, 0.012, 1.92, 0.006, mats.bronzeFrame, leafX + 0.28, ufY + 1.08, leafZ + fz, { cast: false, receive: false });
@@ -399,10 +427,12 @@ export function buildVilla(mats) {
       addBox(bathDoor, 0.022, 0.006, 0.008, mats.bronzeFrame, hX, lockY, faceZ + 0.007, { cast: false, receive: false });
     }
   });
-  // Small matte-brass floor doorstop on the bathroom tile behind the open leaf
+  // Small matte-brass floor doorstop with black rubber bumper ring on the bathroom tile behind the open leaf
   const dStop = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.042, 12), mats.brass);
   dStop.position.set(-5.08, ufY + 0.041, -4.24);
-  bathDoor.add(dStop);
+  const dBumper = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.012, 12), doorStopRubberMat);
+  dBumper.position.set(-5.08, ufY + 0.048, -4.24);
+  bathDoor.add(dStop, dBumper);
   slatBox.add(bathDoor);
   // South glass window onto the balcony
   addGlassWall(slatBox, {
@@ -625,6 +655,9 @@ export function buildVilla(mats) {
     group: villa,
     anchors: { ...interior.anchors, ...bathroom.anchors, ...balcony.anchors, ...rooftop.anchors },
     dispose() {
+      doorWalnutMaps.forEach((t) => t.dispose());
+      doorWalnutMat.dispose();
+      doorStopRubberMat.dispose();
       interior.dispose();
       bathroom.dispose();
       balcony.dispose();
