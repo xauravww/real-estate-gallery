@@ -49,8 +49,8 @@ export function createSceneApp(
     antialias: true,
     powerPreference: 'default',
   });
-  const maxDpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.15 : 1.35);
-  const minDpr = isTouchDevice ? 0.85 : 0.95;
+  const maxDpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 1.5);
+  const minDpr = isTouchDevice ? 0.95 : 1.1;
   let currentDpr = maxDpr;
   renderer.setPixelRatio(currentDpr);
   renderer.setSize(
@@ -79,7 +79,12 @@ export function createSceneApp(
   );
   scene.add(camera);
 
-  const composer = new EffectComposer(renderer);
+  const composerTarget = new THREE.WebGLRenderTarget(
+    Math.max(1, canvas.clientWidth || window.innerWidth),
+    Math.max(1, canvas.clientHeight || window.innerHeight),
+    { type: THREE.HalfFloatType }
+  );
+  const composer = new EffectComposer(renderer, composerTarget);
   composer.addPass(new RenderPass(scene, camera));
   const n8aoPass = new N8AOPass(
     scene,
@@ -87,10 +92,10 @@ export function createSceneApp(
     canvas.clientWidth || window.innerWidth,
     canvas.clientHeight || window.innerHeight
   );
-  n8aoPass.configuration.aoRadius = 1.1;
-  n8aoPass.configuration.distanceFalloff = 0.8;
-  n8aoPass.configuration.intensity = 1.65;
-  n8aoPass.configuration.halfRes = true;
+  n8aoPass.configuration.aoRadius = 1.0;
+  n8aoPass.configuration.distanceFalloff = 0.85;
+  n8aoPass.configuration.intensity = 1.45;
+  n8aoPass.configuration.halfRes = false;
   n8aoPass.configuration.screenSpaceRadius = false;
   n8aoPass.configuration.gammaCorrection = false;
   composer.addPass(n8aoPass);
@@ -822,11 +827,13 @@ export function createSceneApp(
           perfFrameCount = 0;
           perfAccumMs = 0;
           if (avgMs > 24 && currentDpr > minDpr + 0.02) {
-            currentDpr = Math.max(minDpr, +(currentDpr - 0.12).toFixed(2));
+            currentDpr = Math.max(minDpr, +(currentDpr - 0.1).toFixed(2));
             renderer.setPixelRatio(currentDpr);
+            composer.setPixelRatio(currentDpr);
           } else if (avgMs < 15.5 && currentDpr < maxDpr - 0.02) {
             currentDpr = Math.min(maxDpr, +(currentDpr + 0.06).toFixed(2));
             renderer.setPixelRatio(currentDpr);
+            composer.setPixelRatio(currentDpr);
           }
         }
       }
