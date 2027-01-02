@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { LightProbeGenerator } from 'three/addons/lights/LightProbeGenerator.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 
 function sunVecFromAngles(elevDeg, azimDeg, target) {
   const phi = THREE.MathUtils.degToRad(90 - elevDeg);
@@ -36,7 +35,6 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
   const rgbeLoader = new RGBELoader();
-  const exrLoader = new EXRLoader();
   const hdriCache = new Map();
   let activePresetId = initialPreset.id;
   const probeCubeRT = new THREE.WebGLCubeRenderTarget(64, {
@@ -64,8 +62,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   }
 
   function loadHdriForPreset(preset) {
-    const exrUrl = preset.id === 'day' || preset.id === 'golden' ? `/hdri/${preset.id}.exr` : null;
-    const url = exrUrl || `/hdri/${preset.id}.hdr`;
+    const url = `/hdri/${preset.id}.hdr`;
     if (hdriCache.has(url)) {
       const cached = hdriCache.get(url);
       if (cached && activePresetId === preset.id) {
@@ -75,8 +72,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       return;
     }
     hdriCache.set(url, null);
-    const loader = exrUrl ? exrLoader : rgbeLoader;
-    loader.load(
+    rgbeLoader.load(
       url,
       (hdrTex) => {
         const envRT = pmrem.fromEquirectangular(hdrTex);
@@ -89,7 +85,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       },
       undefined,
       () => {
-        // Optional HDRI/EXR not present — keep procedural Sky PMREM active silently.
+        // Optional HDRI not present — keep procedural Sky PMREM active silently.
       }
     );
   }
