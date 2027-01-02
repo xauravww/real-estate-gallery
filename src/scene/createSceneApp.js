@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { N8AOPass } from 'n8ao';
 import { VIEWPOINTS, LIGHTING_PRESETS } from '../config/propertyData.js';
 import { MODEL_MANIFEST, PBR_TEXTURE_OVERRIDES } from '../config/modelManifest.js';
 import { createSceneTextures } from './textures.js';
@@ -73,6 +77,23 @@ export function createSceneApp(
     9500
   );
   scene.add(camera);
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const n8aoPass = new N8AOPass(
+    scene,
+    camera,
+    canvas.clientWidth || window.innerWidth,
+    canvas.clientHeight || window.innerHeight
+  );
+  n8aoPass.configuration.aoRadius = 1.1;
+  n8aoPass.configuration.distanceFalloff = 0.8;
+  n8aoPass.configuration.intensity = 1.65;
+  n8aoPass.configuration.halfRes = true;
+  n8aoPass.configuration.screenSpaceRadius = false;
+  n8aoPass.configuration.gammaCorrection = false;
+  composer.addPass(n8aoPass);
+  composer.addPass(new OutputPass());
 
   const startView = VIEWPOINTS.find((v) => v.id === initialView) || VIEWPOINTS[0];
   const cameraRig = createCameraRig(camera, canvas, startView);
@@ -762,6 +783,8 @@ export function createSceneApp(
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
+    composer.setSize(width, height);
+    composer.setPixelRatio(currentDpr);
     if (walkMode) walkController.refreshFov();
     else cameraRig.refreshFov();
     firstPersonRig.refreshAlignment();
@@ -862,7 +885,7 @@ export function createSceneApp(
       }
       scaleFigure.update(dt);
 
-      renderer.render(scene, camera);
+      composer.render();
 
       if (!reportedFirstFrame) {
         reportedFirstFrame = true;
@@ -947,10 +970,10 @@ export function createSceneApp(
 
       onLoadProgress?.({ progress: 96, label: 'Warming up view', ready: false });
       // Render 2 warm-up frames while loader is still up so GPU buffer uploads finish cleanly
-      renderer.render(scene, camera);
+      composer.render();
       await new Promise((r) => window.requestAnimationFrame(r));
       if (disposed) return;
-      renderer.render(scene, camera);
+      composer.render();
       await new Promise((r) => window.requestAnimationFrame(r));
       if (disposed) return;
 

@@ -44,7 +44,7 @@ export function createSceneMaterials(textures) {
       roughnessMap: textures.stucco.roughness,
       roughness: 0.94,
       metalness: 0.0,
-      envMapIntensity: 0.68,
+      envMapIntensity: 0.55,
       dithering: true,
     }),
     stuccoWarm: new THREE.MeshStandardMaterial({
@@ -55,7 +55,7 @@ export function createSceneMaterials(textures) {
       roughnessMap: textures.stucco.roughness,
       roughness: 0.94,
       metalness: 0.0,
-      envMapIntensity: 0.68,
+      envMapIntensity: 0.55,
       dithering: true,
     }),
     travertine: new THREE.MeshStandardMaterial({
@@ -75,7 +75,7 @@ export function createSceneMaterials(textures) {
       roughnessMap: textures.concrete.roughness,
       roughness: 0.9,
       metalness: 0.02,
-      envMapIntensity: 0.72,
+      envMapIntensity: 0.58,
     }),
     concreteDark: new THREE.MeshStandardMaterial({
       color: 0x5c5a54,
@@ -90,11 +90,11 @@ export function createSceneMaterials(textures) {
     woodDeck: new THREE.MeshStandardMaterial({
       map: textures.wood.color,
       normalMap: textures.wood.normal,
-      normalScale: new THREE.Vector2(1.35, 1.35),
+      normalScale: new THREE.Vector2(1.45, 1.45),
       roughnessMap: textures.wood.roughness,
       roughness: 0.82,
       metalness: 0.0,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.72,
     }),
     woodSlat: new THREE.MeshStandardMaterial({
       color: 0xbf8a5a,
@@ -143,7 +143,7 @@ export function createSceneMaterials(textures) {
       clearcoatRoughness: 0.03,
       transparent: true,
       opacity: 0.42,
-      envMapIntensity: 1.75,
+      envMapIntensity: 1.35,
       depthWrite: false,
     }),
     balustradeGlass: new THREE.MeshPhysicalMaterial({
@@ -154,7 +154,7 @@ export function createSceneMaterials(textures) {
       clearcoat: 1.0,
       transparent: true,
       opacity: 0.24,
-      envMapIntensity: 1.45,
+      envMapIntensity: 1.15,
       depthWrite: false,
       side: THREE.DoubleSide,
     }),
