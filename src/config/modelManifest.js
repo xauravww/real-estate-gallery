@@ -709,6 +709,31 @@ export const MODEL_MANIFEST = {
     offsetY: 0,
     castShadow: false,
   },
+  // Real optimized CC-BY Sketchfab luxury neighbor residences (GPU InstancedMesh)
+  neighborVillaA: {
+    enabled: true,
+    url: '/models/neighbor_villa_a.glb',
+    anchor: 'neighborVillaA',
+    instanceAll: true,
+    targetSize: 7.4,
+    fitAxis: 'y',
+    rotationY: 0,
+    offsetY: 0,
+    envIntensity: 0.72,
+    castShadow: false,
+  },
+  neighborVillaB: {
+    enabled: true,
+    url: '/models/neighbor_villa_b.glb',
+    anchor: 'neighborVillaB',
+    instanceAll: true,
+    targetSize: 7.8,
+    fitAxis: 'y',
+    rotationY: 0,
+    offsetY: 0,
+    envIntensity: 0.72,
+    castShadow: false,
+  },
   // Clipped garden hedges — real GLB units tiled along each run (replaces leaf-card hedges)
   gardenHedge: {
     enabled: false,

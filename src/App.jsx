@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { PROPERTY, LIGHTING_PRESETS } from './config/propertyData.js';
+import { LandingPage } from './components/LandingPage.jsx';
 import { VillaCanvas } from './components/VillaCanvas.jsx';
 import { PropertyHeader } from './components/PropertyHeader.jsx';
 import { ControlsDock } from './components/ControlsDock.jsx';
@@ -8,6 +9,7 @@ import { VirtualJoystick } from './components/VirtualJoystick.jsx';
 import { SceneLoader } from './components/SceneLoader.jsx';
 
 export default function App() {
+  const [entered3D, setEntered3D] = useState(false);
   const [activeView, setActiveView] = useState('exterior');
   const [activePreset, setActivePreset] = useState('day');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -185,6 +187,44 @@ export default function App() {
     [handlePhoneNavigate, handleSelectPreset, handleToggleTour, handleToggleWalk, openDrawer]
   );
 
+  const handleEnter3D = useCallback((entry) => {
+    if (entry) {
+      const nextWalk = Boolean(entry.walk);
+      const nextView = entry.view || 'exterior';
+      const nextZone = entry.zone || 'exterior';
+      setWalkMode(nextWalk);
+      setActiveView(nextView);
+      setWalkZone(nextZone);
+      try {
+        window.localStorage?.setItem('aura_villa_mode_v2', nextWalk ? 'walk' : 'spectate');
+      } catch {}
+    }
+    setLoadState({ progress: 0, label: 'Initializing residence', ready: false });
+    setEntered3D(true);
+  }, []);
+
+  const handleGoHome = useCallback(() => {
+    setPhoneOpen(false);
+    setDrawerOpen(false);
+    setTourActive(false);
+    setTourLabel('');
+    setActivePortal(null);
+    setFloorHover(null);
+    setRoomLoading({ active: false, label: '', progress: 0 });
+    setEntered3D(false);
+  }, []);
+
+  if (!entered3D) {
+    return (
+      <main className="app-shell">
+        <LandingPage
+          property={PROPERTY}
+          onEnter={handleEnter3D}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <VillaCanvas
@@ -223,6 +263,7 @@ export default function App() {
           walkMode={walkMode}
           phoneOpen={phoneOpen}
           muted={muted}
+          onGoHome={handleGoHome}
           onTogglePhone={() => handleTogglePhone()}
           onToggleWalk={handleToggleWalk}
           onToggleMute={handleToggleMute}

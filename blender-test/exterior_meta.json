@@ -1,0 +1,20 @@
+{
+  "meshCount": 438,
+  "instExpanded": 43,
+  "bytes": 248103956,
+  "loadedAssets": 13,
+  "failedAssets": [],
+  "camera": {
+    "pos": [
+      17.4,
+      6.399999999999999,
+      20.6
+    ],
+    "target": [
+      -0.6,
+      2.75,
+      -0.6
+    ],
+    "fov": 44
+  }
+}

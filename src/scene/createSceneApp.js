@@ -231,6 +231,8 @@ export function createSceneApp(
   const CORE_KEYS = [
     'heroTree',
     'palmTree',
+    'neighborVillaA',
+    'neighborVillaB',
     'suv',
     'gardenHedge',
     'gardenTopiary',

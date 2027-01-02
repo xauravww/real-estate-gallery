@@ -3,6 +3,7 @@ export function PropertyHeader({
   walkMode,
   phoneOpen,
   muted,
+  onGoHome,
   onTogglePhone,
   onToggleWalk,
   onToggleMute,
@@ -11,11 +12,25 @@ export function PropertyHeader({
 }) {
   return (
     <header className="hud-top">
-      <div className="brand-pill" aria-label="Property summary">
-        <h1 className="brand-title">{property.name}</h1>
-        <span className="brand-sep" aria-hidden="true" />
-        <span className="brand-price">{property.price}</span>
-      </div>
+      {onGoHome ? (
+        <button
+          type="button"
+          className="brand-pill brand-pill-btn"
+          onClick={onGoHome}
+          title="Back to home"
+          aria-label={`Back to ${property.name} home`}
+        >
+          <h1 className="brand-title">{property.name}</h1>
+          <span className="brand-sep" aria-hidden="true" />
+          <span className="brand-price">{property.price}</span>
+        </button>
+      ) : (
+        <div className="brand-pill" aria-label="Property summary">
+          <h1 className="brand-title">{property.name}</h1>
+          <span className="brand-sep" aria-hidden="true" />
+          <span className="brand-price">{property.price}</span>
+        </div>
+      )}
 
       <div className="top-actions" role="toolbar" aria-label="Quick controls">
         <button

@@ -412,17 +412,6 @@ export function buildEnvironment(mats, textures, lighting) {
   );
   const bgTreeSlots = [];
 
-  // Neighbor villa footprints used for distant luxury architectural context
-  const neighborSpecs = [
-    [-28, -22, 11.5, 6.8, 8.2, 0.12, 'light'],
-    [27, -20, 12.2, 7.6, 8.6, -0.18, 'light'],
-    [0, -30, 13.0, 8.2, 9.0, 0.0, 'light'],
-    [-29, 2.5, 10.0, 6.4, 11.0, Math.PI * 0.5, 'warm'],
-    [28, 1.5, 10.8, 7.2, 10.2, -Math.PI * 0.5, 'light'],
-    [-24, 34, 11.0, 6.2, 8.0, Math.PI, 'light'],
-    [22, 35, 12.5, 7.4, 8.5, Math.PI - 0.1, 'warm'],
-  ];
-
   // Clipped hedges: real `garden_hedge.glb` units tiled along each run (leaf-card hedges removed).
   const hedgeAnchors = [];
   addHedgeRun(env, hedgeAnchors, 2.8, 12.1, 12.5, 12.1, 0.92);
@@ -495,34 +484,27 @@ export function buildEnvironment(mats, textures, lighting) {
     return g;
   });
 
-  // Soft architectural neighboring residences (replaces bare grey boxes with layered luxury context)
-  const nbLight = new THREE.MeshStandardMaterial({ color: 0xcbc3b7, roughness: 0.92 });
-  const nbWarm = new THREE.MeshStandardMaterial({ color: 0xbcae9a, roughness: 0.92 });
-  const nbDark = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.72 });
-  const nbGlass = new THREE.MeshStandardMaterial({
-    color: 0x26323c,
-    emissive: 0xffd59c,
-    emissiveIntensity: 0.22,
-    roughness: 0.35,
-  });
-  const addNeighborVilla = (nx, nz, w, h, d, rotY, wallMat) => {
+  // Real optimized Sketchfab luxury neighbor villas (replaces blocky placeholder boxes)
+  const makeNeighborAnchor = (prefix, nx, nz, yawDeg, scale, idx) => {
     const g = new THREE.Group();
+    g.name = `anchor_${prefix}_${idx}`;
     g.position.set(nx, -0.09, nz);
-    g.rotation.y = rotY;
-    // Lower mass
-    addBox(g, w, h * 0.52, d, wallMat, 0, h * 0.26, 0, { cast: false, receive: false });
-    // Slightly offset upper volume + overhanging dark roof fascia
-    addBox(g, w * 0.86, h * 0.48, d * 0.84, nbWarm, w * 0.05, h * 0.76, -d * 0.04, { cast: false, receive: false });
-    addBox(g, w * 0.94, 0.28, d * 0.92, nbDark, w * 0.05, h + 0.06, -d * 0.04, { cast: false, receive: false });
-    addBox(g, w * 1.04, 0.22, d * 1.02, nbDark, 0, h * 0.52, 0, { cast: false, receive: false });
-    // Subtle recessed window strips on both levels facing plot
-    addBox(g, w * 0.58, h * 0.22, 0.08, nbGlass, 0, h * 0.28, d * 0.5 + 0.01, { cast: false, receive: false });
-    addBox(g, w * 0.46, h * 0.2, 0.08, nbGlass, w * 0.05, h * 0.78, d * 0.38 + 0.01, { cast: false, receive: false });
+    g.userData = { rotY: THREE.MathUtils.degToRad(yawDeg), scale };
     env.add(g);
+    return g;
   };
-  neighborSpecs.forEach(([nx, nz, w, h, d, ry, tone]) =>
-    addNeighborVilla(nx, nz, w, h, d, ry, tone === 'warm' ? nbWarm : nbLight)
-  );
+  const neighborVillaAAnchors = [
+    [26.5, -20.0, 162, 1.02],
+    [-29.0, 1.5, 90, 0.98],
+    [22.0, 34.0, -8, 1.02],
+  ].map(([nx, nz, yaw, sc], i) => makeNeighborAnchor('neighborVillaA', nx, nz, yaw, sc, i));
+
+  const neighborVillaBAnchors = [
+    [-26.0, -21.0, 194, 1.0],
+    [1.5, -31.0, 182, 1.05],
+    [28.5, 2.0, -90, 0.98],
+    [-23.0, 33.0, 5, 1.02],
+  ].map(([nx, nz, yaw, sc], i) => makeNeighborAnchor('neighborVillaB', nx, nz, yaw, sc, i));
 
   function update(elapsed) {
     waterNormalA.offset.set(elapsed * 0.022, elapsed * 0.015);
@@ -536,6 +518,8 @@ export function buildEnvironment(mats, textures, lighting) {
       heroTrees: heroTreeSlots,
       palmTrees: palmTreeSlots,
       bgTrees: bgTreeSlots,
+      neighborVillaA: neighborVillaAAnchors,
+      neighborVillaB: neighborVillaBAnchors,
       gardenHedge: hedgeAnchors,
       gardenTopiary: topiaryAnchors,
       gardenGrassTufts: grassTuftAnchors,
@@ -549,10 +533,6 @@ export function buildEnvironment(mats, textures, lighting) {
       waterGeo.dispose();
       waterMat.dispose();
       roadPaintMat.dispose();
-      nbLight.dispose();
-      nbWarm.dispose();
-      nbDark.dispose();
-      nbGlass.dispose();
       ownedGeos.forEach((g) => g.dispose());
       ownedMats.forEach((m) => m.dispose());
     },
