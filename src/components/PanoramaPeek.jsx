@@ -60,6 +60,10 @@ export function PanoramaPeek({ open, onClose }) {
       return undefined;
     }
 
+    const extDeriv = gl.getExtension('OES_standard_derivatives');
+    const extLod = gl.getExtension('EXT_shader_texture_lod');
+    const useGradMipmaps = Boolean(extDeriv && extLod);
+
     const compile = (type, src) => {
       const shader = gl.createShader(type);
       gl.shaderSource(shader, src);
@@ -71,9 +75,10 @@ export function PanoramaPeek({ open, onClose }) {
       gl.VERTEX_SHADER,
       'attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}'
     );
-    const fs = compile(
-      gl.FRAGMENT_SHADER,
-      `precision highp float;
+    const fsSource = useGradMipmaps
+      ? `#extension GL_OES_standard_derivatives : enable
+      #extension GL_EXT_shader_texture_lod : enable
+      precision highp float;
       varying vec2 v;
       uniform sampler2D t;
       uniform vec2 k;
@@ -82,9 +87,29 @@ export function PanoramaPeek({ open, onClose }) {
         vec3 d=normalize(vec3(v*k,1.));
         float c=cos(p),s=sin(p);
         d=vec3(d.x,d.y*c+d.z*s,d.z*c-d.y*s);
-        gl_FragColor=texture2D(t,vec2(fract(.5+(atan(d.x,d.z)+y)/6.2831853),.5-asin(clamp(d.y,-1.,1.))/3.1415927));
+        float u=0.5+(atan(d.x,d.z)+y)/6.2831853;
+        float vv=0.5-asin(clamp(d.y,-1.,1.))/3.1415927;
+        // Wrap horizontal derivatives into [-0.5, 0.5] so the atan() seam never picks a coarse mipmap
+        vec2 dx=vec2(dFdx(u),dFdx(vv));
+        vec2 dy=vec2(dFdy(u),dFdy(vv));
+        dx.x-=floor(dx.x+0.5);
+        dy.x-=floor(dy.x+0.5);
+        gl_FragColor=texture2DGradEXT(t,vec2(u,vv),dx,dy);
       }`
-    );
+      : `precision highp float;
+      varying vec2 v;
+      uniform sampler2D t;
+      uniform vec2 k;
+      uniform float y,p;
+      void main(){
+        vec3 d=normalize(vec3(v*k,1.));
+        float c=cos(p),s=sin(p);
+        d=vec3(d.x,d.y*c+d.z*s,d.z*c-d.y*s);
+        float u=0.5+(atan(d.x,d.z)+y)/6.2831853;
+        float vv=0.5-asin(clamp(d.y,-1.,1.))/3.1415927;
+        gl_FragColor=texture2D(t,vec2(u,vv));
+      }`;
+    const fs = compile(gl.FRAGMENT_SHADER, fsSource);
 
     const prog = gl.createProgram();
     gl.attachShader(prog, vs);
@@ -108,7 +133,8 @@ export function PanoramaPeek({ open, onClose }) {
 
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    // REPEAT horizontally so linear filtering blends seamlessly across u=0 <-> u=1
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -116,7 +142,7 @@ export function PanoramaPeek({ open, onClose }) {
     const uK = gl.getUniformLocation(prog, 'k');
     const uY = gl.getUniformLocation(prog, 'y');
     const uP = gl.getUniformLocation(prog, 'p');
-    glRef.current = { gl, tex };
+    glRef.current = { gl, tex, useGradMipmaps };
 
     let raf = 0;
     const render = () => {
@@ -183,7 +209,7 @@ export function PanoramaPeek({ open, onClose }) {
         setStatus('fallback');
         return;
       }
-      const { gl, tex } = ctx;
+      const { gl, tex, useGradMipmaps } = ctx;
       const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
       let source = img;
       if (img.width > maxSize) {
@@ -195,9 +221,9 @@ export function PanoramaPeek({ open, onClose }) {
       }
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
-      // Enable trilinear mipmaps on power-of-2 panoramas (4096x2048) to prevent shimmer when zoomed out
+      // Enable trilinear mipmaps ONLY when wrapped-gradient sampling is active (prevents seam spikes!)
       const isPot = (w) => (w & (w - 1)) === 0;
-      if (isPot(source.width) && isPot(source.height)) {
+      if (useGradMipmaps && isPot(source.width) && isPot(source.height)) {
         gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       } else {

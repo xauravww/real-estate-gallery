@@ -346,26 +346,60 @@ export function buildPowderRoom(mats) {
   addRounded(toiletAnchor, 0.42, 0.42, 0.62, 0.08, porcelainMat, 0, 0.21, 0);
   pr.add(toiletAnchor);
 
-  // Brushed-brass bidet hand spray (shattaf) on north wall beside toilet
-  const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 14), mats.brass);
+  // Complete brushed-brass bidet hand spray (shattaf) flush on north wall beside toilet
+  // Placed directly on `pr` (origin 0,0,0) so world-space baked lightmap UVs align 1:1.
+  const sx = -3.36;
+  const wallZ = -9.582;
+  const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.032, 0.012, 16), mats.brass);
   flange.rotation.x = Math.PI * 0.5;
-  flange.position.set(-3.36, floorTop + 0.44, -9.58);
-  const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.011, 0.12, 12), mats.brass);
-  gun.position.set(-3.36, floorTop + 0.66, -9.52);
-  gun.rotation.x = 0.22;
+  flange.position.set(sx, floorTop + 0.44, wallZ);
+  const valveBody = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.052, 14), mats.brass);
+  valveBody.rotation.x = Math.PI * 0.5;
+  valveBody.position.set(sx, floorTop + 0.44, wallZ + 0.028);
+  addRounded(pr, 0.046, 0.012, 0.012, 0.003, mats.brass, sx + 0.022, floorTop + 0.462, wallZ + 0.038, {
+    cast: false,
+    receive: false,
+  });
+  addRounded(pr, 0.044, 0.048, 0.052, 0.006, mats.brass, sx, floorTop + 0.66, wallZ + 0.026, {
+    cast: false,
+    receive: false,
+  });
+  const gunHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.01, 0.12, 14), mats.brass);
+  gunHandle.position.set(sx, floorTop + 0.66, wallZ + 0.06);
+  gunHandle.rotation.x = 0.22;
+  const gunHead = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.05, 14), mats.brass);
+  gunHead.position.set(sx, floorTop + 0.72, wallZ + 0.078);
+  gunHead.rotation.x = Math.PI * 0.42;
+  const gunFace = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.008, 14), siliconeMat);
+  gunFace.position.set(sx, floorTop + 0.715, wallZ + 0.104);
+  gunFace.rotation.x = Math.PI * 0.42;
+  const gunTrigger = addBox(pr, 0.01, 0.048, 0.01, mats.bronzeFrame, sx, floorTop + 0.68, wallZ + 0.046, {
+    cast: false,
+    receive: false,
+  });
+  gunTrigger.rotation.x = -0.22;
   const hoseCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-3.36, floorTop + 0.43, -9.54),
-    new THREE.Vector3(-3.37, floorTop + 0.24, -9.49),
-    new THREE.Vector3(-3.36, floorTop + 0.38, -9.5),
-    new THREE.Vector3(-3.36, floorTop + 0.6, -9.53),
+    new THREE.Vector3(sx, floorTop + 0.43, wallZ + 0.046),
+    new THREE.Vector3(sx, floorTop + 0.24, wallZ + 0.09),
+    new THREE.Vector3(sx, floorTop + 0.2, wallZ + 0.115),
+    new THREE.Vector3(sx, floorTop + 0.38, wallZ + 0.088),
+    new THREE.Vector3(sx, floorTop + 0.605, wallZ + 0.05),
   ]);
-  pr.add(flange, gun, new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 18, 0.007, 8, false), mats.bronzeFrame));
+  pr.add(flange, valveBody, gunHandle, gunHead, gunFace, gunTrigger, new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 24, 0.007, 8, false), mats.bronzeFrame));
 
   const tpAnchor = new THREE.Group();
   tpAnchor.name = 'anchor_powderTpRoll';
   tpAnchor.position.set(-4.12, floorTop + 0.64, -8.84);
   tpAnchor.userData = { rotY: 0, scale: 1.0 };
-  addBox(pr, 0.07, 0.02, 0.02, mats.brass, -4.155, floorTop + 0.69, -8.84, { cast: false, receive: false });
+  const tpRos = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.012, 16), mats.brass);
+  tpRos.rotation.z = Math.PI * 0.5;
+  tpRos.position.set(-4.184, floorTop + 0.64, -8.84);
+  const tpStop = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 12), mats.brass);
+  tpStop.rotation.x = Math.PI * 0.5;
+  tpStop.position.set(-4.12, floorTop + 0.64, -8.94);
+  pr.add(tpRos, tpStop);
+  addBox(pr, 0.068, 0.018, 0.018, mats.brass, -4.152, floorTop + 0.64, -8.84, { cast: false, receive: false });
+  addBox(pr, 0.016, 0.016, 0.11, mats.brass, -4.12, floorTop + 0.64, -8.89, { cast: false, receive: false });
   pr.add(tpAnchor);
 
   const brushAnchor = new THREE.Group();
@@ -380,31 +414,32 @@ export function buildPowderRoom(mats) {
   binAnchor.userData = { rotY: -0.24, scale: 0.95 };
   pr.add(binAnchor);
 
-  // Compact floating Italian walnut powder-room vanity (exact ergonomic 0.85m height, zero dollhouse shrink!)
-  const pv = new THREE.Group();
-  pv.name = 'PowderFloatingVanity';
-  pv.position.set(-2.5, floorTop, -8.86);
+  // Compact floating Italian walnut powder-room vanity (exact ergonomic 0.85m height)
+  // All parts attached directly to `pr` (origin 0,0,0) so baked UV1 lightmap matches 1:1!
+  const vx = -2.5;
+  const vy = floorTop;
+  const vz = -8.86;
   // Recessed walnut cabinet box + 2 misaligned soft-close drawer fronts w/ brushed-brass edge pulls
-  addRounded(pv, 0.46, 0.46, 0.86, 0.008, doorWalnutMat, 0.03, 0.55, 0, { cast: true, receive: true });
+  addRounded(pr, 0.46, 0.46, 0.86, 0.008, doorWalnutMat, vx + 0.03, vy + 0.55, vz, { cast: true, receive: true });
   [-0.215, 0.215].forEach((dz, i) => {
-    const df = addRounded(pv, 0.022, 0.4, 0.41, 0.004, doorWalnutMat, -0.205 + (i === 0 ? 0.002 : -0.001), 0.55, dz, {
+    const df = addRounded(pr, 0.022, 0.4, 0.41, 0.004, doorWalnutMat, vx - 0.205 + (i === 0 ? 0.002 : -0.001), vy + 0.55, vz + dz, {
       cast: false,
       receive: true,
     });
     df.rotation.y = i === 0 ? 0.002 : -0.0018;
-    addRounded(pv, 0.016, 0.016, 0.14, 0.004, mats.brass, -0.228, 0.72, dz, { cast: false, receive: false });
+    addRounded(pr, 0.016, 0.016, 0.14, 0.004, mats.brass, vx - 0.228, vy + 0.72, vz + dz, { cast: false, receive: false });
   });
   // Warm floating under-vanity LED strip + brushed-chrome P-trap drain siphon
-  addBox(pv, 0.02, 0.014, 0.74, mats.soffitGlow, 0.06, 0.314, 0, { cast: false, receive: false });
+  addBox(pr, 0.02, 0.014, 0.74, mats.soffitGlow, vx + 0.06, vy + 0.314, vz, { cast: false, receive: false });
   const trap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.18, 12), mats.chrome);
-  trap.position.set(0.06, 0.24, 0);
+  trap.position.set(vx + 0.06, vy + 0.24, vz);
   const trapPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.24, 12), mats.chrome);
   trapPipe.rotation.z = Math.PI * 0.5;
-  trapPipe.position.set(0.16, 0.18, 0);
-  pv.add(trap, trapPipe);
-  // Honed Calacatta marble countertop slab
-  addRounded(pv, 0.52, 0.04, 0.9, 0.005, marbleMat, 0.02, 0.8, 0, { cast: true, receive: true });
-  // Sculpted double-walled hollow glazed porcelain vessel bowl (LatheGeometry — zero black rubber fill!)
+  trapPipe.position.set(vx + 0.16, vy + 0.18, vz);
+  pr.add(trap, trapPipe);
+  // Honed Calacatta marble countertop slab (flush 0.78..0.82 above cabinet)
+  addRounded(pr, 0.52, 0.04, 0.9, 0.005, marbleMat, vx + 0.02, vy + 0.8, vz, { cast: true, receive: true });
+  // Sculpted double-walled hollow glazed porcelain vessel washbasin (0.82..0.958)
   const bowlProfile = [
     new THREE.Vector2(0.02, 0.0),
     new THREE.Vector2(0.09, 0.0),
@@ -419,58 +454,63 @@ export function buildPowderRoom(mats) {
   ];
   const bowlGeo = new THREE.LatheGeometry(bowlProfile, 32);
   const bowl = new THREE.Mesh(bowlGeo, porcelainMat);
-  bowl.position.set(0.0, 0.82, 0);
+  bowl.position.set(vx, vy + 0.82, vz);
   bowl.castShadow = true;
   bowl.receiveShadow = true;
   // Brushed-brass pop-up drain ring + center cap recessed inside real porcelain floor
   const bDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.008, 16), mats.brass);
-  bDrain.position.set(0.0, 0.838, 0);
+  bDrain.position.set(vx, vy + 0.838, vz);
   const bCap = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.01, 16), mats.bronzeFrame);
-  bCap.position.set(0.0, 0.844, 0);
+  bCap.position.set(vx, vy + 0.844, vz);
   // Subtle translucent wet water sheen resting cleanly in bottom of hollow bowl
   const waterDisc = new THREE.Mesh(new THREE.CircleGeometry(0.102, 24), waterMat);
   waterDisc.rotation.x = -Math.PI * 0.5;
-  waterDisc.position.set(0.0, 0.848, 0);
-  pv.add(bowl, bDrain, bCap, waterDisc);
+  waterDisc.position.set(vx, vy + 0.848, vz);
+  pr.add(bowl, bDrain, bCap, waterDisc);
   // Curved brushed-brass wall-mounted gooseneck spout + rosette + mixer handle centered over drain
+  // Clear above sculpted vessel bowl rim (0.958) AND clear below raised mirror bottom (1.128)
   const fPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 16), mats.brass);
   fPlate.rotation.z = Math.PI * 0.5;
-  fPlate.position.set(0.275, 1.07, 0);
+  fPlate.position.set(vx + 0.282, vy + 1.02, vz);
   const spoutCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.272, 1.07, 0),
-    new THREE.Vector3(0.14, 1.072, 0),
-    new THREE.Vector3(0.055, 1.06, 0),
-    new THREE.Vector3(0.015, 1.03, 0),
+    new THREE.Vector3(vx + 0.278, vy + 1.02, vz),
+    new THREE.Vector3(vx + 0.14, vy + 1.026, vz),
+    new THREE.Vector3(vx + 0.055, vy + 1.016, vz),
+    new THREE.Vector3(vx + 0.015, vy + 0.992, vz),
   ]);
   const fSpout = new THREE.Mesh(new THREE.TubeGeometry(spoutCurve, 18, 0.0125, 12, false), mats.brass);
   const fAerator = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.01, 12), siliconeMat);
-  fAerator.position.set(0.014, 1.022, 0);
+  fAerator.position.set(vx + 0.014, vy + 0.985, vz);
   const hPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.012, 14), mats.brass);
   hPlate.rotation.z = Math.PI * 0.5;
-  hPlate.position.set(0.275, 1.07, -0.095);
-  addRounded(pv, 0.016, 0.068, 0.014, 0.004, mats.brass, 0.252, 1.09, -0.095, { cast: false, receive: false });
-  pv.add(fPlate, fSpout, fAerator, hPlate);
-  pr.add(pv);
+  hPlate.position.set(vx + 0.282, vy + 1.02, vz - 0.095);
+  addRounded(pr, 0.016, 0.068, 0.014, 0.004, mats.brass, vx + 0.256, vy + 1.04, vz - 0.095, { cast: false, receive: false });
+  pr.add(fPlate, fSpout, fAerator, hPlate);
 
-  // Honed marble backsplash + backlit mirror + brass frame + veined alabaster sconce on East wall
-  addBox(pr, 0.018, 0.1, 0.9, marbleMat, -2.222, floorTop + 0.91, -8.86, { cast: false, receive: true });
+  // Honed marble backsplash flush on slab (0.82..0.92) + backlit mirror + brass frame + mounted alabaster sconce
+  addBox(pr, 0.018, 0.1, 0.9, marbleMat, -2.222, floorTop + 0.87, -8.86, { cast: false, receive: true });
+  const mirMidY = floorTop + 1.6;
   const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 1.18), haloMat);
   halo.rotation.y = -Math.PI * 0.5;
-  halo.position.set(-2.218, floorTop + 1.54, -8.86);
+  halo.position.set(-2.218, mirMidY, -8.86);
   const mir = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.92), mirrorMat);
   mir.rotation.y = -Math.PI * 0.5;
-  mir.position.set(-2.232, floorTop + 1.54, -8.86);
-  addBox(pr, 0.024, 0.024, 0.71, mats.bronzeFrame, -2.228, floorTop + 2.012, -8.86, { cast: false, receive: false });
-  addBox(pr, 0.024, 0.024, 0.71, mats.bronzeFrame, -2.228, floorTop + 1.068, -8.86, { cast: false, receive: false });
-  addBox(pr, 0.024, 0.92, 0.024, mats.bronzeFrame, -2.228, floorTop + 1.54, -9.202, { cast: false, receive: false });
-  addBox(pr, 0.024, 0.92, 0.024, mats.bronzeFrame, -2.228, floorTop + 1.54, -8.518, { cast: false, receive: false });
-  // Veined alabaster sconce on north side of mirror
+  mir.position.set(-2.232, mirMidY, -8.86);
+  addBox(pr, 0.024, 0.024, 0.71, mats.bronzeFrame, -2.228, mirMidY + 0.472, -8.86, { cast: false, receive: false });
+  addBox(pr, 0.024, 0.024, 0.71, mats.bronzeFrame, -2.228, mirMidY - 0.472, -8.86, { cast: false, receive: false });
+  addBox(pr, 0.024, 0.92, 0.024, mats.bronzeFrame, -2.228, mirMidY, -9.202, { cast: false, receive: false });
+  addBox(pr, 0.024, 0.92, 0.024, mats.bronzeFrame, -2.228, mirMidY, -8.518, { cast: false, receive: false });
+  // Veined alabaster sconce with flush brushed-brass backplate & top/bottom stand-off arms
+  const scZ = -9.32;
+  addRounded(pr, 0.014, 0.42, 0.068, 0.004, mats.brass, -2.218, mirMidY, scZ, { cast: false, receive: false });
+  addBox(pr, 0.056, 0.018, 0.022, mats.brass, -2.244, mirMidY + 0.18, scZ, { cast: false, receive: false });
+  addBox(pr, 0.056, 0.018, 0.022, mats.brass, -2.244, mirMidY - 0.18, scZ, { cast: false, receive: false });
   const scGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.34, 14), alabasterMat);
-  scGlass.position.set(-2.27, floorTop + 1.58, -9.32);
+  scGlass.position.set(-2.27, mirMidY, scZ);
   const scTop = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14), mats.brass);
-  scTop.position.set(-2.27, floorTop + 1.76, -9.32);
+  scTop.position.set(-2.27, mirMidY + 0.18, scZ);
   const scBot = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.024, 14), mats.brass);
-  scBot.position.set(-2.27, floorTop + 1.4, -9.32);
+  scBot.position.set(-2.27, mirMidY - 0.18, scZ);
   pr.add(halo, mir, scGlass, scTop, scBot);
 
   // Soap dispenser & rolled hand towels resting flush on powder room marble top (y = floorTop + 0.82)

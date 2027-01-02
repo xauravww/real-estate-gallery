@@ -250,12 +250,13 @@ export function createSceneApp(
     'masterBed',
     'bathVanity',
     'bathTub',
+    'bathToilet',
   ].filter((k) => MODEL_MANIFEST[k]?.enabled);
 
   const ROOM_MICRO_KEYS = {
     living: ['gasCooktop', 'kitchenSink', 'wineTray', 'espressoMachine', 'barStools', 'plantMonstera', 'floorLamp', 'glassDoorHandles'],
     bedroom: ['bedroomRug', 'nightstands', 'bedsideLamps', 'alarmClock', 'scentedCandle', 'bedsideBooks', 'ceilingLinearLamp', 'wardrobe', 'foldedClothes', 'hangingShirts', 'designerHandbag', 'ceramicVase', 'wickerCrates', 'splitACs', 'readingChair', 'sideTable', 'plantFiddle', 'fullLengthMirror'],
-    bathroom: ['bathToilet', 'soapDispenser', 'rainShower', 'bathPlant', 'bathTowelsRolled', 'toiletBrush', 'bathBin', 'tpRoll', 'bathMat', 'soapDish', 'handShower', 'toothbrushHolder', 'serumBottle', 'shampooSet', 'towelStack'],
+    bathroom: ['soapDispenser', 'rainShower', 'bathPlant', 'bathTowelsRolled', 'toiletBrush', 'bathBin', 'tpRoll', 'bathMat', 'soapDish', 'handShower', 'toothbrushHolder', 'serumBottle', 'shampooSet', 'towelStack'],
     balcony: ['balconyLanterns', 'planterBlack', 'planterWhite', 'pottedPalm', 'terracePlant'],
     rooftop: ['bbqGrill', 'firePitBowl', 'rooftopLanterns', 'rooftopPlants'],
   };

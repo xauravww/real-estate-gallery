@@ -128,6 +128,22 @@ async function main() {
     return res.result?.value;
   };
 
+  // Click "Experience in 3D" on the landing page if present
+  console.log('[export] Clicking Experience in 3D if landing page is active...');
+  for (let i = 0; i < 40; i++) {
+    const clicked = await evalJs(`(() => {
+      if (window.__auraVilla) return 'already';
+      const btn = [...document.querySelectorAll('button')].find((b) => /experience in 3d/i.test(b.textContent || ''));
+      if (btn) { btn.click(); return 'clicked'; }
+      return '';
+    })()`, false);
+    if (clicked) {
+      console.log('[export] Landing state:', clicked);
+      break;
+    }
+    await sleep(300);
+  }
+
   // Wait for scene initialization + core assets
   console.log('[export] Waiting for window.__auraVilla...');
   let ready = false;

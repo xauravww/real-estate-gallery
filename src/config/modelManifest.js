@@ -300,7 +300,7 @@ export const MODEL_MANIFEST = {
     tuneVanityMaterials: true,
   },
   bathTub: {
-    enabled: false,
+    enabled: true,
     url: '/models/bath_tub.glb',
     anchor: 'bathTub',
     targetSize: 1.72,
