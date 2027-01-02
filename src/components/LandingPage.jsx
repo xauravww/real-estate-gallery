@@ -21,7 +21,7 @@ const ENTRY_MODES = [
   {
     id: 'bedroom',
     label: 'Suite',
-    image: '/panos/master_bedroom_hero.jpg',
+    image: '/panos/master_bedroom_hero.webp',
     walk: false,
     view: 'bedroom',
     zone: 'bedroom',
@@ -68,9 +68,9 @@ export function LandingPage({ property, onEnter }) {
           fetchPriority="high"
         />
         <img
-          src="/panos/master_bedroom_hero.jpg"
+          src="/panos/master_bedroom_hero.webp"
           alt={`${property.name} master suite interior`}
-          className={`landing-photo${active.image === '/panos/master_bedroom_hero.jpg' ? ' is-visible' : ''}`}
+          className={`landing-photo${active.image === '/panos/master_bedroom_hero.webp' ? ' is-visible' : ''}`}
           decoding="async"
         />
 

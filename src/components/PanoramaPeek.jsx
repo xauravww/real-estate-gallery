@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 
 const PANO_SPOTS = [
   { id: 'courtyard', label: 'Exterior', src: '/panos/exterior_hero_360.webp', startYaw: 0 },
+  { id: 'living', label: 'Living', src: '/panos/living_360.webp', startYaw: 0 },
+  { id: 'powder', label: 'Powder', src: '/panos/powder_360.webp', startYaw: 0 },
   { id: 'suite', label: 'Suite', src: '/panos/master_bedroom_360.webp', startYaw: 0 },
-  { id: 'bedside', label: 'Bedside', src: '/panos/master_bedside_360.webp', startYaw: 0.25 },
+  { id: 'bathroom', label: 'Bath', src: '/panos/bathroom_360.webp', startYaw: 0 },
+  { id: 'balcony', label: 'Balcony', src: '/panos/balcony_360.webp', startYaw: 0 },
+  { id: 'rooftop', label: 'Rooftop', src: '/panos/rooftop_360.webp', startYaw: 0 },
 ];
 
 export function PanoramaPeek({ open, onClose }) {

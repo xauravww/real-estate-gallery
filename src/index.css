@@ -1796,11 +1796,18 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 16px;
+  max-width: calc(100% - 104px);
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 10px 18px;
   border-radius: 3px;
   background: rgba(14, 13, 11, 0.74);
   border: 1px solid rgba(246, 243, 238, 0.18);
   pointer-events: auto;
+}
+
+.pano-spots::-webkit-scrollbar {
+  display: none;
 }
 
 .pano-spot-btn {
