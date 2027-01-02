@@ -64,7 +64,7 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   }
 
   function loadHdriForPreset(preset) {
-    const exrUrl = preset.id === 'day' ? '/kloofendal_48d_partly_cloudy_puresky_4k.exr' : null;
+    const exrUrl = preset.id === 'day' || preset.id === 'golden' ? `/hdri/${preset.id}.exr` : null;
     const url = exrUrl || `/hdri/${preset.id}.hdr`;
     if (hdriCache.has(url)) {
       const cached = hdriCache.get(url);

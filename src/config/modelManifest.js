@@ -632,7 +632,7 @@ export const MODEL_MANIFEST = {
     castShadow: true,
   },
   gasCooktop: {
-    enabled: true,
+    enabled: false,
     url: '/models/gas_cooktop.glb',
     anchor: 'gasCooktop',
     instanceAll: true,
