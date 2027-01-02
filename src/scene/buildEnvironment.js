@@ -58,8 +58,8 @@ function addLawnStrip(parent, x1, x2, z1, z2, mat, ownedGeos) {
     const wx = pos.getX(i) + cx;
     const wz = pos.getZ(i) + cz;
 
-    // Continuous world-space UVs (~2.8 m per scan tile) so adjacent strips blend seamlessly
-    uv.setXY(i, wx / 2.8, wz / 2.8);
+    // Continuous world-space UVs (~2.2 m per scan tile) so adjacent strips blend seamlessly
+    uv.setXY(i, wx / 2.2, wz / 2.2);
 
     // Flatten strictly under driveway, entry stepping path, pool deck, pool rim, villa footprint & plot edge
     const nearDriveway = wx < -6.7 && wz > -6.8;
@@ -76,16 +76,17 @@ function addLawnStrip(parent, x1, x2, z1, z2, mat, ownedGeos) {
     const yOff = (nearDriveway || nearEntryWalk || nearDeckOrPool || nearVilla) ? 0 : wave * edgeFade;
     pos.setY(i, yOff);
 
-    // Subtle organic lawn tone variation (healthy sunlit green + soft olive/soil patches, zero neon uniform green)
+    // Rich multi-octave organic lawn tone variation (lush sunlit green + shaded clover + warm dry soil patches)
     const patch =
-      Math.sin(wx * 0.37 + wz * 0.41) * 0.5 +
-      Math.cos(wx * 0.83 - wz * 0.52) * 0.35 +
-      Math.sin(wx * 1.45 + wz * 1.18) * 0.15;
-    const shade = THREE.MathUtils.clamp(0.92 + patch * 0.11, 0.80, 1.04);
-    const warmDry = THREE.MathUtils.clamp((patch - 0.15) * 0.06, -0.02, 0.045);
-    colors[i * 3] = THREE.MathUtils.clamp(shade + warmDry, 0.72, 1.06);
-    colors[i * 3 + 1] = THREE.MathUtils.clamp(shade * 1.01, 0.75, 1.05);
-    colors[i * 3 + 2] = THREE.MathUtils.clamp(shade - warmDry * 0.65, 0.70, 1.0);
+      Math.sin(wx * 0.37 + wz * 0.41) * 0.42 +
+      Math.cos(wx * 0.83 - wz * 0.52) * 0.30 +
+      Math.sin(wx * 1.45 + wz * 1.18) * 0.18 +
+      Math.cos(wx * 2.7 - wz * 2.1) * 0.10;
+    const lush = THREE.MathUtils.clamp(0.5 + patch * 0.65, 0, 1);
+    const drySoil = THREE.MathUtils.clamp((patch - 0.18) * 0.16, 0, 0.12);
+    colors[i * 3] = THREE.MathUtils.clamp(THREE.MathUtils.lerp(0.58, 0.86, lush) + drySoil * 0.9, 0.45, 0.96);
+    colors[i * 3 + 1] = THREE.MathUtils.clamp(THREE.MathUtils.lerp(0.72, 1.02, lush) - drySoil * 0.15, 0.55, 1.04);
+    colors[i * 3 + 2] = THREE.MathUtils.clamp(THREE.MathUtils.lerp(0.46, 0.68, lush) - drySoil * 0.55, 0.35, 0.78);
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();

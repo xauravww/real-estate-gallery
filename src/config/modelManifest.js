@@ -711,7 +711,7 @@ export const MODEL_MANIFEST = {
   },
   // Clipped garden hedges — real GLB units tiled along each run (replaces leaf-card hedges)
   gardenHedge: {
-    enabled: true,
+    enabled: false,
     url: '/models/garden_hedge.glb',
     anchor: 'gardenHedge',
     instanceAll: true,
@@ -723,7 +723,7 @@ export const MODEL_MANIFEST = {
   },
   // Clipped topiary balls framing the entry walk and pool corners
   gardenTopiary: {
-    enabled: true,
+    enabled: false,
     url: '/models/garden_topiary.glb',
     anchor: 'gardenTopiary',
     instanceAll: true,
@@ -770,7 +770,7 @@ export const MODEL_MANIFEST = {
   },
   // Real scanned Poly Haven Bermuda grass tufts & ornamental border shrubs (logical garden edges)
   gardenGrassTuft: {
-    enabled: true,
+    enabled: false,
     url: '/models/garden_grass_tuft.glb',
     anchor: 'gardenGrassTufts',
     instanceAll: true,
@@ -782,7 +782,7 @@ export const MODEL_MANIFEST = {
     castShadow: false,
   },
   gardenShrub: {
-    enabled: true,
+    enabled: false,
     url: '/models/garden_shrub.glb',
     anchor: 'gardenShrubs',
     instanceAll: true,
