@@ -50,6 +50,9 @@ def parse_args():
     ap.add_argument("--pano-samples", type=int, default=48)
     ap.add_argument("--hero-res", default="1920x1080")
     ap.add_argument("--pano-res", default="2048x1024")
+    ap.add_argument("--pano-out", default=PANO_OUT)
+    ap.add_argument("--tex-limit", default="1024")
+    ap.add_argument("--adaptive-threshold", type=float, default=0.025)
     ap.add_argument("--exposure", type=float, default=-0.55)
     ap.add_argument("--hdri-rot", type=float, default=145.0)
     ap.add_argument("--cpu", action="store_true")
@@ -532,14 +535,14 @@ def configure_render(scene, args):
             scene.cycles.device = "CPU"
 
     scene.cycles.use_adaptive_sampling = True
-    scene.cycles.adaptive_threshold = 0.025
+    scene.cycles.adaptive_threshold = args.adaptive_threshold
     scene.cycles.use_denoising = True
     scene.cycles.denoiser = "OPENIMAGEDENOISE"
     scene.cycles.denoising_use_gpu = False
     scene.cycles.use_auto_tile = True
     scene.cycles.tile_size = 512
     scene.render.use_simplify = True
-    scene.cycles.texture_limit_render = "1024"
+    scene.cycles.texture_limit_render = args.tex_limit
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 4
     scene.cycles.glossy_bounces = 4
@@ -651,10 +654,14 @@ def main():
         scene.cycles.samples = args.pano_samples
         scene.render.resolution_x = pw
         scene.render.resolution_y = ph
-        scene.render.filepath = PANO_OUT
-        print(f"[PANO] Rendering {PANO_OUT} ({pw}x{ph} @ {args.pano_samples} spp)...")
+        if args.pano_out.lower().endswith(".png"):
+            scene.render.image_settings.file_format = "PNG"
+            scene.render.image_settings.color_mode = "RGB"
+            scene.render.image_settings.compression = 15
+        scene.render.filepath = args.pano_out
+        print(f"[PANO] Rendering {args.pano_out} ({pw}x{ph} @ {args.pano_samples} spp, tex_limit={args.tex_limit})...")
         render_with_fallback(scene)
-        print(f"[PANO OK] {PANO_OUT}")
+        print(f"[PANO OK] {args.pano_out}")
 
     print("[DONE] Exterior photoreal renders complete.")
 

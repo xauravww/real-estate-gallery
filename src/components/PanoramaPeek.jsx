@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
 const PANO_SPOTS = [
-  { id: 'courtyard', label: 'Exterior', src: '/panos/exterior_hero_360.jpg', startYaw: 0 },
-  { id: 'suite', label: 'Suite', src: '/panos/master_bedroom_360.jpg', startYaw: 0 },
-  { id: 'bedside', label: 'Bedside', src: '/panos/master_bedside_360.jpg', startYaw: 0.25 },
+  { id: 'courtyard', label: 'Exterior', src: '/panos/exterior_hero_360.webp', startYaw: 0 },
+  { id: 'suite', label: 'Suite', src: '/panos/master_bedroom_360.webp', startYaw: 0 },
+  { id: 'bedside', label: 'Bedside', src: '/panos/master_bedside_360.webp', startYaw: 0.25 },
 ];
 
 export function PanoramaPeek({ open, onClose }) {
@@ -40,7 +40,7 @@ export function PanoramaPeek({ open, onClose }) {
       else if (e.key === 'ArrowRight') { e.preventDefault(); s.touched = true; s.yaw += 0.12; }
       else if (e.key === 'ArrowUp') { e.preventDefault(); s.touched = true; s.pit += 0.08; }
       else if (e.key === 'ArrowDown') { e.preventDefault(); s.touched = true; s.pit -= 0.08; }
-      else if (e.key === '+' || e.key === '=') { s.touched = true; s.fov = Math.max(46, s.fov - 6); }
+      else if (e.key === '+' || e.key === '=') { s.touched = true; s.fov = Math.max(32, s.fov - 6); }
       else if (e.key === '-') { s.touched = true; s.fov = Math.min(86, s.fov + 6); }
     };
     window.addEventListener('keydown', onKey);
@@ -195,6 +195,14 @@ export function PanoramaPeek({ open, onClose }) {
       }
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+      // Enable trilinear mipmaps on power-of-2 panoramas (4096x2048) to prevent shimmer when zoomed out
+      const isPot = (w) => (w & (w - 1)) === 0;
+      if (isPot(source.width) && isPot(source.height)) {
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      } else {
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      }
       s.readySrc = activeSpot.src;
       s.t0 = performance.now();
       setStatus('ready');
@@ -232,7 +240,7 @@ export function PanoramaPeek({ open, onClose }) {
     s.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (s.pts.size === 2) {
       const g = span(s.pts);
-      if (s.gap && g) s.fov = Math.max(46, Math.min(86, s.fov + (s.gap / g - 1) * s.fov));
+      if (s.gap && g) s.fov = Math.max(32, Math.min(86, s.fov + (s.gap / g - 1) * s.fov));
       s.gap = g;
       s.vy = 0;
       return;
@@ -263,7 +271,7 @@ export function PanoramaPeek({ open, onClose }) {
     e.preventDefault();
     const s = stateRef.current;
     s.touched = true;
-    s.fov = Math.max(46, Math.min(86, s.fov + Math.sign(e.deltaY) * 3));
+    s.fov = Math.max(32, Math.min(86, s.fov + Math.sign(e.deltaY) * 3));
   };
 
   return (
