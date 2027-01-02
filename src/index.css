@@ -209,6 +209,35 @@ body,
   transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.loader-notes {
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(244, 236, 222, 0.1);
+  padding-top: 14px;
+}
+
+.loader-note {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: rgba(235, 226, 212, 0.72);
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.26s ease, transform 0.26s ease;
+}
+
+.loader-note.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.loader-slow-note {
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: rgba(230, 204, 160, 0.72);
+}
+
 .hud-layer {
   position: fixed;
   inset: 0;
@@ -2208,6 +2237,7 @@ input:focus-visible {
   .landing-360-btn,
   .landing-cta,
   .landing-calendar-btn,
+  .loader-note,
   .brand-pill-btn,
   .pano-spot-btn,
   .pano-top-btn,

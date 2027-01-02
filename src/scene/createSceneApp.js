@@ -974,24 +974,62 @@ export function createSceneApp(
       lighting.ensureEnvBaked?.();
       onLoadProgress?.({ progress: 12, label: 'Loading villa & landscape', ready: false });
 
-      const [res] = await Promise.all([
-        assetLoader.loadAndAttachModels(MODEL_MANIFEST, anchors, {
+      const withStartupTimeout = (promise, ms, label) =>
+        new Promise((resolve) => {
+          let settled = false;
+          const t = window.setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              console.warn(`[auraVilla] ${label} timed out after ${Math.round(ms / 1000)}s; continuing`);
+              resolve(null);
+            }
+          }, ms);
+          promise.then(
+            (val) => {
+              if (!settled) {
+                settled = true;
+                window.clearTimeout(t);
+                resolve(val);
+              }
+            },
+            (err) => {
+              if (!settled) {
+                settled = true;
+                window.clearTimeout(t);
+                console.warn(`[auraVilla] ${label} failed:`, err?.message || err);
+                resolve(null);
+              }
+            }
+          );
+        });
+
+      const modelsTask = assetLoader
+        .loadAndAttachModels(MODEL_MANIFEST, anchors, {
           keysFilter: CORE_KEYS,
-          batchSize: 2,
+          batchSize: 4,
           delayMs: 12,
           onProgress: (done, total, key) => {
             if (disposed) return;
             const pct = Math.min(86, Math.round(12 + (done / Math.max(1, total)) * 74));
             onLoadProgress?.({ progress: pct, label: stageLabelForKey(key), ready: false });
           },
-        }),
-        firstPersonRig.loadAssets(),
-        pbrOverridesPromise,
-        lightmaps.loadAndApply(startPreset.id),
+        })
+        .then((r) => {
+          if (!disposed) {
+            onLoadProgress?.({ progress: 87, label: 'Finalizing lighting & materials', ready: false });
+          }
+          return r;
+        });
+
+      const [res] = await Promise.all([
+        modelsTask,
+        withStartupTimeout(firstPersonRig.loadAssets(), 30000, 'firstPersonRig'),
+        withStartupTimeout(pbrOverridesPromise, 25000, 'pbrOverrides'),
+        withStartupTimeout(lightmaps.loadAndApply(startPreset.id), 35000, 'lightmaps'),
       ]);
       if (disposed) return;
 
-      allResults = res;
+      allResults = res || { loaded: [], failed: [] };
       if (window.__auraVilla) window.__auraVilla.assets = allResults;
 
       onLoadProgress?.({ progress: 91, label: 'Compiling lighting & shaders', ready: false });

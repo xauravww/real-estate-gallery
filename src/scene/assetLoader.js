@@ -188,12 +188,38 @@ export function createAssetLoader(renderer) {
         }
       });
 
+    const withTimeout = (promise, ms, label) =>
+      new Promise((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`));
+        }, ms);
+        promise.then(
+          (val) => {
+            window.clearTimeout(timer);
+            resolve(val);
+          },
+          (err) => {
+            window.clearTimeout(timer);
+            reject(err);
+          }
+        );
+      });
+
     const loadOne = async ([key, cfg]) => {
       const anchorTarget = anchors[cfg.anchor];
       if (!anchorTarget) return;
 
       try {
-        const gltf = await gltfLoader.loadAsync(cfg.url);
+        const gltf = await withTimeout(
+          gltfLoader.loadAsync(cfg.url, (evt) => {
+            if (!evt || !evt.total || !onProgress) return;
+            const frac = Math.max(0, Math.min(0.98, evt.loaded / evt.total));
+            inFlightFrac.set(key, frac);
+            reportProgress(key);
+          }),
+          cfg.timeoutMs || 25000,
+          key
+        );
         const baseRoot = gltf.scene;
         tuneMaterialAndShadows(baseRoot, cfg.envIntensity ?? 1.0, Boolean(cfg.mirrorGlass), cfg.castShadow !== false);
         if (cfg.tuneVanityMaterials) {
@@ -392,12 +418,25 @@ export function createAssetLoader(renderer) {
       } catch (err) {
         results.failed.push({ key, url: cfg.url, reason: err?.message || 'load failed' });
       } finally {
+        inFlightFrac.delete(key);
         completed += 1;
-        onProgress?.(completed, entries.length, key);
+        reportProgress(key);
       }
     };
 
     let completed = 0;
+    const inFlightFrac = new Map();
+    let lastReportedTotal = 0;
+    const reportProgress = (key) => {
+      if (!onProgress) return;
+      let partial = 0;
+      inFlightFrac.forEach((f) => {
+        partial += f;
+      });
+      const smoothDone = Math.max(lastReportedTotal, Math.min(entries.length, completed + partial));
+      lastReportedTotal = smoothDone;
+      onProgress(smoothDone, entries.length, key);
+    };
     for (let i = 0; i < entries.length; i += batchSize) {
       await Promise.all(entries.slice(i, i + batchSize).map(loadOne));
       onBatchLoaded?.();
