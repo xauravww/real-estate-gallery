@@ -871,10 +871,49 @@ export function createSceneApp(
     });
   };
 
+  let gpuInfo = {
+    webgpuSupported: typeof navigator !== 'undefined' && 'gpu' in navigator,
+    adapterAvailable: false,
+    vendor: null,
+    architecture: null,
+    maxBufferSizeMB: null,
+    tier: isTouchDevice ? 'mobile-standard' : 'desktop-standard',
+  };
+
+  const detectWebGPU = async () => {
+    if (!gpuInfo.webgpuSupported) return gpuInfo;
+    try {
+      let adapter = await navigator.gpu.requestAdapter();
+      let mode = adapter ? 'core' : null;
+      if (!adapter) {
+        adapter = await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' });
+        if (adapter) mode = 'compatibility';
+      }
+      if (!adapter) return gpuInfo;
+      const info = typeof adapter.requestAdapterInfo === 'function'
+        ? await adapter.requestAdapterInfo().catch(() => null)
+        : adapter.info || null;
+      const maxBufBytes = adapter.limits?.maxBufferSize || 0;
+      const maxBufMB = maxBufBytes ? Math.round(maxBufBytes / (1024 * 1024)) : null;
+      gpuInfo = {
+        webgpuSupported: true,
+        adapterAvailable: true,
+        featureLevel: mode,
+        vendor: info?.vendor || null,
+        architecture: info?.architecture || null,
+        maxBufferSizeMB: maxBufMB,
+        tier: maxBufMB && maxBufMB >= 1024 ? (isTouchDevice ? 'mobile-high' : 'desktop-high') : gpuInfo.tier,
+      };
+      if (window.__auraVilla) window.__auraVilla.gpuInfo = gpuInfo;
+    } catch {}
+    return gpuInfo;
+  };
+
   (async () => {
     try {
       await new Promise((r) => window.setTimeout(r, 24));
       if (disposed) return;
+      detectWebGPU();
       lighting.ensureEnvBaked?.();
       onLoadProgress?.({ progress: 12, label: 'Loading villa & landscape', ready: false });
 
@@ -918,7 +957,8 @@ export function createSceneApp(
       startLoop();
       onLoadProgress?.({ progress: 100, label: 'Ready', ready: true });
       resolveAssetsReady(allResults);
-    } catch {
+    } catch (err) {
+      console.error('[auraVilla] startup loader failed:', err);
       if (!disposed) {
         startLoop();
         onLoadProgress?.({ progress: 100, label: 'Ready', ready: true });
@@ -934,6 +974,7 @@ export function createSceneApp(
     controls: cameraRig.controls,
     anchors,
     assets: { loaded: [], failed: [] },
+    gpuInfo,
     assetPromise,
     setViewpoint,
     setLightingPreset,

@@ -5,7 +5,7 @@
 export const MODEL_MANIFEST = {
   suv: {
     enabled: true,
-    url: '/models/low_poly_off-road_suv__game_ready_vehicle.glb',
+    url: '/models/2013_equipped_jeep_wrangler_unlimited_rubicon.glb',
     anchor: 'suv',
     targetSize: 4.5,
     fitAxis: 'z',
@@ -493,7 +493,7 @@ export const MODEL_MANIFEST = {
     collidePadding: 0.03,
   },
   roofSofaBench: {
-    enabled: true,
+    enabled: false,
     url: '/models/roof_sofa_bench.glb',
     anchor: 'roofSofaBench',
     targetSize: 2.45,

@@ -1114,7 +1114,6 @@ export function buildBathroom(mats) {
   const tubAnchor = new THREE.Group();
   tubAnchor.name = 'anchor_bathTub';
   tubAnchor.position.set(-6.7, floorTop, -1.78);
-  addRounded(tubAnchor, 1.7, 0.58, 0.8, 0.22, porcelainMat, 0, 0.29, 0);
   bath.add(tubAnchor);
 
   const tubDrain = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.012, 16), mats.brass);

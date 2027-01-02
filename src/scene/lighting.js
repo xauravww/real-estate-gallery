@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { LightProbeGenerator } from 'three/addons/lights/LightProbeGenerator.js';
 
 function sunVecFromAngles(elevDeg, azimDeg, target) {
   const phi = THREE.MathUtils.degToRad(90 - elevDeg);
@@ -31,6 +32,16 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   envScene.add(groundBounce);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
+  const probeCubeRT = new THREE.WebGLCubeRenderTarget(64, {
+    type: THREE.HalfFloatType,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+  });
+  const probeCubeCam = new THREE.CubeCamera(0.1, 250, probeCubeRT);
+  envScene.add(probeCubeCam);
+  const lightProbe = new THREE.LightProbe();
+  lightProbe.intensity = 0.35;
+  scene.add(lightProbe);
   let currentEnvRT = null;
 
   function applySkyUniforms(targetUniforms, preset, sunDirVec, showDisc) {
@@ -60,6 +71,17 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     currentEnvRT = pmrem.fromScene(envScene, 0.04);
     scene.environment = currentEnvRT.texture;
     scene.environmentIntensity = preset.envIntensity;
+
+    // Bake spherical-harmonic LightProbe from the same sky/ground scene (zero per-frame cost!)
+    probeCubeCam.update(renderer, envScene);
+    try {
+      const bakedProbe = LightProbeGenerator.fromCubeRenderTarget(renderer, probeCubeRT);
+      if (bakedProbe?.sh) {
+        lightProbe.sh.copy(bakedProbe.sh);
+        lightProbe.intensity = preset.id === 'evening' ? 0.22 : preset.id === 'golden' ? 0.38 : 0.42;
+      }
+    } catch {}
+
     if (prevRT) prevRT.dispose();
   }
 
@@ -245,6 +267,8 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       groundBounce.geometry.dispose();
       groundBounce.material.dispose();
       if (currentEnvRT) currentEnvRT.dispose();
+      probeCubeRT.dispose();
+      scene.remove(lightProbe);
       pmrem.dispose();
     },
   };
