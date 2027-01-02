@@ -1,21 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VISIT_TIME_SLOTS } from '../config/propertyData.js';
 
-const VISITS_KEY = 'aura_villa_visits_v1';
-
-function saveVisitRequest(entry) {
-  try {
-    const raw = localStorage.getItem(VISITS_KEY);
-    const prev = raw ? JSON.parse(raw) : [];
-    const list = Array.isArray(prev) ? prev : [];
-    list.unshift(entry);
-    localStorage.setItem(VISITS_KEY, JSON.stringify(list.slice(0, 20)));
-  } catch {
-    // Ignore storage quota or private-mode restrictions
-  }
-}
-
-export function VisitDrawer({ open, propertyName, onClose, returnFocusRef }) {
+export function VisitDrawer({ open, propertyName, onClose, returnFocusRef, backLabel = 'Back to 3D view' }) {
   const nameInputRef = useRef(null);
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
@@ -59,16 +45,13 @@ export function VisitDrawer({ open, propertyName, onClose, returnFocusRef }) {
       return;
     }
 
-    const entry = {
+    setSubmitted({
       id: `${Date.now()}`,
       property: propertyName,
       name: cleanName,
       contact: cleanContact,
       slot,
-      createdAt: new Date().toISOString(),
-    };
-    saveVisitRequest(entry);
-    setSubmitted(entry);
+    });
     setFormError('');
   }
 
@@ -110,10 +93,13 @@ export function VisitDrawer({ open, propertyName, onClose, returnFocusRef }) {
 
         {submitted ? (
           <div className="drawer-confirm">
-            <p className="confirm-title">Query submitted</p>
+            <p className="confirm-title">Query not sent</p>
+            <p className="confirm-copy">
+              This feature is temporarily switched off. Your query was not sent. Try contacting through email.
+            </p>
             <div className="drawer-actions">
               <button type="button" className="submit-btn" onClick={onClose}>
-                Back to 3D view
+                {backLabel}
               </button>
               <button type="button" className="ghost-btn" onClick={handleReset}>
                 New inquiry

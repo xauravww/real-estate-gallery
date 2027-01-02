@@ -1,15 +1,33 @@
 node_modules/
 dist/
+coverage/
+.vite/
 .DS_Store
+
+# Local environment & secrets
 .env
 .env.*
 !.env.example
 *.local
+
+# Logs & temp files
 *.log
+*.tmp
+*.bak
+*.orig
+*.swp
 __pycache__/
+
+# Local tool state
+.freepi/
+.freebuff/
+
+# Large Blender intermediates & render outputs
 blender-test/renders/
 blender-test/models_decoded/
+blender-test/logs/
 blender-test/*.glb
+blender-test/*.hdr
+blender-test/*.exr
 *.blend
 *.blend1
-.freepi/

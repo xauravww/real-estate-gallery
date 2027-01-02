@@ -279,6 +279,15 @@ export default function App() {
         <LandingPage
           property={PROPERTY}
           onEnter={handleEnter3D}
+          onBookVisit={openDrawer}
+          bookBtnRef={bookBtnRef}
+        />
+        <VisitDrawer
+          open={drawerOpen}
+          propertyName={PROPERTY.name}
+          onClose={closeDrawer}
+          returnFocusRef={bookBtnRef}
+          backLabel="Back"
         />
       </main>
     );

@@ -1586,6 +1586,46 @@ input:focus-visible {
   );
 }
 
+.landing-calendar-btn {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 243, 238, 0.32);
+  background: rgba(14, 13, 11, 0.56);
+  color: #f6f3ee;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.landing-calendar-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.landing-calendar-btn:hover {
+  background: rgba(246, 243, 238, 0.94);
+  border-color: #f6f3ee;
+  color: #12100e;
+}
+
+.landing-calendar-btn:active {
+  transform: scale(0.96);
+}
+
+.landing-calendar-btn:focus-visible {
+  outline: 2px solid #f6f3ee;
+  outline-offset: 3px;
+}
+
 .landing-content {
   position: relative;
   z-index: 2;
@@ -2167,6 +2207,7 @@ input:focus-visible {
   .landing-mode-btn::after,
   .landing-360-btn,
   .landing-cta,
+  .landing-calendar-btn,
   .brand-pill-btn,
   .pano-spot-btn,
   .pano-top-btn,

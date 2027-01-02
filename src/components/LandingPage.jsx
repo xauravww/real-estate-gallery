@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ZONE_TO_PANO, PANO_TO_ZONE } from '../config/propertyData.js';
 import { PanoramaPeek } from './PanoramaPeek.jsx';
 
@@ -41,12 +41,36 @@ const ENTRY_MODES = [
   },
 ];
 
-export function LandingPage({ property, onEnter }) {
+export function LandingPage({ property, onEnter, onBookVisit, bookBtnRef }) {
   const [selectedId, setSelectedId] = useState('exterior');
   const [entering, setEntering] = useState(false);
   const [panoOpen, setPanoOpen] = useState(false);
+  const tapAudioRef = useRef(null);
 
   const active = ENTRY_MODES.find((m) => m.id === selectedId) || ENTRY_MODES[0];
+
+  const playTabSound = () => {
+    try {
+      if (!tapAudioRef.current) {
+        const audio = new Audio('/audio/ui_tap.mp3');
+        audio.preload = 'auto';
+        audio.volume = 0.28;
+        tapAudioRef.current = audio;
+      }
+      const audio = tapAudioRef.current;
+      audio.currentTime = 0;
+      audio.playbackRate = 0.99 + Math.random() * 0.06;
+      audio.play().catch(() => {});
+    } catch {
+      // Ignore audio restrictions silently
+    }
+  };
+
+  const handleSelectMode = (modeId) => {
+    if (modeId === selectedId) return;
+    playTabSound();
+    setSelectedId(modeId);
+  };
 
   const handleEnter = () => {
     if (entering) return;
@@ -78,6 +102,22 @@ export function LandingPage({ property, onEnter }) {
 
         <div className="landing-scrim" aria-hidden="true" />
 
+        {onBookVisit ? (
+          <button
+            ref={bookBtnRef}
+            type="button"
+            className="landing-calendar-btn"
+            onClick={onBookVisit}
+            title="Schedule a visit"
+            aria-label="Schedule a private visit"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+              <path d="M8 3v4M16 3v4M3.5 10h17" />
+            </svg>
+          </button>
+        ) : null}
+
         <div className="landing-content">
           <div className="landing-left">
             <div className="landing-copy">
@@ -93,7 +133,7 @@ export function LandingPage({ property, onEnter }) {
                   role="tab"
                   aria-selected={mode.id === selectedId}
                   className={`landing-mode-btn${mode.id === selectedId ? ' is-active' : ''}`}
-                  onClick={() => setSelectedId(mode.id)}
+                  onClick={() => handleSelectMode(mode.id)}
                 >
                   {mode.label}
                 </button>
