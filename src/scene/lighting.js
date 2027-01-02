@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { LightProbeGenerator } from 'three/addons/lights/LightProbeGenerator.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { EXRLoader } from 'three/addons/loaders/EXRLoader.js';
 
 function sunVecFromAngles(elevDeg, azimDeg, target) {
   const phi = THREE.MathUtils.degToRad(90 - elevDeg);
@@ -32,6 +34,11 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
   envScene.add(groundBounce);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const rgbeLoader = new RGBELoader();
+  const exrLoader = new EXRLoader();
+  const hdriCache = new Map();
+  let activePresetId = initialPreset.id;
   const probeCubeRT = new THREE.WebGLCubeRenderTarget(64, {
     type: THREE.HalfFloatType,
     generateMipmaps: true,
@@ -56,7 +63,39 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     targetUniforms.showSunDisc.value = showDisc;
   }
 
+  function loadHdriForPreset(preset) {
+    const exrUrl = preset.id === 'day' ? '/kloofendal_48d_partly_cloudy_puresky_4k.exr' : null;
+    const url = exrUrl || `/hdri/${preset.id}.hdr`;
+    if (hdriCache.has(url)) {
+      const cached = hdriCache.get(url);
+      if (cached && activePresetId === preset.id) {
+        scene.environment = cached.texture;
+        scene.environmentIntensity = preset.envIntensity;
+      }
+      return;
+    }
+    hdriCache.set(url, null);
+    const loader = exrUrl ? exrLoader : rgbeLoader;
+    loader.load(
+      url,
+      (hdrTex) => {
+        const envRT = pmrem.fromEquirectangular(hdrTex);
+        hdrTex.dispose();
+        hdriCache.set(url, envRT);
+        if (activePresetId === preset.id) {
+          scene.environment = envRT.texture;
+          scene.environmentIntensity = preset.envIntensity;
+        }
+      },
+      undefined,
+      () => {
+        // Optional HDRI/EXR not present — keep procedural Sky PMREM active silently.
+      }
+    );
+  }
+
   function bakeEnvironment(preset, sunDirVec) {
+    activePresetId = preset.id;
     // Disable volumetric cloud raymarching inside the blurred reflection cubemap (10x faster startup bake;
     // the visible sky dome in the main scene still keeps full volumetric clouds!)
     applySkyUniforms(envSky.material.uniforms, preset, sunDirVec, 0);
@@ -83,6 +122,9 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     } catch {}
 
     if (prevRT) prevRT.dispose();
+
+    // If a real Poly Haven HDRI exists at public/hdri/<preset.id>.hdr, swap it in seamlessly.
+    loadHdriForPreset(preset);
   }
 
   // Linear aerial perspective fog matched to horizon mood
@@ -267,6 +309,8 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       groundBounce.geometry.dispose();
       groundBounce.material.dispose();
       if (currentEnvRT) currentEnvRT.dispose();
+      hdriCache.forEach((rt) => rt?.dispose());
+      hdriCache.clear();
       probeCubeRT.dispose();
       scene.remove(lightProbe);
       pmrem.dispose();
