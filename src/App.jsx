@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
-import { PROPERTY, LIGHTING_PRESETS } from './config/propertyData.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { PROPERTY, LIGHTING_PRESETS, PANO_TO_ZONE, ZONE_TO_PANO } from './config/propertyData.js';
 import { LandingPage } from './components/LandingPage.jsx';
 import { VillaCanvas } from './components/VillaCanvas.jsx';
 import { PropertyHeader } from './components/PropertyHeader.jsx';
@@ -7,9 +7,13 @@ import { ControlsDock } from './components/ControlsDock.jsx';
 import { VisitDrawer } from './components/VisitDrawer.jsx';
 import { VirtualJoystick } from './components/VirtualJoystick.jsx';
 import { SceneLoader } from './components/SceneLoader.jsx';
+import { PanoramaPeek } from './components/PanoramaPeek.jsx';
 
 export default function App() {
   const [entered3D, setEntered3D] = useState(false);
+  const [restoreWalkOnMount, setRestoreWalkOnMount] = useState(true);
+  const [panoOpen3D, setPanoOpen3D] = useState(false);
+  const [panoSpot3D, setPanoSpot3D] = useState('courtyard');
   const [activeView, setActiveView] = useState('exterior');
   const [activePreset, setActivePreset] = useState('day');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -45,6 +49,10 @@ export default function App() {
     cmdSeqRef.current += 1;
     return cmdSeqRef.current;
   };
+
+  useEffect(() => {
+    document.title = `${PROPERTY.name} — Interactive 3D Residence`;
+  }, []);
 
   const openDrawer = useCallback(() => {
     setPhoneOpen(false);
@@ -192,18 +200,47 @@ export default function App() {
       const nextWalk = Boolean(entry.walk);
       const nextView = entry.view || 'exterior';
       const nextZone = entry.zone || 'exterior';
+      setRestoreWalkOnMount(!entry.skipRestoreWalk);
       setWalkMode(nextWalk);
       setActiveView(nextView);
       setWalkZone(nextZone);
       try {
         window.localStorage?.setItem('aura_villa_mode_v2', nextWalk ? 'walk' : 'spectate');
       } catch {}
+    } else {
+      setRestoreWalkOnMount(true);
     }
     setLoadState({ progress: 0, label: 'Initializing residence', ready: false });
     setEntered3D(true);
   }, []);
 
+  const handleOpen360From3D = useCallback(() => {
+    setPhoneOpen(false);
+    setDrawerOpen(false);
+    setTourActive(false);
+    setTourLabel('');
+    setTourCommand({ type: 'stop', seq: nextSeq() });
+    const currentKey = walkMode ? walkZone : activeView;
+    setPanoSpot3D(ZONE_TO_PANO[currentKey] || 'courtyard');
+    setPanoOpen3D(true);
+  }, [walkMode, walkZone, activeView]);
+
+  const handleReturnWalkFrom360 = useCallback((panoId) => {
+    const targetZone = PANO_TO_ZONE[panoId] || 'exterior';
+    setPanoOpen3D(false);
+    setWalkZone(targetZone);
+    setActiveView(targetZone);
+    setWalkMode(true);
+    try {
+      window.localStorage?.setItem('aura_villa_mode_v2', 'walk');
+    } catch {}
+    window.setTimeout(() => {
+      sceneApiRef.current?.setWalkMode?.(true, targetZone, { restoreSaved: false });
+    }, 30);
+  }, []);
+
   const handleGoHome = useCallback(() => {
+    setPanoOpen3D(false);
     setPhoneOpen(false);
     setDrawerOpen(false);
     setTourActive(false);
@@ -232,6 +269,7 @@ export default function App() {
         activePreset={activePreset}
         walkMode={walkMode}
         walkZone={walkZone}
+        restoreWalkOnMount={restoreWalkOnMount}
         walkCommand={walkCommand}
         tourCommand={tourCommand}
         scaleOn={scaleOn}
@@ -264,6 +302,7 @@ export default function App() {
           phoneOpen={phoneOpen}
           muted={muted}
           onGoHome={handleGoHome}
+          onOpen360={handleOpen360From3D}
           onTogglePhone={() => handleTogglePhone()}
           onToggleWalk={handleToggleWalk}
           onToggleMute={handleToggleMute}
@@ -356,6 +395,14 @@ export default function App() {
         propertyName={PROPERTY.name}
         onClose={closeDrawer}
         returnFocusRef={bookBtnRef}
+      />
+
+      <PanoramaPeek
+        open={panoOpen3D}
+        initialSpotId={panoSpot3D}
+        onClose={() => setPanoOpen3D(false)}
+        onGoHome={handleGoHome}
+        onEnter3D={handleReturnWalkFrom360}
       />
     </main>
   );

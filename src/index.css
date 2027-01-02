@@ -1086,6 +1086,13 @@ input:focus-visible {
   color: rgba(244, 236, 222, 0.45);
 }
 
+.icon-fab-text {
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
 /* Mobile / Touch Walk Controls */
 .mobile-walk-controls {
   display: none;
@@ -1465,14 +1472,27 @@ input:focus-visible {
     font-size: 0.72rem;
   }
 
+  .top-actions {
+    gap: 5px;
+  }
+
   .icon-fab {
-    width: 36px;
-    height: 36px;
+    width: 34px;
+    height: 34px;
   }
 
   .icon-fab svg {
-    width: 16px;
-    height: 16px;
+    width: 15px;
+    height: 15px;
+  }
+
+  .icon-fab-text {
+    font-size: 0.62rem;
+  }
+
+  .brand-sep,
+  .brand-price {
+    display: none;
   }
 }
 
@@ -1780,6 +1800,65 @@ input:focus-visible {
   pointer-events: none;
 }
 
+.pano-top-bar {
+  position: fixed;
+  top: max(20px, env(safe-area-inset-top));
+  left: max(20px, env(safe-area-inset-left));
+  right: max(20px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pano-top-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border: 1px solid rgba(246, 243, 238, 0.24);
+  border-radius: 3px;
+  background: rgba(14, 13, 11, 0.72);
+  color: #f6f3ee;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease;
+}
+
+.pano-top-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.pano-top-btn:hover {
+  background: rgba(28, 25, 21, 0.9);
+  border-color: rgba(246, 243, 238, 0.56);
+}
+
+.pano-top-btn.is-accent {
+  background: rgba(246, 243, 238, 0.94);
+  border-color: #f6f3ee;
+  color: #12100e;
+}
+
+.pano-top-btn.is-accent:hover {
+  background: #ffffff;
+}
+
+.pano-top-btn:active {
+  transform: scale(0.98);
+}
+
 .pano-bar {
   position: fixed;
   left: max(20px, env(safe-area-inset-left));
@@ -1932,6 +2011,11 @@ input:focus-visible {
 }
 
 @media (max-width: 640px) {
+  .pano-top-btn {
+    padding: 9px 12px;
+    font-size: 0.78rem;
+  }
+
   .pano-spots {
     max-width: calc(100% - 168px);
     gap: 12px;
@@ -2048,6 +2132,7 @@ input:focus-visible {
   .landing-cta,
   .brand-pill-btn,
   .pano-spot-btn,
+  .pano-top-btn,
   .pano-tour-btn,
   .pano-hotspot,
   .pano-tour-progress,

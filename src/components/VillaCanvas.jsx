@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createSceneApp } from '../scene/createSceneApp.js';
+import { PROPERTY } from '../config/propertyData.js';
 
 export function VillaCanvas({
   activeView,
   activePreset,
   walkMode,
   walkZone,
+  restoreWalkOnMount = true,
   walkCommand,
   tourCommand,
   scaleOn,
@@ -60,7 +62,7 @@ export function VillaCanvas({
         if (scaleOn) app.setScaleFigure(true);
         app.setMuted(muted);
         if (walkMode) {
-          app.setWalkMode(true, walkZone, { restoreSaved: true });
+          app.setWalkMode(true, walkZone, { restoreSaved: restoreWalkOnMount });
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unable to initialize 3D view.');
@@ -84,7 +86,7 @@ export function VillaCanvas({
     if (!hasSyncedInitialWalkRef.current) {
       hasSyncedInitialWalkRef.current = true;
       if (walkMode) {
-        appRef.current?.setWalkMode(true, walkZone, { restoreSaved: true });
+        appRef.current?.setWalkMode(true, walkZone, { restoreSaved: restoreWalkOnMount });
       }
       return;
     }
@@ -167,7 +169,7 @@ export function VillaCanvas({
       <canvas
         ref={canvasRef}
         className="villa-canvas"
-        aria-label="Interactive 3D view of Yasar Villa"
+        aria-label={`Interactive 3D view of ${PROPERTY.name}`}
       />
     </div>
   );

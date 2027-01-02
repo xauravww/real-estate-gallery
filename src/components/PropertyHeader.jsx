@@ -4,6 +4,7 @@ export function PropertyHeader({
   phoneOpen,
   muted,
   onGoHome,
+  onOpen360,
   onTogglePhone,
   onToggleWalk,
   onToggleMute,
@@ -33,6 +34,33 @@ export function PropertyHeader({
       )}
 
       <div className="top-actions" role="toolbar" aria-label="Quick controls">
+        {onGoHome ? (
+          <button
+            type="button"
+            className="icon-fab"
+            onClick={onGoHome}
+            title="Home"
+            aria-label="Back to home"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+            </svg>
+          </button>
+        ) : null}
+
+        {onOpen360 ? (
+          <button
+            type="button"
+            className="icon-fab icon-fab-text"
+            onClick={onOpen360}
+            title="360° view of current room"
+            aria-label="Open 360 degree view of current room"
+          >
+            360°
+          </button>
+        ) : null}
+
         <button
           type="button"
           className={`icon-fab${phoneOpen ? ' active' : ''}`}

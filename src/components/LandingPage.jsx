@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ZONE_TO_PANO, PANO_TO_ZONE } from '../config/propertyData.js';
 import { PanoramaPeek } from './PanoramaPeek.jsx';
 
 const ENTRY_MODES = [
@@ -119,7 +120,22 @@ export function LandingPage({ property, onEnter }) {
         </div>
       </section>
 
-      <PanoramaPeek open={panoOpen} onClose={() => setPanoOpen(false)} />
+      <PanoramaPeek
+        open={panoOpen}
+        initialSpotId={ZONE_TO_PANO[active.zone] || ZONE_TO_PANO[active.view] || 'courtyard'}
+        onClose={() => setPanoOpen(false)}
+        onGoHome={() => setPanoOpen(false)}
+        onEnter3D={(panoId) => {
+          const targetZone = PANO_TO_ZONE[panoId] || 'exterior';
+          setPanoOpen(false);
+          onEnter?.({
+            walk: true,
+            view: targetZone,
+            zone: targetZone,
+            skipRestoreWalk: true,
+          });
+        }}
+      />
     </>
   );
 }

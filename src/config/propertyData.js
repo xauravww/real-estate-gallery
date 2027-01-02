@@ -1,8 +1,10 @@
 // Single source of truth for property info, camera viewpoints & lighting presets.
 // Edit this file to swap property details, prices, angles or moods without touching 3D code.
 
+const VILLA_NAME = (import.meta.env.VITE_VILLA_NAME || '').trim() || 'Saurav Villa';
+
 export const PROPERTY = {
-  name: 'Yasar Villa',
+  name: VILLA_NAME,
   location: 'Golf Course Ext. Rd, Gurugram',
   price: '₹6.8 Cr',
   tagline: 'Private architectural residence',
@@ -12,6 +14,29 @@ export const PROPERTY = {
     { label: 'Levels', value: '3 Levels' },
     { label: 'Plot', value: '620 sq.yd.' },
   ],
+};
+
+// Shared room mapping between 360° panorama IDs and live 3D walk zones / viewpoints.
+export const PANO_TO_ZONE = {
+  courtyard: 'exterior',
+  living: 'living',
+  powder: 'living',
+  suite: 'bedroom',
+  bathroom: 'bathroom',
+  balcony: 'balcony',
+  rooftop: 'rooftop',
+};
+
+export const ZONE_TO_PANO = {
+  exterior: 'courtyard',
+  poolside: 'courtyard',
+  top: 'rooftop',
+  living: 'living',
+  powder: 'powder',
+  bedroom: 'suite',
+  bathroom: 'bathroom',
+  balcony: 'balcony',
+  rooftop: 'rooftop',
 };
 
 export const VIEWPOINTS = [

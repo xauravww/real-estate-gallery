@@ -204,8 +204,9 @@ const beatTotalMs = (beat, reduce) => {
 const totalBeatsDuration = (beats, reduce) =>
   beats.reduce((sum, b) => sum + beatTotalMs(b, reduce), 0);
 
-export function PanoramaPeek({ open, onClose }) {
-  const [spotId, setSpotId] = useState('courtyard');
+export function PanoramaPeek({ open, initialSpotId = 'courtyard', onClose, onEnter3D, onGoHome }) {
+  const startId = SPOT_BY_ID[initialSpotId] ? initialSpotId : 'courtyard';
+  const [spotId, setSpotId] = useState(startId);
   const [status, setStatus] = useState('loading');
   const [tourOn, setTourOn] = useState(false);
 
@@ -577,28 +578,29 @@ export function PanoramaPeek({ open, onClose }) {
 
     glCtxRef.current = { gl, useGradMipmaps };
     const s = stateRef.current;
-    s.curId = 'courtyard';
+    const initId = SPOT_BY_ID[initialSpotId] ? initialSpotId : 'courtyard';
+    s.curId = initId;
     s.nextId = null;
     s.trans = null;
     s.panTo = null;
     s.fov = window.innerWidth < 640 ? 82 : 76;
     s.baseFov = s.fov;
-    s.yaw = SPOT_BY_ID.courtyard.startYaw;
+    s.yaw = SPOT_BY_ID[initId].startYaw;
     s.baseYaw = s.yaw;
     s.pit = 0;
     s.vy = 0;
     s.touched = false;
     s.t0 = performance.now();
-    spotIdRef.current = 'courtyard';
-    setSpotId('courtyard');
+    spotIdRef.current = initId;
+    setSpotId(initId);
     setStatus('loading');
 
     let disposed = false;
-    ensureTextureLoaded('courtyard').then((ok) => {
+    ensureTextureLoaded(initId).then((ok) => {
       if (disposed) return;
       setStatus(ok ? 'ready' : 'error');
       // Quietly preload remaining rooms in sequence so every transition is instant
-      const rest = PANO_SPOTS.map((p) => p.id).filter((id) => id !== 'courtyard');
+      const rest = PANO_SPOTS.map((p) => p.id).filter((id) => id !== initId);
       const loadNext = () => {
         if (disposed || !rest.length) return;
         ensureTextureLoaded(rest.shift()).then(() => {
@@ -860,7 +862,7 @@ export function PanoramaPeek({ open, onClose }) {
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [open, ensureTextureLoaded, goToSpot, stopTour, beginRoomBeats]);
+  }, [open, initialSpotId, ensureTextureLoaded, goToSpot, stopTour, beginRoomBeats]);
 
   if (!open) return null;
 
@@ -967,6 +969,50 @@ export function PanoramaPeek({ open, onClose }) {
         {status === 'error' ? <span className="pano-status">Unable to load view</span> : null}
         {status === 'fallback' ? (
           <img src={activeSpot.src} alt={`${activeSpot.label} 360 degree panorama`} className="pano-fallback" />
+        ) : null}
+      </div>
+
+      {/* Minimal top controls: Home & jump straight into live 3D Walk mode */}
+      <div className="pano-top-bar">
+        {onGoHome ? (
+          <button
+            type="button"
+            className="pano-top-btn"
+            onClick={() => {
+              stopTour();
+              onGoHome();
+            }}
+            aria-label="Back to home"
+            title="Home"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5" />
+            </svg>
+            <span>Home</span>
+          </button>
+        ) : (
+          <span />
+        )}
+
+        {onEnter3D ? (
+          <button
+            type="button"
+            className="pano-top-btn is-accent"
+            onClick={() => {
+              stopTour();
+              onEnter3D(spotIdRef.current);
+            }}
+            aria-label={`Walk in 3D inside ${activeSpot.label}`}
+            title="Switch to 3D Walk Mode"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="13" cy="5" r="2" />
+              <path d="m10 21 1.6-6.2L9.5 12l2.5-3 3.2 2.4L18 12" />
+              <path d="m15 21-1.5-5" />
+            </svg>
+            <span>3D Walk</span>
+          </button>
         ) : null}
       </div>
 
