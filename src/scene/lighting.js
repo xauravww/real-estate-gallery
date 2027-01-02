@@ -211,6 +211,8 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     }
   }
 
+  let lightmapActive = false;
+
   function update(dt) {
     const t = Math.min(1, 1 - Math.exp(-4.2 * dt));
     scene.background.lerp(cBg, t);
@@ -225,9 +227,15 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
     sunLight.color.lerp(cSun, t);
     sunLight.intensity = THREE.MathUtils.lerp(sunLight.intensity, target.sunIntensity, t);
 
+    // When Cycles ray-traced indirect GI lightmaps are active, dial back diffuse sky fill
+    // so baked bounce light isn't double-lit (specular IBL remains crisp).
+    const hemiScale = lightmapActive && target.id !== 'evening' ? 0.25 : 1.0;
     hemiLight.color.lerp(cHemiSky, t);
     hemiLight.groundColor.lerp(cHemiGround, t);
-    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, target.hemiIntensity, t);
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, target.hemiIntensity * hemiScale, t);
+
+    const probeTarget = lightmapActive && target.id !== 'evening' ? 0.08 : (target.id === 'evening' ? 0.22 : target.id === 'golden' ? 0.38 : 0.42);
+    lightProbe.intensity = THREE.MathUtils.lerp(lightProbe.intensity, probeTarget, t);
 
     scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, target.envIntensity, t);
     renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, target.exposure, t);
@@ -294,6 +302,9 @@ export function createLightingRig(scene, renderer, materials, initialPreset) {
       if (!envBakePending) return;
       envBakePending = false;
       bakeEnvironment(target, currentSunDir);
+    },
+    setLightmapActive(active) {
+      lightmapActive = Boolean(active);
     },
     update,
     getSunDirection: () => currentSunDir,

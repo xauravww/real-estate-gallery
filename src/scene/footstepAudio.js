@@ -148,16 +148,22 @@ export function createFootstepAudio() {
     const url = pickNonRepeating(surface);
     footSide = -footSide;
     const baseGain =
-      surface === 'grass' ? 0.28 : surface === 'wood' ? 0.34 : surface === 'carpet' ? 0.30 : 0.32;
-    const gain = baseGain * (sprinting ? 1.24 : 0.90 + Math.random() * 0.14);
-    const rate = (sprinting ? 1.05 : 0.96) + (Math.random() - 0.5) * 0.08;
+      surface === 'grass' ? 0.28 : surface === 'wood' ? 0.14 : surface === 'carpet' ? 0.12 : 0.13;
+    const gain = baseGain * (sprinting ? 1.15 : 0.88 + Math.random() * 0.12);
+    const rate =
+      surface === 'grass'
+        ? (sprinting ? 1.05 : 0.96) + (Math.random() - 0.5) * 0.08
+        : (sprinting ? 0.92 : 0.84) + (Math.random() - 0.5) * 0.06;
     const pan = footSide * 0.12;
-    playBuffer(url, { gain, rate, pan });
+    const filterFreq = surface === 'grass' ? null : surface === 'carpet' ? 650 : 1200;
+    playBuffer(url, { gain, rate, filterFreq, pan });
   }
 
   function playLand(surface = 'stone') {
     const url = pickNonRepeating(surface);
-    playBuffer(url, { gain: 0.48, rate: 0.82, filterFreq: 900 });
+    const gain = surface === 'grass' ? 0.38 : 0.22;
+    const filterFreq = surface === 'grass' ? 900 : surface === 'carpet' ? 520 : 780;
+    playBuffer(url, { gain, rate: 0.78, filterFreq });
   }
 
   function playPhoneCue(opening = true) {

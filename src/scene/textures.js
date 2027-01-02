@@ -61,7 +61,10 @@ function finalizeTex(canvas, { repeat = [1, 1], color = true, anisotropy = 8, cl
   tex.wrapS = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   tex.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
   if (!clamp) tex.repeat.set(repeat[0], repeat[1]);
-  tex.anisotropy = anisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.anisotropy = Math.min(anisotropy, 4);
   tex.needsUpdate = true;
   return tex;
 }

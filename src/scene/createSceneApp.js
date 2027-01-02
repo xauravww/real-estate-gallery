@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { N8AOPass } from 'n8ao';
 import { VIEWPOINTS, LIGHTING_PRESETS } from '../config/propertyData.js';
@@ -22,6 +23,7 @@ import { TOUR_LEGS, SCALE_FIGURE_SPOTS } from './tourPlan.js';
 import { createFirstPersonRig } from './firstPersonRig.js';
 import { createFootstepAudio } from './footstepAudio.js';
 import { batchStaticMeshes } from './batchStaticMeshes.js';
+import { tagBakeableMeshes, exportBakeBundle, createLightmapController } from './applyLightmaps.js';
 
 const isTouchDevice =
   typeof window !== 'undefined' &&
@@ -49,8 +51,8 @@ export function createSceneApp(
     antialias: true,
     powerPreference: 'default',
   });
-  const maxDpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 1.5);
-  const minDpr = isTouchDevice ? 0.95 : 1.1;
+  const maxDpr = Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 1.5);
+  const minDpr = isTouchDevice ? 1.0 : 1.1;
   let currentDpr = maxDpr;
   renderer.setPixelRatio(currentDpr);
   renderer.setSize(
@@ -100,6 +102,9 @@ export function createSceneApp(
   n8aoPass.configuration.gammaCorrection = false;
   composer.addPass(n8aoPass);
   composer.addPass(new OutputPass());
+  if (isTouchDevice) {
+    composer.addPass(new SMAAPass());
+  }
 
   const startView = VIEWPOINTS.find((v) => v.id === initialView) || VIEWPOINTS[0];
   const cameraRig = createCameraRig(camera, canvas, startView);
@@ -153,6 +158,17 @@ export function createSceneApp(
   const envBatch = batchStaticMeshes(environment.group);
   scene.add(environment.group);
   scene.add(villa.group);
+
+  // Tag static villa shell meshes for offline Cycles ray-traced UV1 lightmap baking
+  const bakeMeshMap = tagBakeableMeshes(villa.group);
+  const lightmaps = createLightmapController(bakeMeshMap, {
+    onStateChange: ({ active, hasGi }) => {
+      lighting.setLightmapActive(Boolean(active && hasGi));
+      // Dial back screen-space N8AO once baked Cycles AO + GI lightmaps are active (avoids crunchy double-AO)
+      n8aoPass.configuration.intensity = active ? 0.42 : 1.45;
+      renderer.shadowMap.needsUpdate = true;
+    },
+  });
 
   // ---- Interactivity: operable sliding glass doors, facade click targets, scale figure ----
   const doors = createSlidingDoorSet(villa.slidingDoors);
@@ -777,6 +793,7 @@ export function createSceneApp(
     const preset = LIGHTING_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
     lighting.applyPreset(preset, false);
+    lightmaps.setPreset(preset.id);
     firstPersonRig.setPresetLabel(preset.id);
     // Re-bake directional sun shadow once per preset transition burst
     renderer.shadowMap.needsUpdate = true;
@@ -822,12 +839,14 @@ export function createSceneApp(
       if (reportedFirstFrame && rawDt > 0 && rawDt < 0.25) {
         perfFrameCount += 1;
         perfAccumMs += rawDt * 1000;
-        if (perfFrameCount >= 28) {
+        const windowFrames = isTouchDevice ? 60 : 28;
+        if (perfFrameCount >= windowFrames) {
           const avgMs = perfAccumMs / perfFrameCount;
           perfFrameCount = 0;
           perfAccumMs = 0;
+          const stepDown = isTouchDevice ? 0.05 : 0.1;
           if (avgMs > 24 && currentDpr > minDpr + 0.02) {
-            currentDpr = Math.max(minDpr, +(currentDpr - 0.1).toFixed(2));
+            currentDpr = Math.max(minDpr, +(currentDpr - stepDown).toFixed(2));
             renderer.setPixelRatio(currentDpr);
             composer.setPixelRatio(currentDpr);
           } else if (avgMs < 15.5 && currentDpr < maxDpr - 0.02) {
@@ -961,6 +980,7 @@ export function createSceneApp(
         }),
         firstPersonRig.loadAssets(),
         pbrOverridesPromise,
+        lightmaps.loadAndApply(startPreset.id),
       ]);
       if (disposed) return;
 
@@ -1032,6 +1052,8 @@ export function createSceneApp(
         { binary: true }
       );
     },
+    exportBakeBundle: () => exportBakeBundle(scene, villa.group, bakeMeshMap),
+    lightmaps,
     setLightingPreset,
     setWalkMode,
     enterActivePortal,
@@ -1093,6 +1115,7 @@ export function createSceneApp(
         if (obj.geometry) obj.geometry.dispose();
       });
       assetLoader.dispose();
+      lightmaps.dispose();
       villaBatch.dispose();
       envBatch.dispose();
       villa.dispose();
