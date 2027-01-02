@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { N8AOPass } from 'n8ao';
 import { VIEWPOINTS, LIGHTING_PRESETS } from '../config/propertyData.js';
 import { MODEL_MANIFEST, PBR_TEXTURE_OVERRIDES } from '../config/modelManifest.js';
@@ -1000,6 +1001,30 @@ export function createSceneApp(
     gpuInfo,
     assetPromise,
     setViewpoint,
+    exportVillaShell() {
+      const exporter = new GLTFExporter();
+      const exportGroup = new THREE.Group();
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.visible || obj.isSkinnedMesh || obj.isInstancedMesh) return;
+        const name = (obj.name || '').toLowerCase();
+        const mat = obj.material;
+        if (mat?.transparent || name.includes('glass') || name.includes('water') || name.includes('sky')) return;
+        exportGroup.add(obj.clone());
+      });
+      exporter.parse(
+        exportGroup,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = 'villa_shell.glb';
+          link.click();
+          URL.revokeObjectURL(link.href);
+        },
+        (err) => console.error('[auraVilla] exportVillaShell failed:', err),
+        { binary: true }
+      );
+    },
     setLightingPreset,
     setWalkMode,
     enterActivePortal,
