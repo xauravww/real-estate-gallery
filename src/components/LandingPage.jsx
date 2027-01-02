@@ -6,22 +6,25 @@ const ENTRY_MODES = [
     id: 'exterior',
     label: 'Street',
     image: '/poster_cycles.jpg',
+    alt: 'exterior view',
     walk: false,
     view: 'exterior',
     zone: 'exterior',
   },
   {
-    id: 'walk',
-    label: 'Walk',
-    image: '/poster_cycles.jpg',
-    walk: true,
-    view: 'exterior',
-    zone: 'exterior',
+    id: 'living',
+    label: 'Living',
+    image: '/panos/living_hero.webp',
+    alt: 'living room and kitchen',
+    walk: false,
+    view: 'living',
+    zone: 'living',
   },
   {
     id: 'bedroom',
     label: 'Suite',
     image: '/panos/master_bedroom_hero.webp',
+    alt: 'master suite interior',
     walk: false,
     view: 'bedroom',
     zone: 'bedroom',
@@ -29,7 +32,8 @@ const ENTRY_MODES = [
   {
     id: 'top',
     label: 'Top',
-    image: '/poster_cycles.jpg',
+    image: '/panos/rooftop_hero.webp',
+    alt: 'rooftop terrace and pergola lounge',
     walk: false,
     view: 'top',
     zone: 'exterior',
@@ -60,19 +64,16 @@ export function LandingPage({ property, onEnter }) {
         className={`landing-page${entering ? ' is-entering' : ''}`}
         aria-label={property.name}
       >
-        <img
-          src="/poster_cycles.jpg"
-          alt={`${property.name} exterior view`}
-          className={`landing-photo${active.image === '/poster_cycles.jpg' ? ' is-visible' : ''}`}
-          decoding="async"
-          fetchPriority="high"
-        />
-        <img
-          src="/panos/master_bedroom_hero.webp"
-          alt={`${property.name} master suite interior`}
-          className={`landing-photo${active.image === '/panos/master_bedroom_hero.webp' ? ' is-visible' : ''}`}
-          decoding="async"
-        />
+        {ENTRY_MODES.map((mode) => (
+          <img
+            key={mode.id}
+            src={mode.image}
+            alt={`${property.name} ${mode.alt}`}
+            className={`landing-photo${active.id === mode.id ? ' is-visible' : ''}`}
+            decoding="async"
+            fetchPriority={mode.id === 'exterior' ? 'high' : undefined}
+          />
+        ))}
 
         <div className="landing-scrim" aria-hidden="true" />
 

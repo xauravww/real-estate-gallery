@@ -1796,7 +1796,7 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 16px;
-  max-width: calc(100% - 104px);
+  max-width: calc(100% - 190px);
   overflow-x: auto;
   scrollbar-width: none;
   padding: 10px 18px;
@@ -1808,6 +1808,146 @@ input:focus-visible {
 
 .pano-spots::-webkit-scrollbar {
   display: none;
+}
+
+.pano-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.pano-tour-btn {
+  border: 1px solid rgba(246, 243, 238, 0.34);
+  border-radius: 3px;
+  padding: 11px 18px;
+  background: rgba(14, 13, 11, 0.78);
+  color: #f6f3ee;
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
+}
+
+.pano-tour-btn:hover {
+  background: rgba(28, 25, 21, 0.92);
+  border-color: rgba(246, 243, 238, 0.65);
+}
+
+.pano-tour-btn.is-playing {
+  background: #f6f3ee;
+  color: #12100e;
+  border-color: #f6f3ee;
+}
+
+.pano-tour-btn:active {
+  transform: scale(0.98);
+}
+
+/* Projected spatial doorway hotspots inside the 360 tour */
+.pano-hotspots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pano-hotspot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  min-height: 36px;
+  border: 1px solid rgba(246, 243, 238, 0.36);
+  border-radius: 999px;
+  background: rgba(14, 13, 11, 0.62);
+  color: #f6f3ee;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  will-change: transform, opacity;
+  transition: opacity 0.22s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.pano-hotspot:hover {
+  background: rgba(246, 243, 238, 0.92);
+  color: #12100e;
+  border-color: #f6f3ee;
+}
+
+.pano-hotspot-ring {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.pano-hotspot-ring::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pano-tour-progress {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(246, 243, 238, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.pano-tour-progress.is-active {
+  opacity: 1;
+}
+
+.pano-tour-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: #f6f3ee;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+@media (max-width: 640px) {
+  .pano-spots {
+    max-width: calc(100% - 168px);
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .pano-tour-btn,
+  .pano-close {
+    padding: 11px 14px;
+    font-size: 0.8rem;
+  }
+
+  .pano-hotspot {
+    padding: 5px 10px 5px 5px;
+    font-size: 0.72rem;
+  }
 }
 
 .pano-spot-btn {
@@ -1908,6 +2048,9 @@ input:focus-visible {
   .landing-cta,
   .brand-pill-btn,
   .pano-spot-btn,
+  .pano-tour-btn,
+  .pano-hotspot,
+  .pano-tour-progress,
   .pano-close {
     transition: none;
   }
