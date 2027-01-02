@@ -2123,6 +2123,43 @@ input:focus-visible {
   }
 }
 
+/* On portrait phones, balance wide architectural framing with full-bleed upper hero coverage */
+@media (max-width: 640px) and (orientation: portrait) {
+  .landing-page {
+    background: #100f0d;
+  }
+
+  .landing-photo {
+    top: 0;
+    bottom: auto;
+    height: 62dvh;
+    min-height: 360px;
+    object-fit: cover;
+    object-position: 50% 48%;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 72%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 72%,
+      transparent 100%
+    );
+  }
+
+  .landing-scrim {
+    background: linear-gradient(
+      to top,
+      rgba(16, 15, 13, 1) 0%,
+      rgba(16, 15, 13, 0.88) 32%,
+      rgba(16, 15, 13, 0) 56%
+    );
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-page,
   .landing-photo,

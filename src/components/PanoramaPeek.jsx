@@ -220,6 +220,7 @@ export function PanoramaPeek({ open, initialSpotId = 'courtyard', onClose, onEnt
   const spotIdRef = useRef('courtyard');
   const tourOnRef = useRef(false);
   const tourStepRef = useRef(0);
+  const savedTourRef = useRef(null); // { stepIdx, spotId, beatIdx, beatElapsed, phaseElapsed }
   const reduceMotionRef = useRef(false);
 
   const stateRef = useRef({
@@ -268,16 +269,28 @@ export function PanoramaPeek({ open, initialSpotId = 'courtyard', onClose, onEnt
     s.tourPhase = 'beats';
   }, []);
 
-  const stopTour = useCallback(() => {
+  const stopTour = useCallback(({ preserve = true } = {}) => {
+    const s = stateRef.current;
+    const now = performance.now();
+    if (preserve && tourOnRef.current && s.tourPhase === 'beats' && s.tourBeats?.length) {
+      savedTourRef.current = {
+        stepIdx: tourStepRef.current,
+        spotId: s.curId,
+        beatIdx: s.tourBeatIdx,
+        beatElapsed: Math.max(0, now - s.tourBeatStart),
+        phaseElapsed: Math.max(0, now - s.tourPhaseStart),
+      };
+    } else if (!preserve) {
+      savedTourRef.current = null;
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = 'scaleX(0)';
+      }
+    }
     tourOnRef.current = false;
     setTourOn(false);
-    const s = stateRef.current;
     s.tourPhase = 'idle';
     s.tourBeats = null;
     s.panTo = null;
-    if (progressBarRef.current) {
-      progressBarRef.current.style.transform = 'scaleX(0)';
-    }
   }, []);
 
   // Load any panorama into a dedicated cached GPU texture (idempotent, instant reuse)
@@ -344,7 +357,7 @@ export function PanoramaPeek({ open, initialSpotId = 'courtyard', onClose, onEnt
   const goToSpot = useCallback(
     async (targetId, { viaHotspot = null, fromTour = false, arriveYaw = null, arriveFov = null } = {}) => {
       if (!SPOT_BY_ID[targetId]) return;
-      if (!fromTour && tourOnRef.current) stopTour();
+      if (!fromTour) stopTour({ preserve: false });
 
       const s = stateRef.current;
       if (targetId === s.curId && !s.trans) return;
@@ -428,17 +441,42 @@ export function PanoramaPeek({ open, initialSpotId = 'courtyard', onClose, onEnt
 
   const toggleTour = useCallback(() => {
     if (tourOnRef.current) {
-      stopTour();
+      stopTour({ preserve: true });
       return;
     }
+    const now = performance.now();
+    const s = stateRef.current;
+    const saved = savedTourRef.current;
+    if (saved && saved.spotId === spotIdRef.current && TOUR_ROUTE[saved.stepIdx]) {
+      const stop = TOUR_ROUTE[saved.stepIdx];
+      const spot = SPOT_BY_ID[stop.id] || PANO_SPOTS[0];
+      const beats = stop.beats || spot.tourBeats || [];
+      if (beats.length) {
+        savedTourRef.current = null;
+        tourStepRef.current = saved.stepIdx;
+        tourOnRef.current = true;
+        setTourOn(true);
+        s.vy = 0;
+        s.touched = true;
+        s.tourBeats = beats;
+        s.tourBeatIdx = Math.min(saved.beatIdx, beats.length - 1);
+        s.tourBeatStart = now - saved.beatElapsed;
+        s.tourPhaseStart = now - saved.phaseElapsed;
+        s.tourFromYaw = s.yaw;
+        s.tourFromPit = s.pit;
+        s.tourFromFov = s.fov;
+        s.tourPhase = 'beats';
+        return;
+      }
+    }
+    savedTourRef.current = null;
     const idx = TOUR_ROUTE.findIndex((step) => step.id === spotIdRef.current);
     tourStepRef.current = idx >= 0 ? idx : 0;
     tourOnRef.current = true;
     setTourOn(true);
-    const s = stateRef.current;
     s.vy = 0;
     s.touched = true;
-    beginRoomBeats(tourStepRef.current, performance.now());
+    beginRoomBeats(tourStepRef.current, now);
   }, [stopTour, beginRoomBeats]);
 
   // Keyboard navigation

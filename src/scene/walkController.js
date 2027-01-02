@@ -335,6 +335,8 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
       pitch = 0.04;
     }
     hasInitializedPos = true;
+    inputLocked = false;
+    moveGoal = null;
     velY = 0;
     grounded = true;
     bobPhase = 0;
@@ -352,6 +354,12 @@ export function createWalkController(camera, domElement, { onPortalChange, onExi
     applyCameraTransform(0);
     persistState();
     reportZoneIfChanged();
+
+    // Immediately evaluate nearby doorway prompts so labels never stay missing after mode switches
+    const nearest = findNearestPortal(pos.x, pos.y, pos.z, zone);
+    activePortal = nearest;
+    lastPortalId = nearest ? nearest.id : null;
+    onPortalChange?.(nearest);
 
     activeLookPointerId = null;
     wasPointerLocked = false;

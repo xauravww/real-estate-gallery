@@ -43,7 +43,10 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
   // one continuous arc with zero black fade and zero wall cut.
   let path = null;
   const toVec = (p) => (p.isVector3 ? p.clone() : new THREE.Vector3(p[0], p[1], p[2]));
-  const easeInOut = (t) => 0.5 - 0.5 * Math.cos(t * Math.PI);
+  const easeInOut = (t) => {
+    const x = Math.max(0, Math.min(1, t));
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  };
 
   const EXTERIOR_MIN_Y = 0.95;
   const EXTERIOR_TARGET_MIN_Y = 0.4;
@@ -115,6 +118,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     positions,
     targets,
     duration = 2.4,
+    startElapsed = 0,
     fov = null,
     zone = null,
     bounds = null,
@@ -130,6 +134,7 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     if (posPts.length === 1) posPts.push(posPts[0].clone());
     if (tgtPts.length === 1) tgtPts.push(tgtPts[0].clone());
 
+    const dur = Math.max(0.15, duration);
     path = {
       posCurve: new THREE.CatmullRomCurve3(posPts, false, 'centripetal', 0.5),
       tgtCurve: new THREE.CatmullRomCurve3(tgtPts, false, 'centripetal', 0.5),
@@ -141,8 +146,9 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       bounds,
       easeStart,
       easeEnd,
-      duration: Math.max(0.15, duration),
-      elapsed: 0,
+      duration: dur,
+      elapsed: Math.max(0, Math.min(dur - 0.05, startElapsed)),
+      resumeBlend: startElapsed > 0.05 ? 1 : 0,
       onUpdate,
       onDone,
       shouldKeepGoing,
@@ -152,18 +158,26 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     return true;
   }
 
-  function cancelPath() {
+  function cancelPath({ enableControls = true } = {}) {
     if (!path) return;
     const { zone, bounds } = path;
     if (zone) activeZone = zone;
     if (bounds !== null) activeBounds = bounds;
     path = null;
-    controls.enabled = true;
-    controls.update();
+    if (enableControls) {
+      controls.enabled = true;
+      controls.update();
+    }
   }
 
   function isPathActive() {
     return Boolean(path);
+  }
+
+  function getPathProgress() {
+    if (!path) return null;
+    const t = Math.min(1, path.elapsed / path.duration);
+    return { elapsed: path.elapsed, duration: path.duration, t };
   }
 
   function update(dt) {
@@ -183,7 +197,13 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
       // whatever the camera was doing a frame earlier (no jump at the start of a leg).
       const pos = path.posCurve.getPointAt(u);
       const tgt = path.tgtCurve.getPointAt(u);
-      if (path.easeStart && u < 0.25) {
+      if (path.resumeBlend > 0.001) {
+        // Softly settle from wherever the user last looked back onto the exact paused tour point
+        path.resumeBlend = Math.max(0, path.resumeBlend - dt * 1.4);
+        const b = path.resumeBlend * path.resumeBlend * (3 - 2 * path.resumeBlend);
+        pos.lerp(path.startPos, b);
+        tgt.lerp(path.startTarget, b);
+      } else if (path.easeStart && u < 0.25) {
         const blend = Math.pow(1 - u / 0.25, 3);
         pos.lerp(path.startPos, blend);
         tgt.lerp(path.startTarget, blend);
@@ -254,5 +274,5 @@ export function createCameraRig(camera, domElement, initialViewpoint) {
     camera.updateProjectionMatrix();
   }
 
-  return { controls, goToViewpoint, playPath, cancelPath, isPathActive, refreshFov, update, dispose };
+  return { controls, goToViewpoint, playPath, cancelPath, isPathActive, getPathProgress, refreshFov, update, dispose };
 }

@@ -208,8 +208,8 @@ export const LIGHTING_PRESETS = [
 ];
 
 export const VISIT_TIME_SLOTS = [
-  '10:00 AM – 11:30 AM',
-  '12:00 PM – 1:30 PM',
-  '4:00 PM – 5:30 PM',
-  '6:00 PM – 7:00 PM',
+  '10:00 AM to 11:30 AM',
+  '12:00 PM to 1:30 PM',
+  '4:00 PM to 5:30 PM',
+  '6:00 PM to 7:00 PM',
 ];

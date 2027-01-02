@@ -44,22 +44,31 @@ export default function App() {
 
   const sceneApiRef = useRef(null);
   const bookBtnRef = useRef(null);
+  const tourTimerRef = useRef(null);
   const cmdSeqRef = useRef(0);
   const nextSeq = () => {
     cmdSeqRef.current += 1;
     return cmdSeqRef.current;
   };
+  const clearTourTimer = useCallback(() => {
+    if (tourTimerRef.current) {
+      window.clearTimeout(tourTimerRef.current);
+      tourTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
-    document.title = `${PROPERTY.name} — Interactive 3D Residence`;
+    document.title = `${PROPERTY.name} | Interactive 3D Residence`;
   }, []);
 
   const openDrawer = useCallback(() => {
+    clearTourTimer();
     setPhoneOpen(false);
     setTourActive(false);
     setTourLabel('');
+    setTourCommand({ type: 'stop', seq: nextSeq() });
     setDrawerOpen(true);
-  }, []);
+  }, [clearTourTimer]);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
   const handleTourChange = useCallback((info) => {
@@ -69,6 +78,7 @@ export default function App() {
 
   const handleToggleTour = useCallback(() => {
     setPhoneOpen(false);
+    clearTourTimer();
     setTourActive((prev) => {
       const next = !prev;
       if (next) {
@@ -77,7 +87,8 @@ export default function App() {
         try {
           window.localStorage?.setItem('aura_villa_mode_v2', 'spectate');
         } catch {}
-        window.setTimeout(() => {
+        tourTimerRef.current = window.setTimeout(() => {
+          tourTimerRef.current = null;
           setTourCommand({ type: 'start', seq: nextSeq() });
         }, 40);
       } else {
@@ -85,9 +96,10 @@ export default function App() {
       }
       return next;
     });
-  }, []);
+  }, [clearTourTimer]);
 
   const handleToggleWalk = useCallback(() => {
+    clearTourTimer();
     setPhoneOpen(false);
     setTourActive(false);
     setTourLabel('');
@@ -100,16 +112,17 @@ export default function App() {
       if (!next) setActivePortal(null);
       return next;
     });
-  }, []);
+  }, [clearTourTimer]);
 
   const handleExitWalk = useCallback(() => {
+    clearTourTimer();
     setPhoneOpen(false);
     try {
       window.localStorage?.setItem('aura_villa_mode_v2', 'spectate');
     } catch {}
     setWalkMode(false);
     setActivePortal(null);
-  }, []);
+  }, [clearTourTimer]);
 
   const handleTogglePhone = useCallback((forceState) => {
     setPhoneOpen((prev) => (typeof forceState === 'boolean' ? forceState : !prev));
@@ -117,9 +130,11 @@ export default function App() {
 
   const handlePhoneNavigate = useCallback(
     (viewId) => {
+      clearTourTimer();
       setPhoneOpen(false);
       setTourActive(false);
       setTourLabel('');
+      setTourCommand({ type: 'stop', seq: nextSeq() });
       setActiveView(viewId);
 
       if (viewId === 'top') {
@@ -147,7 +162,7 @@ export default function App() {
       setWalkZone(zone);
       sceneApiRef.current?.navigateFromPhone(viewId);
     },
-    []
+    [clearTourTimer]
   );
 
   const handlePortalTrigger = useCallback(() => {
@@ -215,6 +230,7 @@ export default function App() {
   }, []);
 
   const handleOpen360From3D = useCallback(() => {
+    clearTourTimer();
     setPhoneOpen(false);
     setDrawerOpen(false);
     setTourActive(false);
@@ -223,11 +239,15 @@ export default function App() {
     const currentKey = walkMode ? walkZone : activeView;
     setPanoSpot3D(ZONE_TO_PANO[currentKey] || 'courtyard');
     setPanoOpen3D(true);
-  }, [walkMode, walkZone, activeView]);
+  }, [clearTourTimer, walkMode, walkZone, activeView]);
 
   const handleReturnWalkFrom360 = useCallback((panoId) => {
+    clearTourTimer();
     const targetZone = PANO_TO_ZONE[panoId] || 'exterior';
     setPanoOpen3D(false);
+    setTourActive(false);
+    setTourLabel('');
+    setTourCommand({ type: 'stop', seq: nextSeq() });
     setWalkZone(targetZone);
     setActiveView(targetZone);
     setWalkMode(true);
@@ -237,19 +257,21 @@ export default function App() {
     window.setTimeout(() => {
       sceneApiRef.current?.setWalkMode?.(true, targetZone, { restoreSaved: false });
     }, 30);
-  }, []);
+  }, [clearTourTimer]);
 
   const handleGoHome = useCallback(() => {
+    clearTourTimer();
     setPanoOpen3D(false);
     setPhoneOpen(false);
     setDrawerOpen(false);
     setTourActive(false);
     setTourLabel('');
+    setTourCommand({ type: 'stop', seq: nextSeq() });
     setActivePortal(null);
     setFloorHover(null);
     setRoomLoading({ active: false, label: '', progress: 0 });
     setEntered3D(false);
-  }, []);
+  }, [clearTourTimer]);
 
   if (!entered3D) {
     return (

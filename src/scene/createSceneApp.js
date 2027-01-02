@@ -515,30 +515,8 @@ export function createSceneApp(
   }
 
   // ---------------------------------------------------------------------------------
-  // Click-a-Floor Fly-In: reuse the tour's verified arcs, but only the portion that
-  // leads to the chosen room. The sliding glass door opens before the camera crosses
-  // the threshold and closes behind it — one continuous move, no black fade.
-  // ---------------------------------------------------------------------------------
-  const FLY_IN_LEGS = {
-    living: ['enter_living'],
-    bedroom: ['rise_to_master'],
-    bathroom: ['rise_to_master', 'to_bath'],
-    balcony: ['rise_to_master'],
-    rooftop: ['rise_to_master', 'to_rooftop'],
-  };
-
-  const samePoint = (a, b) => Math.abs(a[0] - b[0]) < 1e-4 && Math.abs(a[1] - b[1]) < 1e-4 && Math.abs(a[2] - b[2]) < 1e-4;
-
-  function isInsideBounds(bounds) {
-    if (!bounds) return false;
-    return (
-      camera.position.x > bounds.minX &&
-      camera.position.x < bounds.maxX &&
-      camera.position.z > bounds.minZ &&
-      camera.position.z < bounds.maxZ
-    );
-  }
-
+  // Click-a-Floor / Viewpoint selection: fly directly to the chosen room/viewpoint
+  // instead of detouring through the ground-floor kitchen first.
   function flyIntoRoom(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
@@ -546,92 +524,53 @@ export function createSceneApp(
       setViewpoint(viewId);
       return;
     }
-    stopTour();
+    stopTour({ reset: true });
     savedOrbitView = vp;
     startLazyInteriorLoad(viewId);
-
-    const legIds = FLY_IN_LEGS[viewId];
-    // Already in the room, or no verified door arc for this room: use the damped preset move.
-    if (!legIds || isInsideBounds(vp.bounds)) {
-      cameraRig.goToViewpoint(vp);
-      return;
-    }
-
-    const legs = legIds.map((id) => TOUR_LEGS.find((l) => l.id === id)).filter(Boolean);
-    if (!legs.length) {
-      cameraRig.goToViewpoint(vp);
-      return;
-    }
-
-    const positions = [];
-    const targets = [];
-    let duration = 0;
-    const doorIds = new Set();
-    for (const leg of legs) {
-      duration += leg.duration;
-      (leg.doors || []).forEach((d) => doorIds.add(d));
-      for (let i = 0; i < leg.positions.length; i++) {
-        const p = leg.positions[i];
-        const last = positions[positions.length - 1];
-        if (last && samePoint(last, p)) {
-          targets[targets.length - 1] = leg.targets[i];
-          continue;
-        }
-        positions.push(p);
-        targets.push(leg.targets[i]);
-      }
-    }
-
-    // Start the arc from wherever the camera actually is, so there is never a jump.
-    if (new THREE.Vector3(...positions[0]).distanceTo(camera.position) > 1.4) {
-      positions.unshift([camera.position.x, camera.position.y, camera.position.z]);
-      targets.unshift([cameraRig.controls.target.x, cameraRig.controls.target.y, cameraRig.controls.target.z]);
-    }
-
-    doorIds.forEach((id) => doors.open(id));
-    cameraRig.playPath({
-      positions,
-      targets,
-      duration: Math.max(2.4, Math.min(6.2, duration * 0.42)),
-      fov: vp.fov,
-      zone: vp.zone,
-      bounds: vp.bounds || null,
-      onDone: () => {
-        doors.closeAll();
-      },
-    });
+    cameraRig.cancelPath({ enableControls: true });
+    cameraRig.goToViewpoint(vp);
   }
 
   // ---------------------------------------------------------------------------------
-  // Auto-tour: plays every leg of TOUR_LEGS back to back, pausing briefly at each stop.
-  // Dragging, scrolling or Escape stops it immediately.
+  // Auto-tour: plays every leg of TOUR_LEGS with human pacing & dwell pauses.
+  // Clicking/dragging/scrolling/Escape/Pause saves the exact spot so Play resumes there.
   // ---------------------------------------------------------------------------------
   let tourActive = false;
   let tourIndex = -1;
   let tourDwell = 0;
+  let savedTourState = null; // { legIndex, elapsed, dwellRemaining }
 
-  function startTourLeg(index) {
+  function startTourLeg(index, { startElapsed = 0, connectFromCurrent = false } = {}) {
     const leg = TOUR_LEGS[index];
     if (!leg) {
-      stopTour();
+      stopTour({ reset: true });
       return;
     }
     tourIndex = index;
+
+    const legPositions = leg.positions.slice();
+    const legTargets = leg.targets.slice();
+    // Smoothly connect from current camera position when starting mid-tour or from another room
+    if (connectFromCurrent && startElapsed <= 0.05 && new THREE.Vector3(...legPositions[0]).distanceTo(camera.position) > 0.8) {
+      legPositions.unshift([camera.position.x, camera.position.y, camera.position.z]);
+      legTargets.unshift([cameraRig.controls.target.x, cameraRig.controls.target.y, cameraRig.controls.target.z]);
+    }
 
     doors.closeAll();
     (leg.doors || []).forEach((id) => doors.open(id));
     const vp = leg.viewpoint ? VIEWPOINTS.find((v) => v.id === leg.viewpoint) : null;
     cameraRig.playPath({
-      positions: leg.positions,
-      targets: leg.targets,
+      positions: legPositions,
+      targets: legTargets,
       duration: leg.duration,
+      startElapsed,
       fov: vp?.fov ?? null,
       zone: vp?.zone ?? null,
       bounds: vp?.bounds ?? null,
-      easeStart: index === 0,
-      easeEnd: index === TOUR_LEGS.length - 1,
+      easeStart: true,
+      easeEnd: true,
       onDone: () => {
-        tourDwell = 0;
+        tourDwell = typeof leg.dwell === 'number' ? leg.dwell : 1.8;
       },
     });
     onTourChange?.({
@@ -643,25 +582,79 @@ export function createSceneApp(
     });
   }
 
-  function startTour() {
+  let tourStartIndex = 0;
+
+  function findStartLegForView(viewId) {
+    // Each leg begins where the previous room ends, so starting from the leg that LEAVES
+    // the current room gives zero backtracking or flying backward through walls.
+    const nextLegByView = {
+      exterior: 'arrival',
+      poolside: 'enter_living',
+      living: 'living_kitchen',
+      bedroom: 'to_bath',
+      bathroom: 'to_rooftop',
+      balcony: 'to_rooftop',
+      rooftop: 'arrival',
+    };
+    const legId = nextLegByView[viewId];
+    if (!legId) return 0;
+    const idx = TOUR_LEGS.findIndex((leg) => leg.id === legId);
+    return idx >= 0 ? idx : 0;
+  }
+
+  function startTour(fromViewId) {
     if (walkMode) return false;
-    stopTour();
+    // Resume from the exact saved spot if the tour was paused/clicked mid-way
+    const resume = savedTourState;
+    stopTour({ reset: false, preserveSaved: true });
     tourActive = true;
+    if (resume && TOUR_LEGS[resume.legIndex]) {
+      savedTourState = null;
+      tourStartIndex = resume.legIndex;
+      if (resume.elapsed != null) {
+        tourDwell = 0;
+        startTourLeg(resume.legIndex, { startElapsed: resume.elapsed, connectFromCurrent: false });
+      } else {
+        tourIndex = resume.legIndex;
+        tourDwell = Math.max(0.4, resume.dwellRemaining || 0.8);
+        const leg = TOUR_LEGS[resume.legIndex];
+        onTourChange?.({
+          active: true,
+          id: leg.id,
+          label: leg.label,
+          index: resume.legIndex,
+          total: TOUR_LEGS.length,
+        });
+      }
+      return true;
+    }
+    savedTourState = null;
     tourDwell = 0;
-    startTourLeg(0);
+    const startIdx = findStartLegForView(fromViewId || savedOrbitView?.id);
+    tourStartIndex = startIdx;
+    startTourLeg(startIdx, { connectFromCurrent: true });
     return true;
   }
 
-  function stopTour() {
-    if (!tourActive) return false;
+  function stopTour({ enableControls = true, reset = false, preserveSaved = false } = {}) {
+    const wasActive = tourActive || cameraRig.isPathActive();
+    if (!preserveSaved) {
+      if (reset) {
+        savedTourState = null;
+      } else if (tourActive && tourIndex >= 0 && TOUR_LEGS[tourIndex]) {
+        const prog = cameraRig.getPathProgress?.();
+        savedTourState = prog
+          ? { legIndex: tourIndex, elapsed: prog.elapsed, dwellRemaining: 0 }
+          : { legIndex: tourIndex, elapsed: null, dwellRemaining: tourDwell };
+      }
+    }
     tourActive = false;
     tourIndex = -1;
     tourDwell = 0;
-    cameraRig.cancelPath();
+    cameraRig.cancelPath({ enableControls });
     doors.closeAll();
-    onTourChange?.(null);
-
-    return true;
+    if (wasActive) onTourChange?.(null);
+    return wasActive;
   }
 
   function setScaleFigure(on) {
@@ -683,14 +676,15 @@ export function createSceneApp(
   function setViewpoint(viewId) {
     const vp = VIEWPOINTS.find((v) => v.id === viewId);
     if (!vp) return;
+    stopTour({ enableControls: !walkMode, reset: true });
     loadRoomDetails(viewId, { showOverlay: true });
     savedOrbitView = vp;
     if (walkMode) {
       walkController.enable(zoneFromViewpoint(vp), { restoreSaved: false });
-    } else if (FLY_IN_LEGS[viewId] && !isInsideBounds(vp.bounds)) {
-      // Interior presets get the same door-opening fly-in as clicking the facade.
-      flyIntoRoom(viewId);
+      firstPersonRig.setVisible(true);
+      firstPersonRig.setZone(walkController.getZone());
     } else {
+      cameraRig.cancelPath({ enableControls: true });
       cameraRig.goToViewpoint(vp);
     }
   }
@@ -698,13 +692,20 @@ export function createSceneApp(
   function setWalkMode(active, startZone, { restoreSaved = false } = {}) {
     walkMode = Boolean(active);
     if (walkMode) {
-      stopTour();
+      stopTour({ enableControls: false });
+      phoneOpen = false;
+      firstPersonRig.setPhoneOpen(false);
+      walkController.setInputLocked(false);
       if (startZone) loadRoomDetails(startZone);
       canvas.style.cursor = '';
       onFloorHover?.(null);
       cameraRig.controls.enabled = false;
       if (walkController.isEnabled?.()) {
-        // Already enabled (e.g. after setViewpoint synced zone): keep that position
+        if (startZone && WALK_SPAWNS[startZone] && !restoreSaved && startZone !== walkController.getZone()) {
+          walkController.teleportToZone(startZone);
+        }
+        firstPersonRig.setVisible(true);
+        firstPersonRig.setZone(walkController.getZone());
         return;
       }
       const zone =
@@ -725,6 +726,8 @@ export function createSceneApp(
               pitch: Math.asin(THREE.MathUtils.clamp(dir.y, -1, 1)),
             },
           });
+          firstPersonRig.setVisible(true);
+          firstPersonRig.setZone(walkController.getZone());
           return;
         }
       }
@@ -770,6 +773,7 @@ export function createSceneApp(
 
   function navigateFromPhone(viewId) {
     setPhoneOpen(false);
+    stopTour({ enableControls: !walkMode, reset: true });
     footstepAudio.playTravelCue();
     const needsOverlay = Boolean(ROOM_MICRO_KEYS[viewId] && !loadedRooms.has(viewId));
     loadRoomDetails(viewId, { showOverlay: needsOverlay });
@@ -871,7 +875,7 @@ export function createSceneApp(
         } else if (tourIndex + 1 < TOUR_LEGS.length) {
           startTourLeg(tourIndex + 1);
         } else {
-          stopTour();
+          stopTour({ reset: true });
         }
       }
 
